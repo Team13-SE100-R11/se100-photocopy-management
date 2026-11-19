@@ -1,0 +1,162 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+hide empty members
+left to right direction
+!pragma layout smetana
+package "Tài khoản, khách hàng, khiếu nại" as P_accounts #E3F2FD {
+  entity roles
+  entity permissions
+  entity role_permissions
+  entity accounts
+  entity employees
+  entity customers
+  entity customer_care_requests
+  entity customer_care_interactions
+  entity quality_claims
+  entity phone_otp_verifications
+}
+package "Đơn in, tệp, cấu hình" as P_orders #FFF3E0 {
+  entity print_orders
+  entity print_files
+  entity print_configs
+  entity order_status_history
+}
+package "Bảng giá, báo giá, thanh toán" as P_pricing #E8F5E9 {
+  entity price_versions
+  entity price_rules
+  entity quotes
+  entity quote_lines
+  entity payments
+  entity invoices
+  entity refund_requests
+}
+package "Hàng đợi, máy in, bảo trì" as P_printers #F3E5F5 {
+  entity printers
+  entity print_queues
+  entity queue_entries
+  entity dispatch_logs
+  entity printer_status_history
+  entity maintenance_schedules
+  entity cartridge_installs
+  entity shifts
+  entity operator_assignments
+}
+package "Tiến trình in, sự cố" as P_production #FCE4EC {
+  entity print_progresses
+  entity print_incidents
+  entity incident_impacts
+}
+package "Giao nhận, thông báo" as P_delivery #E0F7FA {
+  entity deliveries
+  entity delivery_items
+  entity notifications
+  entity delivery_contact_logs
+  entity notification_outbox
+}
+package "Vật tư, nhập kho" as P_inventory #FFFDE7 {
+  entity suppliers
+  entity supplies
+  entity stock_receipts
+  entity stock_receipt_items
+  entity stock_movements
+  entity stock_alerts
+}
+package "Chính sách, bản quyền, báo cáo" as P_reports #EFEBE9 {
+  entity business_policies
+  entity policy_rules
+  entity policy_applications
+  entity restricted_materials
+  entity copyright_reviews
+  entity report_snapshots
+  entity report_items
+}
+roles ||--o{ role_permissions
+permissions ||--o{ role_permissions
+accounts ||--o{ role_permissions
+roles ||--o{ accounts
+accounts ||--o{ employees
+accounts ||--o{ customers
+customers ||--o{ customer_care_requests
+print_orders ||--o{ customer_care_requests
+customer_care_requests ||--o{ customer_care_interactions
+customers ||--o{ quality_claims
+customer_care_requests ||--o{ quality_claims
+print_orders ||--o{ quality_claims
+print_configs ||--o{ quality_claims
+policy_applications ||--o{ quality_claims
+customers ||--o{ print_orders
+print_orders ||--o{ print_files
+print_orders ||--o{ print_configs
+print_files ||--o{ print_configs
+print_orders ||--o{ order_status_history
+price_versions ||--o{ price_rules
+print_orders ||--o{ quotes
+price_versions ||--o{ quotes
+quotes ||--o{ quote_lines
+print_configs ||--o{ quote_lines
+price_rules ||--o{ quote_lines
+print_orders ||--o{ payments
+quotes ||--o{ payments
+invoices ||--o{ payments
+print_orders ||--o{ invoices
+print_orders ||--o{ refund_requests
+policy_applications ||--o{ refund_requests
+payments ||--o{ refund_requests
+print_queues ||--o{ queue_entries
+print_orders ||--o{ queue_entries
+print_configs ||--o{ queue_entries
+printers ||--o{ queue_entries
+queue_entries ||--o{ dispatch_logs
+printers ||--o{ dispatch_logs
+print_incidents ||--o{ dispatch_logs
+printers ||--o{ printer_status_history
+printers ||--o{ maintenance_schedules
+employees ||--o{ maintenance_schedules
+printers ||--o{ cartridge_installs
+supplies ||--o{ cartridge_installs
+shifts ||--o{ operator_assignments
+employees ||--o{ operator_assignments
+printers ||--o{ operator_assignments
+print_orders ||--o{ print_progresses
+print_configs ||--o{ print_progresses
+queue_entries ||--o{ print_progresses
+printers ||--o{ print_progresses
+printers ||--o{ print_incidents
+print_incidents ||--o{ incident_impacts
+print_progresses ||--o{ incident_impacts
+print_orders ||--o{ deliveries
+deliveries ||--o{ delivery_items
+print_configs ||--o{ delivery_items
+customers ||--o{ notifications
+print_orders ||--o{ notifications
+customers ||--o{ delivery_contact_logs
+print_orders ||--o{ delivery_contact_logs
+customers ||--o{ notification_outbox
+print_orders ||--o{ notification_outbox
+suppliers ||--o{ supplies
+suppliers ||--o{ stock_receipts
+stock_receipts ||--o{ stock_receipt_items
+supplies ||--o{ stock_receipt_items
+supplies ||--o{ stock_movements
+stock_receipts ||--o{ stock_movements
+print_orders ||--o{ stock_movements
+printers ||--o{ stock_movements
+print_progresses ||--o{ stock_movements
+print_incidents ||--o{ stock_movements
+supplies ||--o{ stock_alerts
+business_policies ||--o{ policy_rules
+print_orders ||--o{ policy_applications
+business_policies ||--o{ policy_applications
+print_orders ||--o{ copyright_reviews
+print_files ||--o{ copyright_reviews
+restricted_materials ||--o{ copyright_reviews
+report_snapshots ||--o{ report_items
+note as N
+  Các cột người thao tác (created_by, approved_by, actor_id...)
+  của mọi bảng đều trỏ tới accounts; không vẽ để sơ đồ dễ đọc.
+end note
+@enduml
