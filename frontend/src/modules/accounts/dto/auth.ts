@@ -9,12 +9,14 @@ export const roleHome: Record<Role, string> = {
 export const roleLabel: Record<Role, string> = {
   customer: "Khách hàng",
   staff: "Nhân viên",
-  admin: "Quản trị viên",
+  admin: "Chủ tiệm",
 };
 
 /** Tài khoản đăng nhập (chỉ dùng phía server) */
 export interface UserAccount {
   id: string;
+  /** Tên đăng nhập; khách hàng dùng số điện thoại */
+  username: string;
   email: string;
   password: string;
   name: string;

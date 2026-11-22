@@ -1,34 +1,26 @@
-import { ArrowRight, ClipboardList, Printer, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, ClipboardList, Printer, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 const areas: { href: string; title: string; desc: string; icon: LucideIcon; tone: string }[] = [
   {
-    href: "/order",
+    href: "/login?as=customer",
     title: "Khách hàng",
     desc: "Đặt in và tra cứu đơn.",
     icon: Users,
     tone: "from-sky-500 to-blue-600",
   },
   {
-    href: "/staff",
-    title: "Nhân viên",
-    desc: "Nhận đơn, in, thu tiền, giao đơn.",
+    href: "/login?as=shop",
+    title: "Nhân viên tiệm",
+    desc: "Đăng nhập bằng tài khoản được cấp.",
     icon: ClipboardList,
     tone: "from-violet-500 to-fuchsia-600",
   },
-  {
-    href: "/admin",
-    title: "Chủ tiệm",
-    desc: "Bảng giá, tài khoản, kho, báo cáo.",
-    icon: ShieldCheck,
-    tone: "from-emerald-500 to-teal-600",
-  },
 ];
 
-// Trang tĩnh: chưa có backend nên chưa cần đăng nhập, chọn khu vực để xem giao diện.
 export default function Home() {
   return (
-    <main className="relative mx-auto flex min-h-screen max-w-5xl flex-col justify-center gap-10 px-4 py-12 sm:px-6">
+    <main className="relative mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-10 px-4 py-12 sm:px-6">
       <div className="text-center">
         <div className="inline-flex items-center gap-3">
           <span className="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-lg shadow-primary/30">
@@ -39,7 +31,7 @@ export default function Home() {
         <h1 className="mt-6 text-2xl font-bold tracking-tight sm:text-3xl">Phần mềm quản lý tiệm photocopy và in ấn</h1>
         
       </div>
-      <ul className="grid gap-5 sm:grid-cols-3">
+      <ul className="grid gap-5 sm:grid-cols-2">
         {areas.map((a) => (
           <li key={a.href}>
             <Link
