@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SE100 – Quản lý tiệm photocopy (PrintFlow)
 
-## Getting Started
+Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in, hàng đợi và máy in, vật tư, khách hàng, thanh toán và giao nhận, báo cáo.
 
-First, run the development server:
+## Cấu trúc repo
+
+| Thư mục | Nội dung |
+| ------- | -------- |
+| [`frontend/`](frontend/) | Ứng dụng Next.js (giao diện, và về sau cả API route theo ADR-001) |
+| [`docs/`](docs/) | ADR và thiết kế dữ liệu từng phân hệ |
+
+## Chạy giao diện
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+npm install     # lần đầu, hoặc khi package.json thay đổi
+npm run dev     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Các lệnh khác (đều chạy trong `frontend/`): `npm run build`, `npm run start`, `npm run lint`, `npm run typecheck`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Chưa có backend nên **không cần đăng nhập**: mở http://localhost:3000 rồi chọn khu vực, hoặc vào thẳng:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Khu vực | Đường dẫn |
+| ------- | --------- |
+| Khách hàng (đặt in, báo giá, chuyển khoản, theo dõi đơn) | `/order` |
+| Nhân viên | `/staff` |
+| Quản trị viên | `/admin` |
 
-## Learn More
+Toàn bộ dữ liệu là dữ liệu mẫu. Trong menu avatar có mục chuyển nhanh giữa các khu vực.
 
-To learn more about Next.js, take a look at the following resources:
+## Bật đăng nhập (khi đã có backend)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Code đăng nhập và phân quyền theo vai trò đã có sẵn nhưng đang tắt. Bật bằng biến môi trường, **đặt cả lúc build lẫn lúc chạy**:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Biến | Ý nghĩa |
+| ---- | ------- |
+| `AUTH_ENABLED=true` | Bật bắt buộc đăng nhập; mỗi vai trò chỉ vào được khu vực của mình |
+| `AUTH_SECRET` | Khóa ký phiên, tối thiểu 16 ký tự. Bắt buộc ở production khi bật đăng nhập |
 
-## Deploy on Vercel
+Khi bật, trang `/login` có tài khoản demo (chỉ dev; xóa khi nối Supabase Auth):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Vai trò | Email | Mật khẩu |
+| ------- | ----- | -------- |
+| Khách | `khach@printflow.vn` | `Khach@123` |
+| Nhân viên | `nhanvien@printflow.vn` | `Staff@123` |
+| Quản trị | `admin@printflow.vn` | `Admin@123` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Chi tiết cấu trúc mã nguồn xem [`frontend/src/modules/README.md`](frontend/src/modules/README.md).

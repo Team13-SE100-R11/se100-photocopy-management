@@ -1,0 +1,38 @@
+"use client";
+
+import { CircleHelp, PackageSearch, Printer, Tags, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+
+const nav: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/order", label: "Đặt in nhanh", icon: Printer },
+  { href: "/order/tracking", label: "Theo dõi đơn hàng", icon: PackageSearch },
+  { href: "/order/pricing", label: "Bảng giá dịch vụ", icon: Tags },
+  { href: "/order/support", label: "Hỗ trợ khách hàng", icon: CircleHelp },
+];
+
+export function PortalNav() {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Điều hướng chính" className="order-last flex w-full flex-wrap gap-1 xl:order-none xl:w-auto xl:flex-1 xl:flex-nowrap xl:justify-center">
+      {nav.map((n) => {
+        const active = pathname === n.href;
+        return (
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              active ? "bg-linear-to-r from-primary to-violet-600 text-primary-foreground shadow-md shadow-primary/30" : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
+            )}
+          >
+            <n.icon className="size-4" />
+            {n.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

@@ -1,0 +1,282 @@
+"use client";
+
+import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
+import { HeroChip, PageHero } from "@/components/layout/page-hero";
+import { useMemo, useState } from "react";
+import {
+  DispatchPanel,
+  PrinterFleet,
+  QueueBoard,
+  QueueFilters,
+  type PriorityFilter,
+  type SourceFilter,
+} from "@/modules/printers/components";
+import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
+import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
+import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
+import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
+import { initialIncidents, nextTicketCode } from "@/modules/production/services";
+
+/** Máy đang chạy đơn nào thì trả về máy về trạng thái rảnh khi đơn kết thúc */
+function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
+  return printers.map((p) =>
+    p.id === job.printerId && p.state === "running" && p.currentJobCode === job.code
+      ? { ...p, state: "idle", currentJobCode: undefined, note: "Sẵn sàng" }
+      : p,
+  );
+}
+
+export function QueueWorkspace() {
+  const [jobs, setJobs] = useState(initialJobs);
+  const [printers, setPrinters] = useState(initialPrinters);
+  const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
+  const [printerId, setPrinterId] = useState("all");
+  const [priority, setPriority] = useState<PriorityFilter>("all");
+  const [source, setSource] = useState<SourceFilter>("all");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dispatchLog, setDispatchLog] = useState<DispatchLogEntry[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const visible = useMemo(
+    () =>
+      [...jobs].sort(compareQueue).filter(
+        (j) =>
+          (printerId === "all" || !j.printerId || j.printerId === printerId) &&
+          (priority === "all" || (priority === "urgent") === j.urgent) &&
+          (source === "all" || j.source === source),
+      ),
+    [jobs, printerId, priority, source],
+  );
+
+  const update = (id: string, patch: Partial<QueueJob>) =>
+    setJobs((js) => js.map((j) => (j.id === id ? { ...j, ...patch } : j)));
+
+  const push = (jobId: string, pid: string) => {
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    const total = parsePages(job.quantityLabel);
+    update(jobId, { status: "printing", printerId: pid, printed: 0, total });
+    setPrinters((ps) =>
+      ps.map((p) =>
+        p.id === pid && p.state === "idle"
+          ? { ...p, state: "running", currentJobCode: job.code }
+          : p,
+      ),
+    );
+    setMessage(`${job.code} đã được đẩy vào ${printers.find((p) => p.id === pid)?.name}.`);
+  };
+
+  const finishPrint = (jobId: string) => {
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    setPrinters((ps) => releasePrinter(ps, job));
+    update(jobId, {
+      status: job.finishing.length ? "finishing" : "ready",
+      printed: job.total,
+      kcsBy: job.finishing.length ? "Chưa phân công" : undefined,
+      summary: job.finishing.length ? undefined : (job.quantityLabel ?? "Đã in xong"),
+    });
+  };
+
+  const stateLabel = (p: PrinterUnit) =>
+    p.state === "running"
+      ? "Đang in"
+      : p.state === "error"
+        ? `Đang gặp sự cố: ${p.note}`
+        : p.state === "idle"
+          ? "Sẵn sàng"
+          : p.state === "paused"
+            ? "Tạm dừng"
+            : p.state === "maintenance"
+              ? "Đang bảo trì"
+              : "Ngừng hoạt động";
+
+  const incidentPrinters: IncidentPrinterOption[] = printers.map((p) => {
+    const mine = jobs.filter((j) => j.printerId === p.id && j.status === "printing");
+    return {
+      id: p.id,
+      name: p.name,
+      assetCode: p.assetCode,
+      stateLabel: stateLabel(p),
+      jobCount: mine.length,
+      remainingPages: mine.reduce((s, j) => s + Math.max(0, (j.total ?? 0) - (j.printed ?? 0)), 0),
+      alternatives: printers.filter((o) => o.id !== p.id && o.state === "idle").length,
+    };
+  });
+
+  const reportIncident = (v: IncidentReport) => {
+    const printer = printers.find((p) => p.id === v.printerId);
+    if (!printer) return;
+    const stopped = v.severity === "critical";
+    // Không tự chuyển máy: nhân viên chọn máy thay thế ở bảng Điều phối (QĐ5)
+    const affected = jobs.filter((j) => j.printerId === printer.id && j.status === "printing");
+
+    setIncidents((is) => [
+      {
+        id: `i${Date.now()}`,
+        ticketCode: v.ticketCode,
+        printerId: printer.id,
+        printerName: printer.name,
+        title: v.type,
+        severity: v.severity,
+        detail: `${v.description || "Chưa có mô tả"} • Giao ${v.technician} • Vừa xong`,
+        status: "processing",
+      },
+      ...is,
+    ]);
+    setPrinters((ps) =>
+      ps.map((p) => {
+        if (p.id === printer.id && stopped) {
+          return { ...p, state: "error", note: v.type, currentJobCode: undefined };
+        }
+        return p;
+      }),
+    );
+    setDialogOpen(false);
+    setMessage(
+      `Đã lập phiếu ${v.ticketCode} cho ${printer.name}` +
+        (stopped && affected.length
+          ? `. ${affected.length} lệnh in bị gián đoạn, chọn máy thay thế ở bảng Điều phối bên dưới.`
+          : "."),
+    );
+  };
+
+  const resolveIncident = (id: string) => {
+    const inc = incidents.find((i) => i.id === id);
+    if (!inc) return;
+    const next = incidents.map((i) =>
+      i.id === id
+        ? { ...i, status: "resolved" as const, detail: `Đã khắc phục • Vừa xong` }
+        : i,
+    );
+    setIncidents(next);
+    const stillBroken = next.some((i) => i.printerId === inc.printerId && i.status === "processing");
+    if (!stillBroken) {
+      setPrinters((ps) =>
+        ps.map((p) =>
+          p.id === inc.printerId && p.state === "error"
+            ? { ...p, state: "idle", note: "Sẵn sàng" }
+            : p,
+        ),
+      );
+    }
+  };
+
+  const stamp = () => new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  const logDispatch = (e: Omit<DispatchLogEntry, "id" | "time" | "actor">) =>
+    setDispatchLog((l) => [{ ...e, id: `d${Date.now()}${l.length}`, time: stamp(), actor: "Nhân viên quầy" }, ...l]);
+
+  const reassign = (jobId: string, pid: string, reason: string) => {
+    const job = jobs.find((j) => j.id === jobId);
+    const target = printers.find((p) => p.id === pid);
+    if (!job || !target) return;
+    const from = printers.find((p) => p.id === job.printerId)?.name;
+    const remaining = Math.max(0, (job.total ?? 0) - (job.printed ?? 0));
+    update(jobId, { status: "printing", printerId: pid, awaitingPrinter: false });
+    setPrinters((ps) => ps.map((p) => (p.id === pid && p.state === "idle" ? { ...p, state: "running", currentJobCode: job.code } : p)));
+    logDispatch({ jobCode: job.code, action: "reassign", fromPrinter: from, toPrinter: target.name, remaining, reason });
+    setMessage(`${job.code} đã chuyển sang ${target.name}, còn ${remaining.toLocaleString("vi-VN")} bản cần in (không in trùng phần đã in).`);
+  };
+
+  // Không có máy thay thế: giữ đơn ở đầu hàng đợi với trạng thái Chờ máy
+  const waitForPrinter = (jobId: string, reason: string) => {
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job) return;
+    const from = printers.find((p) => p.id === job.printerId)?.name;
+    const remaining = Math.max(0, (job.total ?? 0) - (job.printed ?? 0));
+    const held: QueueJob = { ...job, status: "waiting", printerId: undefined, awaitingPrinter: true, urgent: true };
+    setJobs((js) => [held, ...js.filter((j) => j.id !== jobId)]);
+    logDispatch({ jobCode: job.code, action: "wait", fromPrinter: from, remaining, reason });
+    setMessage(`${job.code} chuyển sang Chờ máy, giữ ở đầu hàng đợi. Có nguy cơ trễ hạn giao, hãy báo khách.`);
+  };
+
+  // Lỗi nhẹ đã khắc phục: tiếp tục trên máy cũ
+  const resumeOnSame = (jobId: string) => {
+    const job = jobs.find((j) => j.id === jobId);
+    const printer = printers.find((p) => p.id === job?.printerId);
+    if (!job || !printer) return;
+    incidents.filter((i) => i.printerId === printer.id && i.status === "processing").forEach((i) => resolveIncident(i.id));
+    setPrinters((ps) => ps.map((p) => (p.id === printer.id ? { ...p, state: "running", note: "", currentJobCode: job.code } : p)));
+    logDispatch({ jobCode: job.code, action: "resume", fromPrinter: printer.name, remaining: Math.max(0, (job.total ?? 0) - (job.printed ?? 0)), reason: "Lỗi nhẹ đã khắc phục, tiếp tục in trên máy cũ" });
+    setMessage(`${job.code} tiếp tục in trên ${printer.name}.`);
+  };
+
+  return (
+    <>
+      <PageHero
+        icon={Printer}
+        eyebrow="Vận hành chi nhánh • BM4 / BM5 / BM10"
+        title="Hàng đợi in & Máy in"
+        description="Điều phối lệnh in theo hạn giao, theo dõi máy và xử lý sự cố ngay tại xưởng."
+      >
+        <HeroChip icon={Printer}>{printers.length} máy in</HeroChip>
+        <HeroChip icon={ListOrdered}>{jobs.length} lệnh trong hàng đợi</HeroChip>
+        <HeroChip tone={incidents.some((i) => i.status === "processing") ? "warn" : "success"} icon={AlertTriangle}>
+          {incidents.filter((i) => i.status === "processing").length} sự cố đang xử lý
+        </HeroChip>
+      </PageHero>
+
+      <QueueFilters
+        printers={printers}
+        printerId={printerId}
+        onPrinterChange={setPrinterId}
+        priority={priority}
+        onPriorityChange={setPriority}
+        source={source}
+        onSourceChange={setSource}
+        onReportIncident={() => setDialogOpen(true)}
+      />
+
+      {message && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800"
+        >
+          <CheckCircle2 className="size-5" />
+          {message}
+        </div>
+      )}
+
+      <DispatchPanel jobs={jobs} printers={printers} log={dispatchLog} onReassign={reassign} onWait={waitForPrinter} onResume={resumeOnSame} />
+
+      <QueueBoard
+        jobs={visible}
+        printers={printers}
+        onPush={push}
+        onFinishPrint={finishPrint}
+        onPassKcs={(id) => {
+          update(id, {
+            status: "ready",
+            summary: "Đã đạt KCS • Chờ bàn giao",
+          });
+        }}
+        onHandoff={(id) => {
+          const job = jobs.find((j) => j.id === id);
+          setJobs((js) => js.filter((j) => j.id !== id));
+          setMessage(
+            `${job?.code} đã chuyển sang ${job?.source === "remote" ? "giao nhận (BM9)" : "thu ngân (BM8)"} (dữ liệu mẫu).`,
+          );
+        }}
+      />
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <PrinterFleet printers={printers} />
+        <IncidentHistory incidents={incidents} onResolve={resolveIncident} />
+      </div>
+
+      <IncidentDialog
+        open={dialogOpen}
+        printers={incidentPrinters}
+        ticketCode={nextTicketCode(incidents)}
+        onClose={() => setDialogOpen(false)}
+        onSubmit={reportIncident}
+      />
+    </>
+  );
+}
+
+/** Lấy tổng số trang in từ chuỗi "48 trang × 50 bản"; không đọc được thì mặc định 1 */
+function parsePages(label?: string) {
+  const m = label?.match(/(\d+)\D+(\d+)/);
+  return m ? Number(m[1]) * Number(m[2]) : 1;
+}
