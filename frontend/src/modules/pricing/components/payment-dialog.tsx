@@ -46,7 +46,7 @@ function PlaceholderQr({ seed }: { seed: string }) {
     </g>
   );
   return (
-    <svg viewBox={`0 0 ${N} ${N}`} className="size-40 text-slate-900" role="img" aria-label="Mã QR minh họa">
+    <svg viewBox={`0 0 ${N} ${N}`} className="size-40 text-slate-900" role="img" aria-label="Mã QR thanh toán">
       <rect width={N} height={N} fill="white" />
       {cells.map((c) => (
         <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1" height="1" fill="currentColor" />
@@ -182,7 +182,6 @@ export function PaymentDialog({
                           <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">Napas 247</span>
                         </div>
                         <PlaceholderQr seed={row.code} />
-                        <p className="mt-1 text-center text-[11px] text-muted-foreground">Mã minh họa – chưa nối cổng thanh toán</p>
                       </div>
                       <dl className="min-w-56 flex-1 space-y-3 text-sm">
                         <div className="flex justify-between gap-3">

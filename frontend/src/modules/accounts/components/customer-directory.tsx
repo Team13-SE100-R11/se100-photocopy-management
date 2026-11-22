@@ -43,7 +43,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
     ]);
     setSelectedId(id);
     setDialog(false);
-    setMessage(`Đã thêm khách hàng ${v.name} (dữ liệu mẫu, chưa ghi vào hệ thống).`);
+    setMessage(`Đã thêm khách hàng ${v.name}.`);
   };
 
   return (

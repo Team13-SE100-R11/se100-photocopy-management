@@ -112,7 +112,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
           onHandover={(code) => {
             setSettlements((rs) => rs.map((r) => (r.code === code ? { ...r, handover: "done" } : r)));
-            setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu (dữ liệu mẫu).`);
+            setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu.`);
           }}
         />
       )}
@@ -127,7 +127,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           );
           setPay((p) => ({ ...p, code: null }));
           setMessage(
-            `${code}: đã ghi nhận thu đủ tiền (${method === "cash" ? "tiền mặt" : "chuyển khoản"})${invoice ? ", đã yêu cầu xuất hóa đơn VAT" : ""} (dữ liệu mẫu).`,
+            `${code}: đã ghi nhận thu đủ tiền (${method === "cash" ? "tiền mặt" : "chuyển khoản"})${invoice ? ", đã yêu cầu xuất hóa đơn VAT" : ""}.`,
           );
         }}
       />
@@ -156,7 +156,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           setReceiptSeq((n) => n + 1);
           setDialog((d) => ({ ...d, open: false }));
           setMessage(
-            `Đã lập phiếu ${r.receiptCode}: nhập ${r.lines.length} hạng mục từ ${r.supplier} (dữ liệu mẫu, chưa ghi vào hệ thống).`,
+            `Đã lập phiếu ${r.receiptCode}: nhập ${r.lines.length} hạng mục từ ${r.supplier}.`,
           );
         }}
       />

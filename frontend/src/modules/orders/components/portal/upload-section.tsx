@@ -259,7 +259,7 @@ export function UploadSection({
                       <Eye className="size-4" />
                     </a>
                   ) : (
-                    <button type="button" disabled title="Tệp mẫu chưa có bản xem trước" aria-label="Chưa có bản xem trước" className={cn(iconBtn, "opacity-40")}>
+                    <button type="button" disabled title="Chưa xem trước được tệp này" aria-label="Chưa xem trước được" className={cn(iconBtn, "opacity-40")}>
                       <Eye className="size-4" />
                     </button>
                   )}

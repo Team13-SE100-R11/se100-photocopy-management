@@ -137,7 +137,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
-              code: "BẢN NHÁP",
+              code: "Báo giá tạm",
               customer: buyer.company ?? buyer.name,
               lines: [...quote.printLines, ...quote.finishLines].map((l) => ({
                 title: l.title,

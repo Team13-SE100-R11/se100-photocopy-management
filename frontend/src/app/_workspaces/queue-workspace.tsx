@@ -254,7 +254,7 @@ export function QueueWorkspace() {
           const job = jobs.find((j) => j.id === id);
           setJobs((js) => js.filter((j) => j.id !== id));
           setMessage(
-            `${job?.code} đã chuyển sang ${job?.source === "remote" ? "giao nhận" : "thu ngân"} (dữ liệu mẫu).`,
+            `${job?.code} đã chuyển sang ${job?.source === "remote" ? "giao nhận" : "thu ngân"}.`,
           );
         }}
       />

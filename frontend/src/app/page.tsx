@@ -37,7 +37,7 @@ export default function Home() {
           <span className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">PrintFlow</span>
         </div>
         <h1 className="mt-6 text-2xl font-bold tracking-tight sm:text-3xl">Phần mềm quản lý tiệm photocopy và in ấn</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Bản demo, dữ liệu mẫu. Bạn đăng nhập với vai trò nào?</p>
+        
       </div>
       <ul className="grid gap-5 sm:grid-cols-3">
         {areas.map((a) => (

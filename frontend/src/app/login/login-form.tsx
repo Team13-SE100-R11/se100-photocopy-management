@@ -88,7 +88,7 @@ export function LoginForm({ next, demo }: { next: string; demo: DemoAccount[] })
       {demo.length > 0 && (
         <section className="rounded-lg border border-dashed border-border p-3">
           <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-            Tài khoản demo (chỉ môi trường phát triển)
+            Đăng nhập nhanh
           </h2>
           <ul className="mt-2 grid gap-2 sm:grid-cols-3">
             {demo.map((d) => (

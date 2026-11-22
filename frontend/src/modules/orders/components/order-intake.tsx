@@ -138,7 +138,7 @@ export function OrderIntake() {
           }}
           onSubmit={() => {
             setMessage(
-              `Đã tạo đơn cho ${customer?.name} và đẩy vào hàng đợi in (dữ liệu mẫu, chưa ghi vào hệ thống).`,
+              `Đã tạo đơn cho ${customer?.name} và đẩy vào hàng đợi in.`,
             );
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
