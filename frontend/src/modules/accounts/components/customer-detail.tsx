@@ -1,4 +1,4 @@
-import { AlertTriangle, Building2, Coins, Mail, Phone, UserRound } from "lucide-react";
+import { AlertTriangle, Building2, Coins, Mail, MapPin, Phone, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import type { AccountCustomer, CustomerOrderStatus } from "../dto";
@@ -35,6 +35,7 @@ export function CustomerDetail({ customer }: { customer: AccountCustomer | null 
       <ul className="space-y-1.5 text-sm text-muted-foreground">
         <li className="flex items-center gap-2"><Phone className="size-4 text-primary" />{customer.phone}</li>
         {customer.email && <li className="flex items-center gap-2"><Mail className="size-4 text-primary" />{customer.email}</li>}
+        {customer.address && <li className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-primary" />{customer.address}</li>}
         {customer.taxCode && (
           <li className="flex items-center gap-2"><Building2 className="size-4 text-primary" />MST: <b className="font-mono text-foreground">{customer.taxCode}</b></li>
         )}

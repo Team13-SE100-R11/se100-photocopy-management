@@ -2,6 +2,8 @@
 
 import { CheckCircle2, Search, UserPlus, Users } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
+import { FilterSheet } from "@/components/responsive/filter-sheet";
+import { ResponsiveTable } from "@/components/responsive/responsive-table";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
@@ -36,7 +38,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
   const add = (v: NewCustomerInput) => {
     const id = `c${Date.now()}`;
     setCustomers((cs) => [
-      { id, name: v.name, phone: v.phone, email: v.email, taxCode: v.taxCode.trim() || undefined, points: 0, noShowCount: 0, orders: [] },
+      { id, name: v.name, phone: v.phone, email: v.email, taxCode: v.taxCode.trim() || undefined, address: v.address || undefined, points: 0, noShowCount: 0, orders: [] },
       ...cs,
     ]);
     setSelectedId(id);
@@ -84,62 +86,54 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
                 className="h-10 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={prepayOnly} onChange={(e) => setPrepayOnly(e.target.checked)} className="size-4 accent-[var(--primary)]" />
-              Phải trả trước 100% (bỏ đơn ≥ 2 lần)
-            </label>
+            <FilterSheet activeCount={prepayOnly ? 1 : 0} onReset={() => setPrepayOnly(false)}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={prepayOnly} onChange={(e) => setPrepayOnly(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+                Phải trả trước 100% (bỏ đơn ≥ 2 lần)
+              </label>
+            </FilterSheet>
           </div>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr className="bg-primary/5 text-xs tracking-wider text-muted-foreground uppercase">
-                  <th className="rounded-l-lg px-4 py-3 text-left font-semibold">Khách hàng</th>
-                  <th className="px-4 py-3 text-right font-semibold">Điểm tích lũy</th>
-                  <th className="px-4 py-3 text-right font-semibold">Số đơn</th>
-                  <th className="px-4 py-3 text-right font-semibold">Tổng chi tiêu</th>
-                  <th className="rounded-r-lg px-4 py-3 text-right font-semibold">Bỏ đơn</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => {
-                  const on = c.id === selectedId;
-                  return (
-                    <tr key={c.id} className={cn("border-b border-border/60 last:border-0", on && "bg-primary/5")}>
-                      <td className="px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedId(c.id)}
-                          aria-pressed={on}
-                          className="text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                          <span className="block font-medium">{c.name}</span>
-                          <span className="block text-xs text-muted-foreground">{c.phone}</span>
-                        </button>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-800">
-                          <Coins className="size-3.5" />
-                          {c.points.toLocaleString("vi-VN")}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{c.orders.length}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap tabular-nums">
-                        {formatVnd(c.orders.reduce((s, o) => s + o.total, 0))}
-                      </td>
-                      <td className={cn("px-4 py-3 text-right whitespace-nowrap tabular-nums", c.noShowCount >= 2 ? "font-semibold text-red-600" : "text-muted-foreground")}>
-                        {c.noShowCount} lần
-                      </td>
-                    </tr>
-                  );
-                })}
-                {rows.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">Không tìm thấy khách hàng phù hợp.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div className="mt-4">
+            <ResponsiveTable
+              rows={rows}
+              rowKey={(c) => c.id}
+              minWidth={640}
+              rowClassName={(c) => (c.id === selectedId ? "bg-primary/5" : undefined)}
+              empty={<p className="px-4 py-10 text-center text-muted-foreground">Không tìm thấy khách hàng phù hợp.</p>}
+              columns={[
+                {
+                  key: "name",
+                  header: "Khách hàng",
+                  primary: true,
+                  cell: (c) => (
+                    <button type="button" onClick={() => setSelectedId(c.id)} aria-pressed={c.id === selectedId} className="text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                      <span className="block font-medium">{c.name}</span>
+                      <span className="block text-xs font-normal text-muted-foreground">{c.phone}</span>
+                    </button>
+                  ),
+                },
+                {
+                  key: "points",
+                  header: "Điểm tích lũy",
+                  right: true,
+                  cell: (c) => (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-800">
+                      <Coins className="size-3.5" />
+                      {c.points.toLocaleString("vi-VN")}
+                    </span>
+                  ),
+                },
+                { key: "orders", header: "Số đơn", right: true, cell: (c) => <span className="tabular-nums">{c.orders.length}</span> },
+                { key: "spent", header: "Tổng chi tiêu", right: true, cell: (c) => <span className="whitespace-nowrap tabular-nums">{formatVnd(c.orders.reduce((x, o) => x + o.total, 0))}</span> },
+                {
+                  key: "noshow",
+                  header: "Bỏ đơn",
+                  right: true,
+                  cell: (c) => <span className={cn("whitespace-nowrap tabular-nums", c.noShowCount >= 2 ? "font-semibold text-red-600" : "text-muted-foreground")}>{c.noShowCount} lần</span>,
+                },
+              ]}
+            />
           </div>
         </section>
 

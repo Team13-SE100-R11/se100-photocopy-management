@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const nav: { href: string; label: string; icon: LucideIcon }[] = [
+export const portalNavItems: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/order", label: "Đặt in nhanh", icon: Printer },
   { href: "/order/tracking", label: "Theo dõi đơn hàng", icon: PackageSearch },
   { href: "/order/pricing", label: "Bảng giá dịch vụ", icon: Tags },
@@ -15,8 +15,8 @@ const nav: { href: string; label: string; icon: LucideIcon }[] = [
 export function PortalNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Điều hướng chính" className="order-last flex w-full flex-wrap gap-1 xl:order-none xl:w-auto xl:flex-1 xl:flex-nowrap xl:justify-center">
-      {nav.map((n) => {
+    <nav aria-label="Điều hướng chính" className="order-last hidden w-full flex-wrap gap-1 md:flex xl:order-none xl:w-auto xl:flex-1 xl:flex-nowrap xl:justify-center">
+      {portalNavItems.map((n) => {
         const active = pathname === n.href;
         return (
           <Link
@@ -36,3 +36,9 @@ export function PortalNav() {
     </nav>
   );
 }
+
+/** Nhãn ngắn cho thanh điều hướng dưới trên mobile */
+export const portalBottomItems = portalNavItems.map((n) => ({
+  ...n,
+  label: { "/order": "Đặt in", "/order/tracking": "Theo dõi", "/order/pricing": "Bảng giá", "/order/support": "Hỗ trợ" }[n.href] ?? n.label,
+}));

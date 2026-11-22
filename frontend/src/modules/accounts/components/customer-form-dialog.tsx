@@ -1,58 +1,48 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { AddressInput, emptyAddress, formatAddress, type AddressValue } from "@/components/address/address-input";
+import { ResponsiveDialog } from "@/components/responsive/responsive-dialog";
+import { btnPrimary, btnSoft } from "@/components/ui-kit";
 import type { NewCustomerInput } from "../dto";
 
 const field =
-  "h-10 w-full rounded-lg bg-primary/5 px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Form({ onClose, onSubmit }: { onClose: () => void; onSubmit: (v: NewCustomerInput) => void }) {
-  const [v, setV] = useState<NewCustomerInput>({ name: "", phone: "", email: "", taxCode: "" });
-  const set = (p: Partial<NewCustomerInput>) => setV((s) => ({ ...s, ...p }));
+function Form({ onSubmit }: { onSubmit: (v: NewCustomerInput) => void }) {
+  const [v, setV] = useState<Omit<NewCustomerInput, "address">>({ name: "", phone: "", email: "", taxCode: "" });
+  const [addr, setAddr] = useState<AddressValue>(emptyAddress);
+  const set = (p: Partial<typeof v>) => setV((s) => ({ ...s, ...p }));
   const valid = v.name.trim() && /^[0-9 +]{9,14}$/.test(v.phone.trim());
 
   return (
     <form
+      id="customer-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) onSubmit({ ...v, name: v.name.trim(), phone: v.phone.trim() });
+        if (valid) onSubmit({ ...v, name: v.name.trim(), phone: v.phone.trim(), address: formatAddress(addr) });
       }}
-      className="space-y-4 p-5"
+      className="space-y-4"
     >
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 id="cust-title" className="text-lg font-semibold">Thêm khách hàng mới (BM7)</h2>
-          <p className="text-sm text-muted-foreground">Số điện thoại dùng để tra cứu khi lập đơn.</p>
-        </div>
-        <button type="button" aria-label="Đóng" onClick={onClose} className="grid size-8 place-items-center rounded-md hover:bg-muted">
-          <X className="size-4" />
-        </button>
-      </header>
       <div>
-        <label htmlFor="cf-name" className="mb-1.5 block text-sm text-muted-foreground">Tên khách hàng / Công ty *</label>
+        <label htmlFor="cf-name" className="mb-1.5 block text-sm font-medium">Tên khách hàng / Công ty *</label>
         <input id="cf-name" required value={v.name} onChange={(e) => set({ name: e.target.value })} className={field} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="cf-phone" className="mb-1.5 block text-sm text-muted-foreground">Số điện thoại *</label>
+          <label htmlFor="cf-phone" className="mb-1.5 block text-sm font-medium">Số điện thoại *</label>
           <input id="cf-phone" required inputMode="tel" value={v.phone} onChange={(e) => set({ phone: e.target.value })} className={field} />
         </div>
         <div>
-          <label htmlFor="cf-email" className="mb-1.5 block text-sm text-muted-foreground">Email</label>
+          <label htmlFor="cf-email" className="mb-1.5 block text-sm font-medium">Email</label>
           <input id="cf-email" type="email" value={v.email} onChange={(e) => set({ email: e.target.value })} className={field} />
         </div>
         <div>
-          <label htmlFor="cf-tax" className="mb-1.5 block text-sm text-muted-foreground">Mã số thuế (nếu xuất HĐ)</label>
+          <label htmlFor="cf-tax" className="mb-1.5 block text-sm font-medium">Mã số thuế (nếu xuất HĐ)</label>
           <input id="cf-tax" value={v.taxCode} onChange={(e) => set({ taxCode: e.target.value })} className={field} />
         </div>
       </div>
-      <footer className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="h-10 rounded-lg bg-muted px-4 text-sm font-medium hover:bg-muted/70">Hủy</button>
-        <button type="submit" disabled={!valid} className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50">
-          Lưu khách hàng
-        </button>
-      </footer>
+      <AddressInput label="Địa chỉ (không bắt buộc)" value={addr} onChange={setAddr} />
     </form>
   );
 }
@@ -66,22 +56,20 @@ export function CustomerFormDialog({
   onClose: () => void;
   onSubmit: (v: NewCustomerInput) => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
-
   return (
-    <dialog
-      ref={ref}
+    <ResponsiveDialog
+      open={open}
       onClose={onClose}
-      aria-labelledby="cust-title"
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl bg-card p-0 text-card-foreground shadow-xl backdrop:bg-black/40"
+      title="Thêm khách hàng mới (BM7)"
+      description="Số điện thoại dùng để tra cứu khi lập đơn."
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={btnSoft}>Hủy</button>
+          <button type="submit" form="customer-form" className={btnPrimary}>Lưu khách hàng</button>
+        </>
+      }
     >
-      {open && <Form onClose={onClose} onSubmit={onSubmit} />}
-    </dialog>
+      {open && <Form onSubmit={onSubmit} />}
+    </ResponsiveDialog>
   );
 }

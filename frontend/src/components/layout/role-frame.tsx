@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { AUTH_ENABLED } from "@/lib/auth-config";
 import { roleLabel } from "@/modules/accounts/dto";
 import { AdminSidebar } from "./admin-sidebar";
+import { StaffBottomNav } from "./mobile-bottom-nav";
 import { AdminTopbar } from "./admin-topbar";
 import type { StaffRole } from "./nav-config";
 
@@ -18,8 +19,9 @@ export async function RoleFrame({ role, children }: { role: StaffRole; children:
           authEnabled={AUTH_ENABLED}
           user={{ name: user.name, email: user.email, roleText: roleLabel[user.role] }}
         />
-        <main className="flex-1 space-y-5 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 space-y-5 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6">{children}</main>
       </div>
+      <StaffBottomNav role={role} />
     </div>
   );
 }

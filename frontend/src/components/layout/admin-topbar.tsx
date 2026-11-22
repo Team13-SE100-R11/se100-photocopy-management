@@ -1,30 +1,22 @@
 "use client";
 
-import { Menu, Plus, Search, X } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminNotifications } from "./admin-notifications";
-import { AdminNav, BrandMark } from "./admin-sidebar";
+import { BrandMark } from "./admin-sidebar";
 import type { StaffRole } from "./nav-config";
 import { UserMenu, type MenuUser } from "./user-menu";
 
 export function AdminTopbar({ role, user, authEnabled }: { role: StaffRole; user: MenuUser; authEnabled: boolean }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const router = useRouter();
   return (
     <>
       <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card/80 px-4 py-3 backdrop-blur-xl sm:px-6">
-        <button
-          type="button"
-          aria-label="Mở menu"
-          onClick={() => setOpen(true)}
-          className="grid size-9 place-items-center rounded-lg hover:bg-muted lg:hidden"
-        >
-          <Menu className="size-5" />
-        </button>
+        <span className="lg:hidden"><BrandMark compact /></span>
         <form
           role="search"
           onSubmit={(e) => {
@@ -54,30 +46,6 @@ export function AdminTopbar({ role, user, authEnabled }: { role: StaffRole; user
         </div>
       </header>
 
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <button
-            type="button"
-            aria-label="Đóng menu"
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setOpen(false)}
-          />
-          <div className="relative flex h-full w-72 max-w-[85%] flex-col gap-4 bg-card p-5">
-            <div className="flex items-center justify-between">
-              <BrandMark />
-              <button
-                type="button"
-                aria-label="Đóng menu"
-                onClick={() => setOpen(false)}
-                className="grid size-9 place-items-center rounded-lg hover:bg-muted"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-            <AdminNav role={role} onNavigate={() => setOpen(false)} />
-          </div>
-        </div>
-      )}
     </>
   );
 }

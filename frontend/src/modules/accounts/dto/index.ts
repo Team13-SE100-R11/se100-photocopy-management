@@ -18,6 +18,7 @@ export interface AccountCustomer {
   phone: string;
   email: string;
   taxCode?: string;
+  address?: string;
   /** Điểm tích lũy hiện có (đổi thành giảm giá khi thanh toán) */
   points: number;
   /** Số lần khách đã bỏ đơn; từ 2 lần trở lên phải trả trước 100% (QĐ thanh toán) */
@@ -30,4 +31,5 @@ export interface NewCustomerInput {
   phone: string;
   email: string;
   taxCode: string;
+  address?: string;
 }

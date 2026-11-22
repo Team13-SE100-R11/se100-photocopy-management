@@ -43,13 +43,13 @@ export function AdminNav({ role, onNavigate }: { role: StaffRole; onNavigate?: (
   );
 }
 
-export function BrandMark() {
+export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
         <Printer className="size-5" />
       </span>
-      <span className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-xl font-extrabold tracking-tight text-transparent">PrintFlow</span>
+      <span className={cn("bg-linear-to-r from-primary to-violet-500 bg-clip-text text-xl font-extrabold tracking-tight text-transparent", compact && "sr-only")}>PrintFlow</span>
     </div>
   );
 }

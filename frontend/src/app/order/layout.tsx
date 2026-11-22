@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { PortalBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { portalBottomItems } from "@/components/layout/portal-nav";
 import { PortalFooter, PortalHeader } from "@/components/layout/portal-chrome";
 import { getCustomerOrGuest } from "@/lib/auth";
 
@@ -14,8 +16,9 @@ async function CustomerFrame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-transparent">
       <PortalHeader user={user} />
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 pb-24 sm:px-6 md:pb-5">{children}</main>
       <PortalFooter />
+      <PortalBottomNav items={portalBottomItems} />
     </div>
   );
 }

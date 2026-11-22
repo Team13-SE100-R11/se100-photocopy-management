@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ChevronDown, Printer } from "lucide-react";
 import type { ReactNode } from "react";
+import { FilterSheet } from "@/components/responsive/filter-sheet";
 import { cn } from "@/lib/utils";
 import type { PrinterUnit } from "../dto";
 
@@ -63,6 +64,14 @@ export function QueueFilters({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8">
+      <FilterSheet
+        activeCount={[printerId !== "all", priority !== "all", source !== "all"].filter(Boolean).length}
+        onReset={() => {
+          onPrinterChange("all");
+          onPriorityChange("all");
+          onSourceChange("all");
+        }}
+      >
       <div className="relative">
         <Printer className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
@@ -70,7 +79,7 @@ export function QueueFilters({
           aria-label="Lọc theo máy in"
           value={printerId}
           onChange={(e) => onPrinterChange(e.target.value)}
-          className="h-10 min-w-56 appearance-none rounded-lg bg-primary/5 pr-9 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-10 w-full min-w-56 appearance-none rounded-lg bg-primary/5 pr-9 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="all">Tất cả máy in ({printers.length})</option>
           {printers.map((p) => (
@@ -108,6 +117,7 @@ export function QueueFilters({
           { value: "remote", label: "Từ xa" },
         ]}
       />
+      </FilterSheet>
       <button
         type="button"
         onClick={onReportIncident}

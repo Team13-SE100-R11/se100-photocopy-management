@@ -10,7 +10,8 @@ import {
   StockOverview,
   StockTable,
 } from "@/modules/inventory/components";
-import { initialStock, nextReceiptCode, stockLevel } from "@/modules/inventory/services";
+import { stockRepository } from "@/modules/inventory/repositories";
+import { nextReceiptCode, stockLevel } from "@/modules/inventory/services";
 import { PaymentDialog, SettlementTable } from "@/modules/pricing/components";
 import { initialSettlements } from "@/modules/pricing/services";
 
@@ -21,11 +22,11 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
   const paymentsOnly = view === "payments";
   const [tabState, setTab] = useState<Tab>("stock");
   const tab: Tab = paymentsOnly ? "settlement" : tabState;
-  const [stock, setStock] = useState(initialStock);
+  const [stock, setStock] = useState(() => stockRepository.list());
   const [settlements, setSettlements] = useState(initialSettlements);
   const [dialog, setDialog] = useState<{ open: boolean; codes: string[]; n: number }>({
     open: false,
-    codes: [initialStock[0].code],
+    codes: [stockRepository.list()[0].code],
     n: 0,
   });
   const [receiptSeq, setReceiptSeq] = useState(7);
