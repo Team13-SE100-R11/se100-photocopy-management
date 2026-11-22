@@ -128,7 +128,7 @@ export function PaymentDialog({
                 </span>
               </h2>
               <p className="text-sm text-muted-foreground">
-                Liên kết nghiệp vụ Kế toán quầy thu (BM8) & Điều phối hoàn thiện giao hàng (BM9)
+                Liên kết nghiệp vụ Kế toán quầy thu & Điều phối hoàn thiện giao hàng
               </p>
             </div>
             <button
@@ -141,7 +141,7 @@ export function PaymentDialog({
             </button>
           </header>
 
-          <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <div className="space-y-4">
               <div role="tablist" aria-label="Phương thức thanh toán" className="grid grid-cols-2 gap-1.5 rounded-xl bg-primary/5 p-1.5 sm:grid-cols-4">
                 {methods.map((m) => (

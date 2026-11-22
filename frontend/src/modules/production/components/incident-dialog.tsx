@@ -92,7 +92,7 @@ function IncidentForm({
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="incident-title" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold">
-            Báo cáo sự cố & Lập phiếu bảo dưỡng máy in (BM10)
+            Báo cáo sự cố & Lập phiếu bảo dưỡng máy in
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary uppercase">
               Biểu mẫu kỹ thuật xưởng
             </span>
@@ -119,7 +119,7 @@ function IncidentForm({
         </button>
       </header>
 
-      <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-5">
           <div>
             <div className="flex items-baseline justify-between gap-3">

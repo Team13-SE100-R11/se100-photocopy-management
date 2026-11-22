@@ -27,7 +27,7 @@ export function StockTable({
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Bảng tồn kho chi tiết (BM6)</h2>
+          <h2 className="text-lg font-semibold">Bảng tồn kho chi tiết</h2>
           <p className="text-sm text-muted-foreground">
             Theo dõi xuất nhập tồn vật tư tiêu hao tại Chi nhánh Trung tâm
           </p>

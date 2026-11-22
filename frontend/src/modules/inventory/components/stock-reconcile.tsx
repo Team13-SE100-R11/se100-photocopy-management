@@ -38,7 +38,7 @@ export function StockReconcile({
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
             <Scale className="size-5 text-primary" />
-            Đối chiếu kho vật tư (BM6)
+            Đối chiếu kho vật tư
           </h2>
           <p className="text-sm text-muted-foreground">
             Tồn lý thuyết = đầu kỳ + nhập − dùng cho bản đạt − hao phí đã ghi nhận. Phần còn lệch so với số đếm là thất thoát chưa giải thích.

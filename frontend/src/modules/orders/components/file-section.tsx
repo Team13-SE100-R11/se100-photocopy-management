@@ -58,7 +58,7 @@ export function FileSection({
   return (
     <IntakeSection
       step="02"
-      title="Tải lên & Quản lý tệp tài liệu (BM2)"
+      title="Tải lên & Quản lý tệp tài liệu"
       subtitle="Hỗ trợ PDF, DOCX, PPTX, JPG, PNG • Tối đa 50MB mỗi tệp, 10 tệp mỗi đơn"
       aside={
         <span className="shrink-0 text-sm text-muted-foreground">

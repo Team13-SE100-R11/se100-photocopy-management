@@ -2,11 +2,10 @@ import type { PrinterUnit, QueueJob } from "../dto";
 
 // Dữ liệu mẫu cho BM4/BM5 – thay bằng repository khi nối Supabase.
 export const initialPrinters: PrinterUnit[] = [
-  { id: "konica", assetCode: "TS-KONICA-02", name: "Konica Minolta C3070", state: "running", note: "", currentJobCode: "DH-250524-088" },
-  { id: "xerox", assetCode: "TS-XEROX-01", name: "Xerox Versant 180", state: "error", note: "Kẹt giấy khay 2" },
-  { id: "ricoh", assetCode: "TS-RICOH-03", name: "Ricoh Pro C7200", state: "running", note: "", currentJobCode: "DH-250524-089" },
-  { id: "hp", assetCode: "TS-HP-04", name: "HP DesignJet T1700", state: "idle", note: "Khổ lớn A0 - Sẵn sàng" },
-  { id: "canon", assetCode: "TS-CANON-05", name: "Canon imagePRESS C910", state: "maintenance", note: "Bảo trì định kỳ đến 16:00" },
+  { id: "konica", assetCode: "TS-KONICA-02", name: "MI-01 Photocopy đen trắng A4–A3", state: "running", note: "", currentJobCode: "DH-250524-088" },
+  { id: "xerox", assetCode: "TS-XEROX-01", name: "MI-02 Photocopy đen trắng A4–A3", state: "error", note: "Kẹt giấy khay 2" },
+  { id: "ricoh", assetCode: "TS-RICOH-03", name: "MI-03 In laser màu A4–A3", state: "running", note: "", currentJobCode: "DH-250524-089" },
+  { id: "hp", assetCode: "TS-HP-04", name: "MI-04 In đen trắng A4 (dự phòng)", state: "idle", note: "Sẵn sàng" },
 ];
 
 /** Giờ hiện tại của dữ liệu mẫu, dùng để tính hạn giao và cảnh báo sắp trễ */
@@ -29,9 +28,9 @@ export const initialJobs: QueueJob[] = [
     quantityLabel: "32 trang × 10 bản", paperLabel: "A4 Ford 100", finishing: [],
   },
   {
-    id: "24094", dueAt: "24/05 16:30", createdAt: "24/05 10:30", code: "DH-250524-094", title: "Bản vẽ hoàn công mặt bằng tầng 1-5",
+    id: "24094", dueAt: "24/05 16:30", createdAt: "24/05 10:30", code: "DH-250524-094", title: "Bản vẽ đồ án A3",
     source: "counter", urgent: true, status: "waiting", customer: "KTS. Hoàng",
-    quantityLabel: "12 bản vẽ × 2 bộ", paperLabel: "A0 Giấy 80", finishing: [],
+    quantityLabel: "12 tờ × 2 bộ", paperLabel: "A3 Giấy 80", finishing: [],
   },
   {
     id: "24088", dueAt: "24/05 14:30", createdAt: "24/05 08:30", code: "DH-250524-088", title: "Tờ rơi Khai trương Showroom Thời trang",
@@ -78,7 +77,7 @@ const parseStamp = (v: string) => {
   return m ? new Date(2025, Number(m[2]) - 1, Number(m[1]), Number(m[3]), Number(m[4])).getTime() : 0;
 };
 
-/** Thứ tự hàng đợi (QĐ4): đơn in lại và đơn chờ máy lên đầu, sau đó theo hạn giao, thời điểm tạo, mã đơn */
+/** Thứ tự hàng đợi: đơn in lại và đơn chờ máy lên đầu, sau đó theo hạn giao, thời điểm tạo, mã đơn */
 export function compareQueue(a: QueueJob, b: QueueJob) {
   const top = (j: QueueJob) => (j.reprint || j.awaitingPrinter ? 0 : 1);
   return (

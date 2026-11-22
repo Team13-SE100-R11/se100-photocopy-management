@@ -36,7 +36,7 @@ export function QuoteSummary({
       <div className="flex items-start justify-between gap-3 bg-linear-to-br from-primary/15 via-primary/8 to-transparent p-5">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            BM3 • Tự động tính giá
+            Tự động tính giá
           </p>
           <h2 className="mt-1 text-xl leading-tight font-bold">
             Báo giá & Tóm tắt đơn hàng

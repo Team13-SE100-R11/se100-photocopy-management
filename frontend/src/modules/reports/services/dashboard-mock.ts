@@ -16,7 +16,7 @@ export const dashboardKpi: DashboardKpi = {
   printersActive: 3,
   printersTotal: 5,
   printerAlerts: 1,
-  printerAlertText: "Xerox Versant 180: Kẹt giấy khay 2",
+  printerAlertText: "MI-02 Photocopy đen trắng A4–A3: Kẹt giấy khay 2",
   debtPending: 3_420_000,
   debtCustomers: 7,
   debtOverdueOrders: 2,
@@ -35,7 +35,7 @@ export const weeklyStats: DailyStat[] = [
 export const printers: PrinterStatus[] = [
   {
     id: "ricoh",
-    name: "Ricoh Pro C7200",
+    name: "MI-03 In laser màu A4–A3",
     state: "printing",
     stateLabel: "Đang in 45%",
     supplies: [
@@ -45,7 +45,7 @@ export const printers: PrinterStatus[] = [
   },
   {
     id: "konica",
-    name: "Konica Minolta C3070",
+    name: "MI-01 Photocopy đen trắng A4–A3",
     state: "printing",
     stateLabel: "Đang in 78%",
     supplies: [
@@ -55,7 +55,7 @@ export const printers: PrinterStatus[] = [
   },
   {
     id: "hp",
-    name: "HP DesignJet T1700",
+    name: "MI-04 In đen trắng A4 (dự phòng)",
     state: "ready",
     stateLabel: "Sẵn sàng",
     supplies: [
@@ -65,7 +65,7 @@ export const printers: PrinterStatus[] = [
   },
   {
     id: "xerox",
-    name: "Xerox Versant 180",
+    name: "MI-02 Photocopy đen trắng A4–A3",
     state: "jam",
     stateLabel: "Kẹt giấy khay 2",
     supplies: [

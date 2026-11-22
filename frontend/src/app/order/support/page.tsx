@@ -19,8 +19,8 @@ const faqs = [
 
 const channels = [
   { icon: Headset, tone: "from-sky-500 to-blue-600", title: "Hotline", text: "1900 6886", sub: "Nhân viên trả lời trực tiếp" },
-  { icon: Clock, tone: "from-amber-400 to-orange-500", title: "Giờ làm việc", text: "07:30 – 17:30", sub: "Mở cửa hằng ngày" },
-  { icon: MapPin, tone: "from-emerald-500 to-teal-600", title: "Chi nhánh", text: "120 Hai Bà Trưng", sub: "Q.1, TP.HCM" },
+  { icon: Clock, tone: "from-amber-400 to-orange-500", title: "Giờ làm việc", text: "07:00 – 19:00", sub: "Mở cửa hằng ngày" },
+  { icon: MapPin, tone: "from-emerald-500 to-teal-600", title: "Chi nhánh", text: "120 Hai Bà Trưng", sub: "TP. Hồ Chí Minh" },
 ];
 
 const steps = [

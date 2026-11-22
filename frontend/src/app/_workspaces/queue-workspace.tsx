@@ -108,7 +108,7 @@ export function QueueWorkspace() {
     const printer = printers.find((p) => p.id === v.printerId);
     if (!printer) return;
     const stopped = v.severity === "critical";
-    // Không tự chuyển máy: nhân viên chọn máy thay thế ở bảng Điều phối (QĐ5)
+    // Không tự chuyển máy: nhân viên chọn máy thay thế ở bảng Điều phối
     const affected = jobs.filter((j) => j.printerId === printer.id && j.status === "printing");
 
     setIncidents((is) => [
@@ -205,7 +205,7 @@ export function QueueWorkspace() {
     <>
       <PageHero
         icon={Printer}
-        eyebrow="Vận hành chi nhánh • BM4 / BM5 / BM10"
+        eyebrow="Vận hành chi nhánh"
         title="Hàng đợi in & Máy in"
         description="Điều phối lệnh in theo hạn giao, theo dõi máy và xử lý sự cố ngay tại xưởng."
       >
@@ -254,7 +254,7 @@ export function QueueWorkspace() {
           const job = jobs.find((j) => j.id === id);
           setJobs((js) => js.filter((j) => j.id !== id));
           setMessage(
-            `${job?.code} đã chuyển sang ${job?.source === "remote" ? "giao nhận (BM9)" : "thu ngân (BM8)"} (dữ liệu mẫu).`,
+            `${job?.code} đã chuyển sang ${job?.source === "remote" ? "giao nhận" : "thu ngân"} (dữ liệu mẫu).`,
           );
         }}
       />

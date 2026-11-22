@@ -9,7 +9,7 @@ import type {
 export const currentShift: ShiftInfo = {
   code: "CA-250524-01",
   date: "24/05/2025",
-  window: "07:30 – 17:30",
+  window: "07:00 – 19:00",
   staff: "Nhân viên quầy",
   openingFloat: 500_000,
 };
@@ -28,12 +28,12 @@ export const shiftPayments: ShiftPayment[] = [
 ];
 
 export const closedShifts: ClosedShift[] = [
-  { code: "CA-250523-01", date: "23/05/2025", window: "07:30 – 17:30", staff: "Nhân viên quầy", expectedCash: 1_845_000, countedCash: 1_845_000, transferTotal: 2_310_000, status: "matched" },
-  { code: "CA-250522-01", date: "22/05/2025", window: "07:30 – 17:30", staff: "Lê Thu Hà", expectedCash: 1_210_000, countedCash: 1_190_000, transferTotal: 1_450_000, note: "Thối thiếu 20.000đ cho khách đơn gáy xoắn.", resolution: "Đã trừ vào quỹ lẻ, nhắc nhân viên kiểm lại tiền thối.", status: "resolved" },
-  { code: "CA-250521-01", date: "21/05/2025", window: "07:30 – 17:30", staff: "Nhân viên quầy", expectedCash: 2_030_000, countedCash: 2_030_000, transferTotal: 3_120_000, status: "matched" },
-  { code: "CA-250520-01", date: "20/05/2025", window: "07:30 – 17:30", staff: "Lê Thu Hà", expectedCash: 980_000, countedCash: 985_000, transferTotal: 760_000, note: "Thừa 5.000đ, chưa rõ nguyên nhân.", status: "pending" },
-  { code: "CA-250519-01", date: "19/05/2025", window: "07:30 – 17:30", staff: "Nhân viên quầy", expectedCash: 1_560_000, countedCash: 1_560_000, transferTotal: 1_980_000, status: "matched" },
-  { code: "CA-250518-01", date: "18/05/2025", window: "07:30 – 17:30", staff: "Lê Thu Hà", expectedCash: 1_320_000, countedCash: 1_170_000, transferTotal: 1_040_000, status: "pending" },
+  { code: "CA-250523-01", date: "23/05/2025", window: "07:00 – 19:00", staff: "Nhân viên quầy", expectedCash: 1_845_000, countedCash: 1_845_000, transferTotal: 2_310_000, status: "matched" },
+  { code: "CA-250522-01", date: "22/05/2025", window: "07:00 – 19:00", staff: "Lê Thu Hà", expectedCash: 1_210_000, countedCash: 1_190_000, transferTotal: 1_450_000, note: "Thối thiếu 20.000đ cho khách đơn gáy xoắn.", resolution: "Đã trừ vào quỹ lẻ, nhắc nhân viên kiểm lại tiền thối.", status: "resolved" },
+  { code: "CA-250521-01", date: "21/05/2025", window: "07:00 – 19:00", staff: "Nhân viên quầy", expectedCash: 2_030_000, countedCash: 2_030_000, transferTotal: 3_120_000, status: "matched" },
+  { code: "CA-250520-01", date: "20/05/2025", window: "07:00 – 19:00", staff: "Lê Thu Hà", expectedCash: 980_000, countedCash: 985_000, transferTotal: 760_000, note: "Thừa 5.000đ, chưa rõ nguyên nhân.", status: "pending" },
+  { code: "CA-250519-01", date: "19/05/2025", window: "07:00 – 19:00", staff: "Nhân viên quầy", expectedCash: 1_560_000, countedCash: 1_560_000, transferTotal: 1_980_000, status: "matched" },
+  { code: "CA-250518-01", date: "18/05/2025", window: "07:00 – 19:00", staff: "Lê Thu Hà", expectedCash: 1_320_000, countedCash: 1_170_000, transferTotal: 1_040_000, status: "pending" },
 ];
 
 export const periodRevenue: PeriodRevenue = {

@@ -1,5 +1,5 @@
 // Dữ liệu mẫu cho trang theo dõi đơn của khách – thay bằng repository khi nối Supabase.
-/** Các chặng của đơn, rút gọn từ chuỗi trạng thái đơn trong báo cáo (QĐ4) */
+/** Các chặng của đơn, rút gọn từ chuỗi trạng thái đơn trong báo cáo */
 export const trackingSteps = [
   "Chờ kiểm tra",
   "Chờ thanh toán",

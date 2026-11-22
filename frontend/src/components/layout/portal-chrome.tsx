@@ -26,10 +26,6 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
               <div className="flex items-center gap-2.5">
                 <div className="hidden text-right text-xs leading-tight sm:block">
                   <p className="font-semibold">{user.name}</p>
-                  <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                    <Coins className="size-3" />
-                    {user.points.toLocaleString("vi-VN")} điểm
-                  </span>
                   {user.company && <p className="text-muted-foreground">{user.company}</p>}
                 </div>
                 <UserMenu
@@ -59,9 +55,9 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
 }
 
 const cols: { title: string; icon: LucideIcon; items: string[] }[] = [
-  { title: "Dịch vụ in", icon: Printer, items: ["In tài liệu, giáo trình, báo cáo", "Photocopy trắng đen và màu", "Đóng gáy, ép plastic, cán màng"] },
-  { title: "Chi nhánh", icon: MapPin, items: ["120 Hai Bà Trưng, P. Đa Kao, Q.1, TP.HCM", "Mở cửa 07:30 – 17:30", "Hotline: 1900 6886"] },
-  { title: "Chính sách khách hàng", icon: ShieldCheck, items: ["Đơn trên 200.000đ đặt cọc 50%", "In lại miễn phí nếu lỗi do cửa hàng", "Tích điểm và dùng điểm để giảm giá"] },
+  { title: "Dịch vụ in", icon: Printer, items: ["In tài liệu, giáo trình, báo cáo", "Photocopy trắng đen và màu", "Đóng gáy, ép plastic"] },
+  { title: "Chi nhánh", icon: MapPin, items: ["120 Đường số 1, TP. Hồ Chí Minh", "Mở cửa 07:00 – 19:00", "Điện thoại: 0909 000 000"] },
+  { title: "Chính sách khách hàng", icon: ShieldCheck, items: ["Đơn trên 200.000đ đặt cọc 50%", "In lại miễn phí nếu lỗi do cửa hàng", "Giữ thành phẩm 7 ngày, khiếu nại trong 48 giờ"] },
 ];
 
 export function PortalFooter() {

@@ -29,8 +29,8 @@ export function SpecSection({
   return (
     <IntakeSection
       step="3"
-      title="Tùy chỉnh quy cách in ấn"
-      subtitle="Chọn quy cách in chuẩn xác cho từng tệp hoặc cả hình đồng loạt"
+      title="Cách in"
+      subtitle=""
       aside={
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={sync} onChange={(e) => onSync(e.target.checked)} className="size-4 accent-[var(--primary)]" />

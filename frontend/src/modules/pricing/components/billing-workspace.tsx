@@ -190,7 +190,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
     <>
       <PageHero
         icon={ReceiptText}
-        eyebrow="Thanh toán • BM8 / QĐ7"
+        eyebrow="Thanh toán"
         title="Hoàn tiền & Hóa đơn"
         description="Tính tiền hoàn khi hủy hoặc đổi đơn, và quản lý hóa đơn. Hóa đơn không bị xóa, chỉ hủy hoặc điều chỉnh."
       />

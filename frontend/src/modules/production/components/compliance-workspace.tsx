@@ -170,7 +170,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     <>
       <PageHero
         icon={FileCheck2}
-        eyebrow="Tuân thủ • QĐ12 / Giải quyết khiếu nại"
+        eyebrow="Tuân thủ / Giải quyết khiếu nại"
         title="Bản quyền & Khiếu nại"
         description="Kiểm tra tài liệu có bản quyền trước khi vào hàng đợi, và giải quyết khiếu nại in sai theo chính sách."
       />

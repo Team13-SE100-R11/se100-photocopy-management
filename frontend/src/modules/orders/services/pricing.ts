@@ -10,7 +10,7 @@ import type {
 import { formatVnd } from "@/lib/format";
 import { maxRedeemable, pointsEarned, pointsToVnd } from "@/modules/accounts/loyalty";
 
-// Bảng giá mẫu (BM3) – thay bằng dữ liệu từ phân hệ pricing khi nối Supabase.
+// Bảng giá mẫu – thay bằng dữ liệu từ phân hệ pricing khi nối Supabase.
 export const VAT_PCT = 8;
 
 export const paperSizes: PaperSize[] = ["A4", "A3", "A1", "Decal"];

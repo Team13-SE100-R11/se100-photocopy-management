@@ -7,7 +7,7 @@ const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 
 function buildCsv(kpi: DashboardKpi, weekly: DailyStat[]) {
   const rows: (string | number)[][] = [
-    ["Báo cáo tổng quan vận hành (BM11)"],
+    ["Báo cáo tổng quan vận hành"],
     [],
     ["Chỉ số", "Giá trị"],
     ["Doanh thu hôm nay (đ)", kpi.revenueToday],
@@ -29,7 +29,7 @@ export function ExportReportButton({ kpi, weekly }: { kpi: DashboardKpi; weekly:
     const url = URL.createObjectURL(new Blob([buildCsv(kpi, weekly)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "bao-cao-BM11.csv";
+    a.download = "bao-cao.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -41,7 +41,7 @@ export function ExportReportButton({ kpi, weekly }: { kpi: DashboardKpi; weekly:
       className="inline-flex items-center gap-2 rounded-lg bg-card px-3 py-2 text-sm shadow-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <Download className="size-4" />
-      Xuất báo cáo BM11
+      Xuất báo cáo
     </button>
   );
 }

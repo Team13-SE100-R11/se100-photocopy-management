@@ -23,7 +23,7 @@ export function ReconcileWorkspace() {
     <>
       <PageHero
         icon={Scale}
-        eyebrow="Vận hành chi nhánh • BM6 / BM11"
+        eyebrow="Vận hành chi nhánh"
         title="Đối chiếu & Chốt kỳ báo cáo"
         description={`Kỳ ${periodRevenue.label} • Chi nhánh Trung tâm. Chỉ chốt kỳ khi mọi chênh lệch đã được xử lý.`}
         actions={

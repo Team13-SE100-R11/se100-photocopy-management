@@ -50,7 +50,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
     <>
       <PageHero
         icon={Users}
-        eyebrow="Quản lý khách hàng • BM7"
+        eyebrow="Quản lý khách hàng"
         title="Khách hàng"
         description="Tra cứu hồ sơ, hạng thành viên và lịch sử giao dịch của khách hàng."
         actions={

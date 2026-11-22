@@ -117,7 +117,7 @@ export default function PricingPage() {
           <section className={card}>
             <h2 className="flex items-center gap-2 text-lg font-semibold"><Banknote className="size-5 text-primary" />In trắng đen (A4 – A0)</h2>
             <ul className="mt-3 space-y-2 text-sm">
-              {(["A4", "A3", "A2", "A1", "A0"] as const).map((s) => (
+              {(["A4", "A3"] as const).map((s) => (
                 <li key={s} className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
                   <span className="font-medium">{s}</span>
                   <span className="font-semibold tabular-nums">{formatVnd(price(s, "bw"))}<span className="text-xs font-normal text-muted-foreground"> /trang</span></span>

@@ -60,7 +60,7 @@ export function CustomerFormDialog({
     <ResponsiveDialog
       open={open}
       onClose={onClose}
-      title="Thêm khách hàng mới (BM7)"
+      title="Thêm khách hàng mới"
       description="Số điện thoại dùng để tra cứu khi lập đơn."
       footer={
         <>

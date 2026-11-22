@@ -23,7 +23,7 @@ export function SettlementTable({
 }) {
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
-      <h2 className="text-lg font-semibold">Thanh toán & Giao nhận (BM8, BM9)</h2>
+      <h2 className="text-lg font-semibold">Thanh toán & Giao nhận</h2>
       <p className="text-sm text-muted-foreground">
         Ghi nhận thu tiền và bàn giao sản phẩm cho các đơn đã in xong
       </p>

@@ -21,7 +21,7 @@ function Bar({ label, value, total, tone, sub }: { label: string; value: number;
   );
 }
 
-/** Doanh thu ghi nhận theo giao dịch thanh toán hợp lệ (QĐ10), tách theo kênh và hình thức thu. */
+/** Doanh thu ghi nhận theo giao dịch thanh toán hợp lệ, tách theo kênh và hình thức thu. */
 export function RevenueBreakdown({ data }: { data: PeriodRevenue }) {
   const gross = data.counterRevenue + data.remoteRevenue;
   const net = gross - data.refunds;

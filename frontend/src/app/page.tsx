@@ -1,25 +1,25 @@
-import { ArrowRight, ClipboardList, Printer, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, ClipboardList, Printer, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 const areas: { href: string; title: string; desc: string; icon: LucideIcon; tone: string }[] = [
   {
     href: "/order",
     title: "Khách hàng",
-    desc: "Đặt in, nhận báo giá, chuyển khoản đặt cọc và theo dõi đơn hàng.",
+    desc: "Đặt in và tra cứu đơn.",
     icon: Users,
     tone: "from-sky-500 to-blue-600",
   },
   {
     href: "/staff",
     title: "Nhân viên",
-    desc: "Tiếp nhận đơn, hàng đợi và máy in, khách hàng, thanh toán và giao nhận.",
+    desc: "Nhận đơn, in, thu tiền, giao đơn.",
     icon: ClipboardList,
     tone: "from-violet-500 to-fuchsia-600",
   },
   {
     href: "/admin",
-    title: "Quản trị viên",
-    desc: "Báo cáo tổng quan, kho vật tư và toàn bộ vận hành chi nhánh.",
+    title: "Chủ tiệm",
+    desc: "Bảng giá, tài khoản, kho, báo cáo.",
     icon: ShieldCheck,
     tone: "from-emerald-500 to-teal-600",
   },
@@ -36,13 +36,8 @@ export default function Home() {
           </span>
           <span className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">PrintFlow</span>
         </div>
-        <p className="mx-auto mt-6 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-          <Sparkles className="size-3.5" /> Bản xem trước giao diện
-        </p>
-        <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">Chọn khu vực để bắt đầu</h1>
-        <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-          Giao diện đang chạy bằng dữ liệu mẫu, chưa có backend nên không cần đăng nhập.
-        </p>
+        <h1 className="mt-6 text-2xl font-bold tracking-tight sm:text-3xl">Phần mềm quản lý tiệm photocopy và in ấn</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Bản demo, dữ liệu mẫu. Bạn đăng nhập với vai trò nào?</p>
       </div>
       <ul className="grid gap-5 sm:grid-cols-3">
         {areas.map((a) => (
@@ -58,15 +53,12 @@ export default function Home() {
               <span className="text-xl font-bold">{a.title}</span>
               <span className="text-sm text-muted-foreground">{a.desc}</span>
               <span className="mt-auto inline-flex items-center gap-1 pt-2 text-sm font-semibold text-primary">
-                Vào khu vực <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                Vào <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
               </span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-        <Zap className="size-3.5 text-amber-500" /> Báo giá tức thì · Theo dõi đơn theo thời gian thực
-      </p>
     </main>
   );
 }

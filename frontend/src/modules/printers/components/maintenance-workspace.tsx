@@ -35,7 +35,7 @@ const statusMeta: Record<Status, { label: string; tone: "amber" | "blue" | "gree
 };
 
 const initial: Maintenance[] = [
-  { id: "m1", printerId: "canon", type: "Bảo trì định kỳ", startAt: "2025-05-24T14:00", endAt: "2025-05-24T16:00", repeatDays: 30, assignee: "Phạm Văn Hùng", status: "inProgress" },
+  { id: "m1", printerId: "hp", type: "Bảo trì định kỳ", startAt: "2025-05-24T14:00", endAt: "2025-05-24T16:00", repeatDays: 30, assignee: "Phạm Văn Hùng", status: "inProgress" },
   { id: "m2", printerId: "hp", type: "Cân chỉnh màu", startAt: "2025-05-26T08:00", endAt: "2025-05-26T09:30", repeatDays: 0, assignee: "Lê Thu Hà", status: "scheduled" },
   { id: "m3", printerId: "konica", type: "Vệ sinh máy", startAt: "2025-05-28T17:30", endAt: "2025-05-28T18:30", repeatDays: 14, assignee: "Nguyễn Minh Tuấn", status: "scheduled" },
   { id: "m4", printerId: "xerox", type: "Thay linh kiện", startAt: "2025-05-20T10:00", endAt: "2025-05-20T11:30", repeatDays: 0, assignee: "Phạm Văn Hùng", status: "done", result: "Thay con lăn kéo giấy khay 2, in thử 20 bản đạt" },
@@ -46,8 +46,8 @@ const fmt = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11)}`;
 
 type Assign = Record<string, Record<"morning" | "afternoon", string>>;
 const shifts = [
-  { id: "morning" as const, label: "Ca sáng", time: "07:30 – 12:00" },
-  { id: "afternoon" as const, label: "Ca chiều", time: "13:00 – 17:30" },
+  { id: "morning" as const, label: "Ca sáng", time: "07:00 – 13:00" },
+  { id: "afternoon" as const, label: "Ca chiều", time: "13:00 – 19:00" },
 ];
 
 /** Admin lập lịch bảo trì máy in và phân công nhân viên vận hành theo ca (4.6.5, 4.6.6). */

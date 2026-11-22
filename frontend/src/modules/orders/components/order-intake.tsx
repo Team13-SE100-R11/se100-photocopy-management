@@ -54,7 +54,7 @@ export function OrderIntake() {
     <>
       <PageHero
         icon={ClipboardList}
-        eyebrow="Tiếp nhận • BM1 / BM2 / BM3"
+        eyebrow="Tiếp nhận"
         title="Tiếp nhận & Lập đơn in"
         description="Nhận khách, tải tệp, chọn quy cách và xác nhận báo giá ngay tại quầy."
         actions={

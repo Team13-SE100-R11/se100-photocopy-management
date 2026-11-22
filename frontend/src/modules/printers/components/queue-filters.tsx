@@ -123,7 +123,7 @@ export function QueueFilters({
         onClick={onReportIncident}
         className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg bg-red-100 px-4 text-sm font-medium text-red-700 hover:bg-red-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <AlertTriangle className="size-4" />+ Báo cáo sự cố máy in (BM10)
+        <AlertTriangle className="size-4" />+ Báo cáo sự cố máy in
       </button>
     </div>
   );

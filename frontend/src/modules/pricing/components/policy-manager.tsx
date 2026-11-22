@@ -99,7 +99,7 @@ const statusMeta = {
   retired: { label: "Đã thay thế", tone: "gray" as const },
 };
 
-/** Admin tạo phiên bản chính sách mới; mỗi đơn chốt đúng một phiên bản tại thời điểm xác nhận (QĐ11). */
+/** Admin tạo phiên bản chính sách mới; mỗi đơn chốt đúng một phiên bản tại thời điểm xác nhận. */
 export function PolicyManager() {
   const [versions, setVersions] = useState(initial);
   const [selectedId, setSelectedId] = useState("p2");
@@ -138,7 +138,7 @@ export function PolicyManager() {
     <>
       <PageHero
         icon={ScrollText}
-        eyebrow="Chính sách kinh doanh • QĐ11"
+        eyebrow="Chính sách kinh doanh"
         title="Chính sách kinh doanh"
         description="Quy định về đặt cọc, hủy đơn, hoàn tiền, lưu giữ thành phẩm, khiếu nại và bản quyền. Mỗi đơn chỉ áp dụng phiên bản chính sách tại thời điểm xác nhận."
         actions={

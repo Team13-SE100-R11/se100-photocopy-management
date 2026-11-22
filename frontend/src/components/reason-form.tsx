@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useState } from "react";
 
-/** Form nhập lý do gọn trong dòng bảng; lý do là bắt buộc để duyệt điều chỉnh (QĐ11). */
+/** Form nhập lý do gọn trong dòng bảng; lý do là bắt buộc để duyệt điều chỉnh. */
 export function ReasonForm({
   placeholder,
   confirmLabel,

@@ -21,7 +21,7 @@ export function IntakeSection({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-tight font-semibold">{title}</h2>
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {aside}
       </header>
