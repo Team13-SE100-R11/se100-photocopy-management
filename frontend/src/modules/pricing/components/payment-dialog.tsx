@@ -120,7 +120,7 @@ export function PaymentDialog({
             <div className="min-w-0 flex-1">
               <h2 id="pay-title" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold">
                 <span>
-                  Thanh toán & Xuất hóa đơn đơn in <span className="text-primary">{row.code}</span>
+                  Thanh toán <span className="text-primary">{row.code}</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
                   <span className="size-1.5 rounded-full bg-current" />
@@ -128,7 +128,7 @@ export function PaymentDialog({
                 </span>
               </h2>
               <p className="text-sm text-muted-foreground">
-                Liên kết nghiệp vụ Kế toán quầy thu & Điều phối hoàn thiện giao hàng
+                
               </p>
             </div>
             <button

@@ -33,7 +33,7 @@ export function RevenueBreakdown({ data }: { data: PeriodRevenue }) {
             <Wallet className="size-5 text-primary" />
             Doanh thu kỳ {data.label}
           </h2>
-          <p className="text-sm text-muted-foreground">Chỉ tính giao dịch thanh toán thành công, đã trừ hoàn tiền, không tính trùng.</p>
+          <p className="text-sm text-muted-foreground">Đã trừ tiền hoàn.</p>
         </div>
         <div className="text-right">
           <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Doanh thu thuần</p>

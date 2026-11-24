@@ -9,7 +9,7 @@ export const roleHome: Record<Role, string> = {
 export const roleLabel: Record<Role, string> = {
   customer: "Khách hàng",
   staff: "Nhân viên",
-  admin: "Chủ tiệm",
+  admin: "Admin",
 };
 
 /** Tài khoản đăng nhập (chỉ dùng phía server) */

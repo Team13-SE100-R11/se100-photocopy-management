@@ -35,10 +35,10 @@ export function QuoteSummary({
       <div className="flex items-start justify-between gap-3 bg-linear-to-br from-primary/15 via-primary/8 to-transparent p-5">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            Tự động tính giá
+            Tạm tính
           </p>
           <h2 className="mt-1 text-xl leading-tight font-bold">
-            Báo giá & Tóm tắt đơn hàng
+            Tạm tính
           </h2>
         </div>
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/30"><Calculator className="size-5" /></span>
@@ -82,28 +82,6 @@ export function QuoteSummary({
             <dt>Tạm tính</dt>
             <dd className="font-medium">{formatVnd(quote.subtotal)}</dd>
           </div>
-          {customer && (
-            <div className="rounded-lg bg-amber-50 p-2.5 text-amber-900 ring-1 ring-amber-200">
-              <p className="flex items-center justify-between gap-2 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1.5"><Coins className="size-4" />Điểm tích lũy: {customer.points.toLocaleString("vi-VN")}</span>
-                <span>+{quote.pointsEarned.toLocaleString("vi-VN")} điểm đơn này</span>
-              </p>
-              {quote.redeemablePoints > 0 ? (
-                <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-sm">
-                  <input type="checkbox" checked={usePoints} onChange={(e) => onUsePoints(e.target.checked)} className="size-4 accent-[var(--primary)]" />
-                  Dùng {quote.redeemablePoints.toLocaleString("vi-VN")} điểm, giảm {formatVnd(quote.redeemablePoints * 100)}
-                </label>
-              ) : (
-                <p className="mt-1 text-xs opacity-80">Chưa đủ điều kiện dùng điểm (tối thiểu 50 điểm, tối đa 30% giá trị đơn).</p>
-              )}
-            </div>
-          )}
-          {quote.pointsUsed > 0 && (
-            <div className="flex justify-between text-amber-800">
-              <dt>Giảm giá từ điểm ({quote.pointsUsed.toLocaleString("vi-VN")} điểm)</dt>
-              <dd className="font-medium">-{formatVnd(quote.pointsDiscount)}</dd>
-            </div>
-          )}
           <div className="flex items-center justify-between gap-3">
             <dt>
               <label htmlFor="deposit">Thu trước (nếu có)</label>
@@ -141,7 +119,7 @@ export function QuoteSummary({
 
         <div>
           <label htmlFor="note" className="mb-1.5 block text-sm text-muted-foreground">
-            Ghi chú giao nhận & xưởng in
+            Ghi chú
           </label>
           <textarea
             id="note"
@@ -161,7 +139,7 @@ export function QuoteSummary({
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Printer className="size-5" />
-            Xác nhận & Đẩy vào hàng đợi in
+            Tạo đơn
           </button>
           {!canSubmit && (
             <p className="text-center text-xs text-muted-foreground">

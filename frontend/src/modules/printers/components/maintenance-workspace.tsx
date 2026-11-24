@@ -87,7 +87,7 @@ export function MaintenanceWorkspace() {
       return;
     }
     setItems((is) => [...is, { id: `m${Date.now()}`, printerId: form.printerId, type: form.type, startAt: form.startAt, endAt: form.endAt, repeatDays: form.repeatDays, assignee: form.assignee, status: "scheduled" }]);
-    setMessage({ text: `Đã lập lịch ${form.type.toLowerCase()} cho ${printerName(form.printerId)}. Đến giờ, hệ thống tự chuyển máy sang "Đang bảo trì" và không gán đơn mới.`, tone: "success" });
+    setMessage({ text: `Đã lập lịch ${form.type.toLowerCase()} cho ${printerName(form.printerId)}. Đến giờ, máy chuyển sang "Đang bảo trì" và không gán đơn mới.`, tone: "success" });
     setAdding(false);
     setConflict(null);
     setError(null);
@@ -158,7 +158,7 @@ export function MaintenanceWorkspace() {
         icon={CalendarCog}
         eyebrow="Máy in và vật tư • Chỉ Admin"
         title="Bảo trì & Phân công vận hành"
-        description="Lập lịch bảo trì để máy tự ngừng nhận đơn đúng giờ, và phân công nhân viên vận hành từng máy theo ca."
+        description="Lịch bảo trì và phân công máy theo ca."
         actions={
           tab === "schedule" ? (
             <button type="button" onClick={() => setAdding((v) => !v)} className={btnPrimary}>
@@ -287,7 +287,7 @@ export function MaintenanceWorkspace() {
         <Panel
           icon={UsersRound}
           title="Bảng phân công ngày 24/05/2025"
-          description="Hệ thống chỉ điều phối đơn cho máy có người vận hành trong ca."
+          description="Máy không có người trực trong ca sẽ không nhận đơn."
           actions={<button type="button" onClick={() => setMessage({ text: "Đã lưu bảng phân công vận hành.", tone: "success" })} className={btnPrimary}>Lưu bảng phân công</button>}
         >
           <div className="overflow-x-auto">

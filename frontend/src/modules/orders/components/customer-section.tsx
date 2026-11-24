@@ -60,7 +60,7 @@ export function CustomerSection({
     <IntakeSection
       step="01"
       title="Thông tin khách hàng"
-      subtitle="Xác định nguồn tiếp nhận & áp dụng chính sách khách quen"
+      subtitle="Khách hàng"
     >
       <div className="max-w-md">
         <Segment
@@ -163,10 +163,6 @@ export function CustomerSection({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{customer.name}</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                <Award className="size-3" />
-                {customer.points.toLocaleString("vi-VN")} điểm
-              </span>
               {customer.noShowCount >= 2 && (
                 <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">Bỏ đơn {customer.noShowCount} lần</span>
               )}

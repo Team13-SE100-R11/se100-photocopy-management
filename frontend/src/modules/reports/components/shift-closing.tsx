@@ -102,7 +102,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
           </div>
         </dl>
         <p className="mt-4 text-sm text-muted-foreground">
-          {stockHasDiff ? "Kho có chênh lệch, Admin sẽ xem xét ở màn Đối chiếu kho." : "Kho khớp sổ, không có chênh lệch."}
+          {stockHasDiff ? "Kho có chênh lệch, đã báo Admin." : "Kho khớp sổ, không có chênh lệch."}
           {" "}Ca đã khóa, mọi thay đổi sau này cần Admin xử lý.
         </p>
       </section>
@@ -244,7 +244,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
           <PackageCheck className="size-5 text-primary" />
           Đếm nhanh vật tư chính
         </h2>
-        <p className="text-sm text-muted-foreground">Đếm số thực tế trên kệ và nhập vào, hệ thống so với tồn theo sổ. Vật tư phụ kiểm kê theo kỳ.</p>
+        <p className="text-sm text-muted-foreground">Đếm số trên kệ và nhập vào để so với sổ.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[600px] text-sm">
             <thead>
@@ -293,7 +293,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
             rows={2}
             value={stockNote}
             onChange={(e) => setStockNote(e.target.value)}
-            placeholder="Ví dụ: 1 ram A4 xé dùng cho máy photo tự phục vụ, chưa kịp ghi phiếu…"
+            placeholder="Ví dụ: 1 ram A4 bị ẩm, đã bỏ, chưa ghi phiếu…"
             className="mt-3 w-full resize-none rounded-xl bg-muted p-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         )}

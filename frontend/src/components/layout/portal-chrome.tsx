@@ -67,7 +67,7 @@ export function PortalFooter() {
         <div>
           <BrandMark />
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-            Đặt in trực tuyến, nhận báo giá tức thì và nhận hàng tại quầy.
+            Đặt in online, nhận tại quầy.
           </p>
         </div>
         {cols.map((c) => (
