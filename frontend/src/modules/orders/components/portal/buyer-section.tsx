@@ -16,7 +16,6 @@ const field =
 export function BuyerSection({
   account,
   asGuest,
-  onAsGuest,
   name,
   onName,
   phone,
@@ -25,7 +24,6 @@ export function BuyerSection({
   /** Tài khoản đang đăng nhập; null nếu chưa đăng nhập */
   account: BuyerAccount | null;
   asGuest: boolean;
-  onAsGuest: (v: boolean) => void;
   name: string;
   onName: (v: string) => void;
   phone: string;
