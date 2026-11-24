@@ -2,11 +2,14 @@
 
 import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
 /**
  * Bộ lọc: nằm ngang trên màn hình md trở lên, thành bottom sheet bật bằng nút "Bộ lọc" dưới mốc đó (#161).
  * Các ô lọc chỉ được render một lần nên không bị trùng id.
+ * Khi mở trên mobile, sheet được đưa ra document.body: thẻ cha có backdrop-blur sẽ làm `fixed`
+ * bám theo thẻ cha thay vì màn hình, khiến sheet nằm khuất ngoài khung nhìn.
  */
 export function FilterSheet({
   children,
@@ -31,6 +34,17 @@ export function FilterSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Chỉ đưa ra body khi đang mở; ở màn hình md trở lên bộ lọc nằm ngang tại chỗ như cũ
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => setMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const wrap = (node: ReactNode) => (open && mobile ? createPortal(node, document.body) : node);
+
   return (
     <>
       <button
@@ -45,9 +59,9 @@ export function FilterSheet({
         {activeCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{activeCount}</span>}
       </button>
 
-      {open && <button type="button" aria-label="Đóng bộ lọc" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/40 md:hidden" />}
+      {open && createPortal(<button type="button" aria-label="Đóng bộ lọc" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/40 md:hidden" />, document.body)}
 
-      <div
+      {wrap(<div
         role={open ? "dialog" : undefined}
         aria-label={title}
         className={cn(
@@ -75,7 +89,7 @@ export function FilterSheet({
             Áp dụng
           </button>
         </div>
-      </div>
+      </div>)}
     </>
   );
 }
