@@ -114,7 +114,7 @@ export function QueueFilters({
         options={[
           { value: "all", label: "Mọi nguồn" },
           { value: "counter", label: "Tại quầy" },
-          { value: "remote", label: "Từ xa" },
+          { value: "remote", label: "Online" },
         ]}
       />
       </FilterSheet>

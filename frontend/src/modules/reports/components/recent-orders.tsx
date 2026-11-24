@@ -19,7 +19,7 @@ const paymentCls: Record<PaymentState, string> = {
 };
 
 const sourceLabel: Record<OrderSource, string> = {
-  remote: "Từ xa",
+  remote: "Online",
   counter: "Tại quầy",
 };
 

@@ -3,11 +3,13 @@
 import { Clock, PackageCheck, PackageSearch, Phone, Search } from "lucide-react";
 import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  loadSavedOrders,
+  getSavedOrders,
+  getServerSavedOrders,
+  subscribeOrders,
   normalizeOrderCode,
   normalizePhone,
   trackedOrders,
@@ -26,8 +28,13 @@ const depositMeta: Record<DepositState, { label: string; cls: string }> = {
 export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; defaultPhone?: string }) {
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(defaultPhone);
-  const [result, setResult] = useState<TrackedOrder | "none" | null>(null);
-  const mine = userId ? trackedOrders.filter((o) => o.ownerId === userId) : [];
+  const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
+  // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ; tự cập nhật khi khách đặt đơn mới hoặc nhân viên đổi trạng thái
+  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const all = [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
+  const mine = userId ? all.filter((o) => o.ownerId === userId) : [];
+  // Luôn hiện bản mới nhất của đơn đang xem
+  const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
   return (
     <div className="space-y-5">
@@ -45,7 +52,6 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         onSubmit={(e) => {
           e.preventDefault();
           const code = normalizeOrderCode(query);
-          const all = [...loadSavedOrders(), ...trackedOrders];
           // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
           setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(phone)) ?? "none");
         }}

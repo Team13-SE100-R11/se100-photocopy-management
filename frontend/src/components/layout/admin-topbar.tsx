@@ -1,10 +1,8 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
-import Link from "next/link";
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { AdminNotifications } from "./admin-notifications";
 import { BrandMark } from "./admin-sidebar";
 import type { StaffRole } from "./nav-config";
@@ -37,10 +35,6 @@ export function AdminTopbar({ role, user, authEnabled }: { role: StaffRole; user
           />
         </form>
         <div className="ml-auto flex items-center gap-3">
-          <Button render={<Link href={`/${role}/orders`} />} nativeButton={false}>
-            <Plus />
-            <span className="hidden sm:inline">Tạo đơn in mới</span>
-          </Button>
           <AdminNotifications role={role} />
           <UserMenu user={user} current={role} authEnabled={authEnabled} />
         </div>

@@ -29,6 +29,11 @@ export interface TrackedOrder {
   times?: string[];
   /** Thời điểm khách báo chuyển khoản đặt cọc */
   depositAt?: string;
+  /** Thông tin cho hàng đợi của nhân viên (đơn khách đặt online) */
+  customer?: string;
+  quantityLabel?: string;
+  paperLabel?: string;
+  finishing?: string[];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

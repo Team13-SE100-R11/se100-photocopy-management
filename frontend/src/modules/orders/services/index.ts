@@ -23,4 +23,4 @@ export {
 } from "./portal-pricing";
 export { minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
 export type { DepositState, TrackedOrder } from "./tracking-mock";
-export { loadSavedOrders, saveOrder, setDepositState } from "./tracking-store";
+export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";
