@@ -11,23 +11,22 @@ import { formatVnd } from "@/lib/format";
 import { maxRedeemable, pointsEarned, pointsToVnd } from "@/modules/accounts/loyalty";
 
 // Bảng giá mẫu – thay bằng dữ liệu từ phân hệ pricing khi nối Supabase.
-export const VAT_PCT = 8;
+export const VAT_PCT = 0;
 
-export const paperSizes: PaperSize[] = ["A4", "A3", "A1", "Decal"];
+export const paperSizes: PaperSize[] = ["A4", "A3"];
 
 /** Đơn giá cơ bản đ/trang theo khổ và chế độ màu */
 const basePerPage: Record<PaperSize, Record<ColorMode, number>> = {
-  A4: { color: 1_000, bw: 300 },
-  A3: { color: 1_800, bw: 600 },
-  A1: { color: 2_500, bw: 1_000 },
-  Decal: { color: 3_000, bw: 1_500 },
+  A4: { color: 2_000, bw: 300 },
+  A3: { color: 4_000, bw: 600 },
+  A1: { color: 0, bw: 0 },
+  Decal: { color: 0, bw: 0 },
 };
 
 export const papers = [
   { id: "plain70", label: "Giấy thường 70gsm", surcharge: 0 },
-  { id: "plain80", label: "Giấy thường 80gsm", surcharge: 50 },
-  { id: "couche150", label: "Couche 150gsm (Bóng đẹp - Catalogue)", surcharge: 100 },
-  { id: "couche200", label: "Couche 200gsm (Bìa, Brochure)", surcharge: 200 },
+  { id: "plain80", label: "Giấy dày 100gsm", surcharge: 150 },
+  { id: "couche150", label: "Giấy bìa 160gsm", surcharge: 500 },
 ];
 
 export const finishings: {
@@ -36,15 +35,14 @@ export const finishings: {
   price: number;
   unit: "cuốn" | "tờ" | "lô";
 }[] = [
-  { id: "spiral", label: "Đóng gáy xoắn", price: 12_000, unit: "cuốn" },
-  { id: "staple", label: "Bấm kim giữa", price: 5_000, unit: "cuốn" },
-  { id: "laminate", label: "Ép plastic", price: 8_000, unit: "tờ" },
-  { id: "diecut", label: "Cán bế", price: 20_000, unit: "lô" },
+  { id: "spiral", label: "Đóng gáy lò xo", price: 10_000, unit: "cuốn" },
+  { id: "staple", label: "Bấm kim", price: 1_000, unit: "cuốn" },
+  { id: "laminate", label: "Ép plastic", price: 4_000, unit: "tờ" },
 ];
 
 export const defaultConfig: PrintConfig = {
   size: "A4",
-  paperId: "plain80",
+  paperId: "plain70",
   color: "bw",
   sides: 1,
   copies: 1,
@@ -52,67 +50,29 @@ export const defaultConfig: PrintConfig = {
 };
 
 export const customers: Customer[] = [
-  {
-    id: "c1",
-    name: "Công ty Kiến trúc Á Châu",
-    phone: "0909 123 456",
-    email: "thietke@achau-arch.vn",
-    invoice: true,
-    points: 2_480,
-    noShowCount: 0,
-  },
-  {
-    id: "c2",
-    name: "Nguyễn Thị Lan Anh",
-    phone: "0912 345 678",
-    email: "lananh.nguyen@gmail.com",
-    invoice: false,
-    points: 640,
-    noShowCount: 0,
-  },
-  {
-    id: "c3",
-    name: "Văn phòng Luật An Bình",
-    phone: "0987 654 321",
-    email: "contact@anbinh-law.vn",
-    invoice: true,
-    points: 120,
-    noShowCount: 2,
-  },
+  { id: "c1", name: "Trần Thị Mai", phone: "0912 345 678", email: "mai.tran@gmail.com", invoice: false, points: 0, noShowCount: 0 },
+  { id: "c2", name: "Lê Quốc Bảo", phone: "0905 112 233", email: "bao.lq@gmail.com", invoice: false, points: 0, noShowCount: 0 },
+  { id: "c3", name: "Phạm Gia Hân", phone: "0938 445 566", email: "", invoice: false, points: 0, noShowCount: 2 },
 ];
 
 export const sampleFiles: OrderFile[] = [
   {
     id: "f1",
-    name: "Ban_ve_ket_cau_A1.pdf",
-    sizeMb: 18.4,
-    pages: 24,
-    nativeSize: "A1 (594×841mm)",
+    name: "Bao_cao_thuc_tap.pdf",
+    sizeMb: 3.2,
+    pages: 45,
+    nativeSize: "A4 (210×297mm)",
     kind: "pdf",
-    config: {
-      size: "A1",
-      paperId: "plain80",
-      color: "color",
-      sides: 1,
-      copies: 10,
-      finishing: [],
-    },
+    config: { size: "A4", paperId: "plain70", color: "bw", sides: 2, copies: 1, finishing: ["spiral"] },
   },
   {
     id: "f2",
-    name: "Catalogue_San_Pham_2025.pdf",
-    sizeMb: 42.1,
-    pages: 48,
+    name: "Bia_bao_cao.docx",
+    sizeMb: 0.4,
+    pages: 1,
     nativeSize: "A4 (210×297mm)",
     kind: "doc",
-    config: {
-      size: "A4",
-      paperId: "couche150",
-      color: "color",
-      sides: 2,
-      copies: 10,
-      finishing: ["spiral"],
-    },
+    config: { size: "A4", paperId: "couche150", color: "color", sides: 1, copies: 1, finishing: [] },
   },
 ];
 

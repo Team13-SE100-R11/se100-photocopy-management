@@ -4,10 +4,10 @@ import type { Incident } from "../dto";
 export const initialIncidents: Incident[] = [
   {
     id: "i1", ticketCode: "#SC-2405-011", printerId: "xerox", printerName: "MI-02 Photocopy đen trắng", title: "Kẹt giấy khay 2",
-    severity: "critical", detail: "Đang xử lý bởi Kỹ thuật viên Nam • 10 phút trước", status: "processing",
+    severity: "critical", detail: "Đang xử lý bởi NV. Hùng • 10 phút trước", status: "processing",
   },
   {
-    id: "i2", ticketCode: "#SC-2405-012", printerId: "konica", printerName: "MI-01 Photocopy đen trắng", title: "Hết mực Cyan",
+    id: "i2", ticketCode: "#SC-2405-012", printerId: "konica", printerName: "MI-01 Photocopy đen trắng", title: "Hết mực đen",
     severity: "moderate", detail: "Đã thay hộp mực mới bởi NV. Hùng • 2 giờ trước", status: "resolved",
   },
   {

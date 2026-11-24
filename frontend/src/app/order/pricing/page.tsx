@@ -124,7 +124,7 @@ export default function PricingPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-xs text-muted-foreground">Giá cho giấy Ford 80gsm, in 1 mặt.</p>
+            <p className="mt-3 text-xs text-muted-foreground">Giá cho giấy thường 70gsm, in 1 mặt.</p>
           </section>
 
           <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary via-indigo-600 to-violet-700 p-5 text-primary-foreground shadow-lg shadow-primary/20">

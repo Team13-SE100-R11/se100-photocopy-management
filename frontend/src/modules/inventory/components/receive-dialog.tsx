@@ -159,7 +159,7 @@ function ReceiptForm({
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="font-semibold text-primary">{receiptCode}</span>
             <span className="inline-flex items-center gap-1.5"><Clock className="size-4" />Hôm nay, {time}</span>
-            <span className="inline-flex items-center gap-1.5"><IdCard className="size-4" />Nguyễn Minh Tuấn (Thủ kho)</span>
+            <span className="inline-flex items-center gap-1.5"><IdCard className="size-4" />Lê Văn Hùng</span>
           </p>
         </div>
         <button type="button" aria-label="Đóng" onClick={onClose}

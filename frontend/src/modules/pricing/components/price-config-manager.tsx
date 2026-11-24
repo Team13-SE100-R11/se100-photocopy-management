@@ -95,7 +95,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
       versionNo: nextNo,
       effectiveFrom: date,
       status: "scheduled",
-      createdBy: "Trần Quản Trị",
+      createdBy: "Phạm Minh Quân",
       createdAt: "24/05/2025 14:20",
       ordersUsing: 0,
       config: draft!,

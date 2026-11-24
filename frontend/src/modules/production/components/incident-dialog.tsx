@@ -105,7 +105,7 @@ function IncidentForm({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <IdCard className="size-4" />
-              Nguyễn Minh Tuấn (KTV Ca 1)
+              Lê Văn Hùng (ca sáng)
             </span>
           </p>
         </div>
@@ -180,7 +180,7 @@ function IncidentForm({
               </Select>
             </div>
             <div>
-              <label htmlFor="inc-tech" className={label}>Kỹ thuật viên phụ trách</label>
+              <label htmlFor="inc-tech" className={label}>Người xử lý</label>
               <Select id="inc-tech" value={technician} onChange={(e) => setTechnician(e.target.value)}>
                 {technicians.map((t) => (
                   <option key={t}>{t}</option>

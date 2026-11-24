@@ -96,7 +96,7 @@ export function FileSection({
           </button>
         </p>
         <p className="text-sm text-muted-foreground">
-          Tự động đếm số trang PDF & nhận diện khổ giấy bản vẽ kỹ thuật (A4, A3, A1, A0)
+          Tự đếm số trang và nhận diện khổ A4, A3
         </p>
         <input
           ref={inputRef}

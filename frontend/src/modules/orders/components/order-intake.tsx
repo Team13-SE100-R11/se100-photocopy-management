@@ -72,7 +72,7 @@ export function OrderIntake() {
         }
       >
         <HeroChip icon={FileText}>Phiếu tạm DH-250524-009</HeroChip>
-        <HeroChip icon={Clock}>Ca sáng 08:30 • Nhân viên Nguyễn Minh Tuấn</HeroChip>
+        <HeroChip icon={Clock}>Ca sáng 07:00 • Nhân viên Lê Văn Hùng</HeroChip>
       </PageHero>
 
       {message && (
@@ -127,7 +127,7 @@ export function OrderIntake() {
                   : []),
                 ["Đã thu trước", formatVnd(Math.min(deposit, quote.total))],
               ],
-              total: { label: "Tổng thanh toán (đã gồm VAT)", value: formatVnd(quote.total) },
+              total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: note || undefined,
             });
             setMessage(

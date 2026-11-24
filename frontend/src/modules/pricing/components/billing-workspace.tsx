@@ -23,10 +23,10 @@ interface OrderRow {
 }
 
 const orders: OrderRow[] = [
-  { code: "DH-250523-014", customer: "Công ty Kiến trúc Á Châu", paid: 500_000, unitPrice: 3_500, pages: 120 },
-  { code: "DH-250524-008", customer: "Cửa hàng Hoa Mai", paid: 650_000, unitPrice: 600, pages: 2_000 },
-  { code: "DH-250524-005", customer: "Lê Minh Châu", paid: 210_000, unitPrice: 1_000, pages: 200 },
-  { code: "DH-250524-002", customer: "Nguyễn Thị Mai", paid: 45_000, unitPrice: 1_000, pages: 45 },
+  { code: "DH-250524-012", customer: "Lớp KHMT2023", paid: 150_000, unitPrice: 300, pages: 1_000 },
+  { code: "DH-250524-085", customer: "Nguyễn Đức Huy", paid: 186_000, unitPrice: 300, pages: 540 },
+  { code: "DH-250524-005", customer: "Lê Minh Châu", paid: 64_000, unitPrice: 2_000, pages: 32 },
+  { code: "DH-250524-002", customer: "Nguyễn Thị Mai", paid: 45_000, unitPrice: 300, pages: 150 },
 ];
 
 const situationLabel: Record<Situation, string> = {
@@ -52,9 +52,9 @@ interface Refund {
 }
 
 const initialRefunds: Refund[] = [
-  { id: "HT-2405-004", order: "DH-250522-011", customer: "Studio Nội thất Lam", situation: "cancelPrinting", basis: "Đã in 40 trang × 600đ = 24.000đ; hoàn 396.000đ", amount: 396_000, status: "pending", requestedBy: "Lê Thu Hà", time: "24/05 10:40" },
-  { id: "HT-2405-003", order: "DH-250523-020", customer: "Trần Quốc Huy", situation: "repriced", basis: "Giá mới thấp hơn 30.000đ", amount: 30_000, status: "pending", requestedBy: "Nguyễn Minh Tuấn", time: "24/05 09:55" },
-  { id: "HT-2405-002", order: "DH-250521-007", customer: "Phạm Gia Bảo", situation: "shopDefect", basis: "4 bản lỗi × 8.000đ", amount: 32_000, status: "done", requestedBy: "Lê Thu Hà", handledBy: "Nguyễn Minh Tuấn", txnId: "FT25142AB10", time: "21/05 16:20" },
+  { id: "HT-2405-004", order: "DH-250522-011", customer: "Trần Thị Mai", situation: "cancelPrinting", basis: "Đã in 40 trang × 300đ = 12.000đ; hoàn 30.000đ", amount: 30_000, status: "pending", requestedBy: "Ngô Thu Hà", time: "24/05 10:40" },
+  { id: "HT-2405-003", order: "DH-250523-020", customer: "Trần Quốc Huy", situation: "repriced", basis: "Đổi màu sang đen trắng, giá mới thấp hơn 17.000đ", amount: 17_000, status: "pending", requestedBy: "Lê Văn Hùng", time: "24/05 09:55" },
+  { id: "HT-2405-002", order: "DH-250521-007", customer: "Phạm Gia Bảo", situation: "shopDefect", basis: "In lệch lề 8 trang × 300đ", amount: 2_400, status: "done", requestedBy: "Ngô Thu Hà", handledBy: "Lê Văn Hùng", txnId: "FT25142AB10", time: "21/05 16:20" },
 ];
 
 // ---------- Hóa đơn ----------
@@ -78,16 +78,16 @@ const invoiceMeta: Record<InvoiceStatus, { label: string; tone: "green" | "gray"
 };
 
 const initialInvoices: Invoice[] = [
-  { id: "i1", no: "HD-2505-0041", order: "DH-250520-009", buyer: "Công ty CP Minh Long", taxCode: "0309988776", total: 1_850_000, status: "issued", issuedAt: "21/05 16:35" },
-  { id: "i2", no: "HD-2505-0042", order: "DH-250523-014", buyer: "Công ty Kiến trúc Á Châu", taxCode: "0314892812", total: 1_240_000, status: "issued", issuedAt: "24/05 09:20" },
-  { id: "i3", no: "HD-2505-0039", order: "DH-250519-004", buyer: "Cty TNHH Minh Phat", taxCode: "0312000111", total: 620_000, status: "cancelled", issuedAt: "19/05 11:00", note: "Sai tên công ty, đã lập hóa đơn thay thế" },
-  { id: "i4", no: "HD-2505-0040", order: "DH-250519-004", buyer: "Công ty TNHH Minh Phát", taxCode: "0312000111", total: 620_000, status: "issued", issuedAt: "19/05 11:20", note: "Thay thế HD-2505-0039" },
+  { id: "i1", no: "HD-2505-0041", order: "DH-250520-009", buyer: "Đoàn Thanh niên Khoa CNTT", taxCode: "0312345678", total: 300_000, status: "issued", issuedAt: "21/05 16:35" },
+  { id: "i2", no: "HD-2505-0042", order: "DH-250523-014", buyer: "CLB Tin học", taxCode: "0312345678", total: 60_000, status: "issued", issuedAt: "24/05 09:20" },
+  { id: "i3", no: "HD-2505-0039", order: "DH-250519-004", buyer: "Van phong Khoa CNPM", taxCode: "0312000111", total: 120_000, status: "cancelled", issuedAt: "19/05 11:00", note: "Sai tên đơn vị, đã lập hóa đơn thay thế" },
+  { id: "i4", no: "HD-2505-0040", order: "DH-250519-004", buyer: "Văn phòng Khoa Công nghệ Phần mềm", taxCode: "0312000111", total: 120_000, status: "issued", issuedAt: "19/05 11:20", note: "Thay thế HD-2505-0039" },
 ];
 
 export function BillingWorkspace({ role }: { role: Role }) {
   const [tab, setTab] = useState<"refund" | "invoice">("refund");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
-  const actor = role === "admin" ? "Trần Quản Trị" : "Nguyễn Minh Tuấn";
+  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
 
   // --- hoàn tiền ---
   const [refunds, setRefunds] = useState(initialRefunds);

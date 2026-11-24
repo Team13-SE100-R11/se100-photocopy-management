@@ -46,7 +46,7 @@ export const incidentTypes = [
   "Khác",
 ] as const;
 
-export const technicians = ["Kỹ thuật viên Nam", "NV. Hùng", "NV. Thảo"] as const;
+export const technicians = ["Lê Văn Hùng", "Ngô Thu Hà", "Thợ sửa máy bên ngoài"] as const;
 
 export const severityOptions: {
   id: IncidentSeverity;

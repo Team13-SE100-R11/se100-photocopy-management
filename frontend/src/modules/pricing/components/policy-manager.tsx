@@ -89,8 +89,8 @@ const TODAY = "2025-05-24";
 const fmtDate = (iso: string) => iso.split("-").reverse().join("/");
 
 const initial: PolicyVersion[] = [
-  { id: "p2", code: "CS-2025-02", effectiveFrom: "2025-03-01", status: "active", issuedBy: "Trần Quản Trị", reason: "Cập nhật quy định đặt cọc và lưu giữ thành phẩm", ordersUsing: 238, values: base },
-  { id: "p1", code: "CS-2025-01", effectiveFrom: "2025-01-01", status: "retired", issuedBy: "Trần Quản Trị", reason: "Chính sách ban đầu", ordersUsing: 330, values: { ...base, depositThreshold: 300_000, storageDays: 5, complaintWindow: 24 } },
+  { id: "p2", code: "CS-2025-02", effectiveFrom: "2025-03-01", status: "active", issuedBy: "Phạm Minh Quân", reason: "Cập nhật quy định đặt cọc và lưu giữ thành phẩm", ordersUsing: 238, values: base },
+  { id: "p1", code: "CS-2025-01", effectiveFrom: "2025-01-01", status: "retired", issuedBy: "Phạm Minh Quân", reason: "Chính sách ban đầu", ordersUsing: 330, values: { ...base, depositThreshold: 300_000, storageDays: 5, complaintWindow: 24 } },
 ];
 
 const statusMeta = {
@@ -126,7 +126,7 @@ export function PolicyManager() {
     setErrors(list);
     if (list.length) return;
     const no = versions.length + 1;
-    const created: PolicyVersion = { id: `p${no}`, code: `CS-2025-${String(no).padStart(2, "0")}`, effectiveFrom: date, status: "scheduled", issuedBy: "Trần Quản Trị", reason: reason.trim(), ordersUsing: 0, values: draft! };
+    const created: PolicyVersion = { id: `p${no}`, code: `CS-2025-${String(no).padStart(2, "0")}`, effectiveFrom: date, status: "scheduled", issuedBy: "Phạm Minh Quân", reason: reason.trim(), ordersUsing: 0, values: draft! };
     setVersions((vs) => [...vs, created]);
     setSelectedId(created.id);
     setDraft(null);

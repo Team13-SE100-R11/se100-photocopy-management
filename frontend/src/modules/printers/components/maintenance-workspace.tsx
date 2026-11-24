@@ -9,7 +9,7 @@ import { initialPrinters } from "../services";
 
 /** Giờ hiện tại của dữ liệu mẫu */
 const NOW = "2025-05-24T14:20";
-const employees = ["Nguyễn Minh Tuấn", "Lê Thu Hà", "Phạm Văn Hùng"] as const;
+const employees = ["Lê Văn Hùng", "Ngô Thu Hà"] as const;
 const types = ["Bảo trì định kỳ", "Vệ sinh máy", "Thay linh kiện", "Cân chỉnh màu"] as const;
 const MAX_PRINTERS_PER_OPERATOR = 2;
 
@@ -35,10 +35,10 @@ const statusMeta: Record<Status, { label: string; tone: "amber" | "blue" | "gree
 };
 
 const initial: Maintenance[] = [
-  { id: "m1", printerId: "hp", type: "Bảo trì định kỳ", startAt: "2025-05-24T14:00", endAt: "2025-05-24T16:00", repeatDays: 30, assignee: "Phạm Văn Hùng", status: "inProgress" },
-  { id: "m2", printerId: "hp", type: "Cân chỉnh màu", startAt: "2025-05-26T08:00", endAt: "2025-05-26T09:30", repeatDays: 0, assignee: "Lê Thu Hà", status: "scheduled" },
-  { id: "m3", printerId: "konica", type: "Vệ sinh máy", startAt: "2025-05-28T17:30", endAt: "2025-05-28T18:30", repeatDays: 14, assignee: "Nguyễn Minh Tuấn", status: "scheduled" },
-  { id: "m4", printerId: "xerox", type: "Thay linh kiện", startAt: "2025-05-20T10:00", endAt: "2025-05-20T11:30", repeatDays: 0, assignee: "Phạm Văn Hùng", status: "done", result: "Thay con lăn kéo giấy khay 2, in thử 20 bản đạt" },
+  { id: "m1", printerId: "hp", type: "Bảo trì định kỳ", startAt: "2025-05-25T07:00", endAt: "2025-05-25T08:00", repeatDays: 30, assignee: "Lê Văn Hùng", status: "scheduled" },
+  { id: "m2", printerId: "ricoh", type: "Cân chỉnh màu", startAt: "2025-05-26T08:00", endAt: "2025-05-26T09:30", repeatDays: 0, assignee: "Ngô Thu Hà", status: "scheduled" },
+  { id: "m3", printerId: "konica", type: "Vệ sinh máy", startAt: "2025-05-28T18:00", endAt: "2025-05-28T19:00", repeatDays: 14, assignee: "Lê Văn Hùng", status: "scheduled" },
+  { id: "m4", printerId: "xerox", type: "Thay linh kiện", startAt: "2025-05-20T10:00", endAt: "2025-05-20T11:30", repeatDays: 0, assignee: "Lê Văn Hùng", status: "done", result: "Thay con lăn kéo giấy khay 2, in thử 20 bản đạt" },
 ];
 
 const printerName = (id: string) => initialPrinters.find((p) => p.id === id)?.name ?? id;
@@ -129,11 +129,10 @@ export function MaintenanceWorkspace() {
   // --- phân công ---
   const operable = initialPrinters.filter((p) => p.state !== "retired");
   const [assign, setAssign] = useState<Assign>({
-    konica: { morning: "Nguyễn Minh Tuấn", afternoon: "Nguyễn Minh Tuấn" },
-    ricoh: { morning: "Lê Thu Hà", afternoon: "Lê Thu Hà" },
-    hp: { morning: "Nguyễn Minh Tuấn", afternoon: "" },
-    xerox: { morning: "", afternoon: "" },
-    canon: { morning: "Phạm Văn Hùng", afternoon: "" },
+    konica: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
+    ricoh: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
+    hp: { morning: "", afternoon: "" },
+    xerox: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
   });
   const activeIds = initialPrinters.filter((p) => p.state === "idle" || p.state === "running").map((p) => p.id);
 
