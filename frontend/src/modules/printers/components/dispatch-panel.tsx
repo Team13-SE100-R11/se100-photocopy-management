@@ -57,7 +57,7 @@ function JobDispatchCard({
           </p>
           <h3 className="mt-1 text-sm leading-snug font-semibold">{job.title}</h3>
           <p className="text-xs text-muted-foreground">
-            {job.customer ?? "Khách"} • {job.source === "remote" ? "Từ xa" : "Tại quầy"}
+            {job.customer ?? "Khách"} • {job.source === "remote" ? "Online" : "Tại quầy"}
             {failedPrinter && <> • Máy lỗi: <b className="text-red-700">{failedPrinter.name}</b></>}
           </p>
         </div>

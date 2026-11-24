@@ -3,10 +3,8 @@
 import {
   Building2,
   Mail,
-  MessageSquare,
   Phone,
   ReceiptText,
-  Store,
   UserPlus,
   UserSearch,
   Award,
@@ -15,7 +13,7 @@ import {
 import { useState } from "react";
 import type { Customer, IntakeSource } from "../dto";
 import { customers } from "../services";
-import { IntakeSection, Segment } from "./intake-section";
+import { IntakeSection } from "./intake-section";
 
 export function CustomerSection({
   source,
@@ -62,19 +60,7 @@ export function CustomerSection({
       title="Thông tin khách hàng"
       subtitle="Khách hàng"
     >
-      <div className="max-w-md">
-        <Segment
-          label="Nguồn tiếp nhận"
-          value={source}
-          onChange={onSourceChange}
-          options={[
-            { value: "counter", label: "Khách trực tiếp tại quầy", icon: <Store className="size-4" /> },
-            { value: "remote", label: "Khách đặt online", icon: <MessageSquare className="size-4" /> },
-          ]}
-        />
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3">
         <div className="relative min-w-60 flex-1">
           <UserSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input

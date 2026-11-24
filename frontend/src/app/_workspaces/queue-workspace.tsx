@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   DispatchPanel,
   PrinterFleet,
@@ -13,6 +13,7 @@ import {
 } from "@/modules/printers/components";
 import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
+import { getSavedOrders, getServerSavedOrders, setOrderStep, subscribeOrders, type TrackedOrder } from "@/modules/orders/services";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
 import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
 import { initialIncidents, nextTicketCode } from "@/modules/production/services";
@@ -26,8 +27,47 @@ function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
   );
 }
 
+/** Đơn khách đặt online thành lệnh chờ in trong hàng đợi */
+function toJob(o: TrackedOrder): QueueJob {
+  const at = o.times?.[0] ?? "";
+  // Hạn giao theo lựa chọn của khách: trong hôm nay thì trước giờ đóng cửa, ngày mai thì trước 12:00
+  const [d, m] = at.split(" ")[0]?.split("/").map(Number) ?? [];
+  const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta === "Ngày mai" ? 1 : 0));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${o.eta === "Ngày mai" ? "12:00" : "19:00"}`;
+  return {
+    id: `web-${o.code}`,
+    code: o.code,
+    title: o.title,
+    source: "remote",
+    urgent: false,
+    status: "waiting",
+    customer: o.customer,
+    quantityLabel: o.quantityLabel,
+    paperLabel: o.paperLabel,
+    finishing: (o.finishing ?? []).map((label) => ({
+      kind: /lò xo|keo|gáy/i.test(label) ? "binding" : /plastic/i.test(label) ? "laminate" : "trim",
+      label,
+    })),
+    createdAt: at,
+    dueAt: at ? due : "",
+  };
+}
+
 export function QueueWorkspace() {
-  const [jobs, setJobs] = useState(initialJobs);
+  const [localJobs, setLocalJobs] = useState(initialJobs);
+  const [dropped, setDropped] = useState<string[]>([]);
+  // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
+  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const jobs: QueueJob[] = [
+    ...saved.filter((o) => o.step < 3 && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    ...localJobs,
+  ];
+  const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {
+    const next = fn(jobs);
+    setDropped((d) => [...d, ...jobs.filter((j) => !next.some((n) => n.code === j.code)).map((j) => j.code)]);
+    setLocalJobs(next);
+  };
   const [printers, setPrinters] = useState(initialPrinters);
   const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
   const [printerId, setPrinterId] = useState("all");
@@ -45,7 +85,8 @@ export function QueueWorkspace() {
           (priority === "all" || (priority === "urgent") === j.urgent) &&
           (source === "all" || j.source === source),
       ),
-    [jobs, printerId, priority, source],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [localJobs, saved, dropped, printerId, priority, source],
   );
 
   const update = (id: string, patch: Partial<QueueJob>) =>
@@ -56,6 +97,7 @@ export function QueueWorkspace() {
     if (!job) return;
     const total = parsePages(job.quantityLabel);
     update(jobId, { status: "printing", printerId: pid, printed: 0, total });
+    if (job.source === "remote") setOrderStep(job.code, 3);
     setPrinters((ps) =>
       ps.map((p) =>
         p.id === pid && p.state === "idle"
@@ -70,6 +112,7 @@ export function QueueWorkspace() {
     const job = jobs.find((j) => j.id === jobId);
     if (!job) return;
     setPrinters((ps) => releasePrinter(ps, job));
+    if (job.source === "remote" && !job.finishing.length) setOrderStep(job.code, 4);
     update(jobId, {
       status: job.finishing.length ? "finishing" : "ready",
       printed: job.total,
@@ -245,6 +288,8 @@ export function QueueWorkspace() {
         onPush={push}
         onFinishPrint={finishPrint}
         onPassKcs={(id) => {
+          const job = jobs.find((j) => j.id === id);
+          if (job?.source === "remote") setOrderStep(job.code, 4);
           update(id, {
             status: "ready",
             summary: "Đã đạt KCS • Chờ bàn giao",

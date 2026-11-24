@@ -68,7 +68,7 @@ export function JobCard({
             </span>
           ) : (
             <span className={cn(tag, "bg-primary/10 text-primary")}>
-              {job.source === "remote" ? "Từ xa" : "Tại quầy"}
+              {job.source === "remote" ? "Online" : "Tại quầy"}
             </span>
           )}
         </div>
