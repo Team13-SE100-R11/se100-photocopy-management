@@ -49,7 +49,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [slot, setSlot] = useState<DeliverySlot>("today");
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
-  const [asGuest, setAsGuest] = useState(!customer);
+  // Tính lại theo tài khoản mỗi lần render, để sau khi đăng nhập/đăng xuất không phải tải lại trang
+  const asGuest = !customer;
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [message, setMessage] = useState<React.ReactNode>(null);
@@ -108,7 +109,6 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           <BuyerSection
             account={customer}
             asGuest={asGuest}
-            onAsGuest={setAsGuest}
             name={guestName}
             onName={setGuestName}
             phone={guestPhone}

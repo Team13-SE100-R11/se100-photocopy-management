@@ -32,7 +32,7 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  // Đã đăng nhập thì không cần trang chọn vai trò, đăng nhập, đăng ký
+  // Đã đăng nhập thì không cần trang đầu, đăng nhập, đăng ký
   if (pathname === "/" || pathname === "/login" || pathname === "/register") {
     if (session) return NextResponse.redirect(new URL(home[session.role], request.url));
     return NextResponse.next();
