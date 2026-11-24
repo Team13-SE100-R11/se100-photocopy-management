@@ -69,7 +69,7 @@ export function CustomerSection({
           onChange={onSourceChange}
           options={[
             { value: "counter", label: "Khách trực tiếp tại quầy", icon: <Store className="size-4" /> },
-            { value: "remote", label: "Khách đặt từ xa (Zalo/Web)", icon: <MessageSquare className="size-4" /> },
+            { value: "remote", label: "Khách đặt online", icon: <MessageSquare className="size-4" /> },
           ]}
         />
       </div>
