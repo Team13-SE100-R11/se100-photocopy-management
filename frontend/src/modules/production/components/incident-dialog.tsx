@@ -92,7 +92,7 @@ function IncidentForm({
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="incident-title" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold">
-            Báo cáo sự cố & Lập phiếu bảo dưỡng máy in
+            Báo sự cố máy in
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary uppercase">
               Biểu mẫu kỹ thuật xưởng
             </span>
@@ -124,7 +124,7 @@ function IncidentForm({
           <div>
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor="inc-printer" className={label}>
-                Thiết bị gặp sự cố kỹ thuật <span className="text-red-600">*</span>
+                Máy gặp sự cố <span className="text-red-600">*</span>
               </label>
               {printer && (
                 <span className="mb-1.5 text-xs font-medium">Mã TS: {printer.assetCode}</span>
@@ -141,7 +141,7 @@ function IncidentForm({
 
           <fieldset>
             <legend className={label}>
-              Mức độ nghiêm trọng & Tác động vận hành <span className="text-red-600">*</span>
+              Mức độ <span className="text-red-600">*</span>
             </legend>
             <div className="grid gap-3 sm:grid-cols-3">
               {severityOptions.map((s) => {
@@ -216,7 +216,7 @@ function IncidentForm({
                 <Info className="mt-0.5 size-5 shrink-0 text-primary" />
               )}
               {stopped
-                ? "Tự động điều phối lệnh in đang kẹt (Failover)"
+                ? "Chuyển đơn đang in sang máy khác"
                 : "Máy vẫn tiếp tục nhận lệnh in"}
             </h3>
             {stopped && printer && printer.jobCount > 0 ? (
@@ -243,7 +243,7 @@ function IncidentForm({
                 ) : (
                   <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-medium text-red-700">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    Không còn máy nào khả dụng – các lệnh sẽ phải chờ máy này được sửa.
+                    Không còn máy rảnh, đơn phải chờ máy này sửa xong.
                   </p>
                 )}
               </>
@@ -257,7 +257,7 @@ function IncidentForm({
           </section>
 
           <section className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
-            <h3 className="text-sm font-semibold">Khi ghi nhận, hệ thống sẽ</h3>
+            <h3 className="text-sm font-semibold">Sau khi lưu</h3>
             <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
               {[
                 `Lập phiếu bảo dưỡng ${ticketCode} cho ${technician}`,
@@ -288,7 +288,7 @@ function IncidentForm({
           type="submit"
           className="h-11 rounded-lg bg-red-700 px-5 text-sm font-semibold text-white hover:bg-red-800 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         >
-          Ghi nhận sự cố & Lập phiếu
+          Lưu sự cố
         </button>
       </footer>
     </form>

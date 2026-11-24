@@ -88,7 +88,7 @@ function JobDispatchCard({
       </div>
 
       <fieldset className="mt-4">
-        <legend className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Máy thay thế (hệ thống chỉ gợi ý, bạn quyết định)</legend>
+        <legend className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Chọn máy thay thế</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {ready.map((p, i) => (
             <label

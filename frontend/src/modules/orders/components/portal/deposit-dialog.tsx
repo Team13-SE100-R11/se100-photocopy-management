@@ -72,7 +72,7 @@ export function DepositDialog({
                 Chuyển khoản đặt cọc đơn #{request.code}
               </h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                Xưởng sẽ lập lệnh in sau khi nhận được tiền cọc.
+                Tiệm sẽ in sau khi nhận được tiền cọc.
               </p>
             </div>
             <button type="button" aria-label="Đóng" onClick={onClose} className="grid size-9 place-items-center rounded-lg hover:bg-primary/10">

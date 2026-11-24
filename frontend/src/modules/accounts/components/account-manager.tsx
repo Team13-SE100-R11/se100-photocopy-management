@@ -47,7 +47,7 @@ const permissions = [
 type Perm = (typeof permissions)[number];
 
 const initialMatrix: Record<RoleName, Perm[]> = {
-  Admin: [...permissions],
+  "Admin": [...permissions],
   "Nhân viên": ["Xem bảng giá", "Tạo đơn tại quầy", "Kiểm tra và xác nhận đơn", "Thu tiền và xuất hóa đơn", "Quản lý hàng đợi và máy in", "Quản lý kho vật tư"],
   "Khách hàng": ["Xem bảng giá"],
 };
@@ -76,7 +76,7 @@ export function AccountManager() {
       return;
     }
     setAccounts((as) => [...as, { id: `a${Date.now()}`, fullName: form.fullName.trim(), phone: form.phone.trim(), username: form.username.trim(), role: form.role, active: true, hasActivity: false }]);
-    setMessage({ text: `Đã thêm tài khoản ${form.username.trim()}. Mật khẩu được lưu dưới dạng mã hóa.`, tone: "success" });
+    setMessage({ text: `Đã thêm tài khoản ${form.username.trim()}.`, tone: "success" });
     setForm({ fullName: "", phone: "", username: "", role: "Nhân viên", password: "" });
     setFormError(null);
     setAdding(false);
@@ -96,7 +96,7 @@ export function AccountManager() {
   const togglePerm = (role: RoleName, perm: Perm) => {
     // Vai trò Admin luôn giữ quyền Phân quyền
     if (role === "Admin" && perm === "Phân quyền") {
-      setMessage({ text: "Không thể bỏ quyền Phân quyền của vai trò Admin.", tone: "error" });
+      setMessage({ text: "Không thể bỏ quyền Phân quyền của Admin.", tone: "error" });
       return;
     }
     setMatrix((m) => ({ ...m, [role]: m[role].includes(perm) ? m[role].filter((p) => p !== perm) : [...m[role], perm] }));
@@ -147,7 +147,7 @@ export function AccountManager() {
                     <option>Admin</option>
                   </select>
                 </Field>
-                <Field label="Mật khẩu ban đầu" htmlFor="ac-pass" hint="Tối thiểu 8 ký tự. Hệ thống lưu dưới dạng mã hóa."><input id="ac-pass" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputCls} /></Field>
+                <Field label="Mật khẩu ban đầu" htmlFor="ac-pass" hint="Tối thiểu 8 ký tự."><input id="ac-pass" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputCls} /></Field>
               </div>
               {formError && <p role="alert" className="mt-3 flex items-center gap-2 text-sm font-medium text-red-700"><AlertTriangle className="size-4" />{formError}</p>}
               <div className="mt-4 flex gap-2">
@@ -193,7 +193,7 @@ export function AccountManager() {
         <Panel
           icon={KeyRound}
           title="Quyền của từng vai trò"
-          description="Nhân viên chỉ được xem giá, chỉ Admin được thiết lập giá. Thay đổi có hiệu lực từ lần đăng nhập tiếp theo."
+          description="Nhân viên chỉ được xem giá, chỉ Admin được sửa giá. Thay đổi có hiệu lực từ lần đăng nhập tiếp theo."
           actions={
             <button type="button" disabled={!dirty} onClick={() => { setDirty(false); setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" }); }} className={btnPrimary}>
               Lưu phân quyền

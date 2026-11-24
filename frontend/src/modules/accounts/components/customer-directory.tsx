@@ -52,7 +52,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
         icon={Users}
         eyebrow="Quản lý khách hàng"
         title="Khách hàng"
-        description="Tra cứu hồ sơ, hạng thành viên và lịch sử giao dịch của khách hàng."
+        description="Hồ sơ và lịch sử đơn của khách."
         actions={
           <button
             type="button"
@@ -80,7 +80,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
               <input
                 type="search"
                 aria-label="Tìm khách hàng"
-                placeholder="Tìm theo tên, SĐT, mã số thuế, mã đơn hoặc tên tài liệu..."
+                placeholder="Tìm theo tên, số điện thoại hoặc mã đơn"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="h-10 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -111,17 +111,6 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
                       <span className="block font-medium">{c.name}</span>
                       <span className="block text-xs font-normal text-muted-foreground">{c.phone}</span>
                     </button>
-                  ),
-                },
-                {
-                  key: "points",
-                  header: "Điểm tích lũy",
-                  right: true,
-                  cell: (c) => (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-amber-800">
-                      <Coins className="size-3.5" />
-                      {c.points.toLocaleString("vi-VN")}
-                    </span>
                   ),
                 },
                 { key: "orders", header: "Số đơn", right: true, cell: (c) => <span className="tabular-nums">{c.orders.length}</span> },

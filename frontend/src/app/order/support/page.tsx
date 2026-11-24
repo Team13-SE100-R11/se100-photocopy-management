@@ -13,7 +13,6 @@ const faqs = [
   { q: "Khi nào tôi phải đặt cọc?", a: "Đơn trên 200.000đ đặt cọc 50% giá trị đơn để cửa hàng lập lệnh in, phần còn lại thanh toán khi nhận hàng. Đơn không quá 200.000đ không cần cọc. Khách đã bỏ đơn từ 2 lần phải trả trước 100%." },
   { q: "Tôi có thể đổi hoặc hủy đơn không?", a: "Đơn chưa bắt đầu in được đổi hoặc hủy miễn phí. Đơn đang in vẫn hủy được nhưng bạn trả tiền phần đã in. Đơn đã hoàn thành hoặc đã giao thì không hủy được, chỉ xử lý theo khiếu nại." },
   { q: "In lỗi màu hoặc lệch khổ thì sao?", a: "Cửa hàng in lại miễn phí nếu lỗi do quy trình in, đơn in lại được ưu tiên in trước. Vui lòng báo trong vòng 48 giờ kể từ khi nhận hàng, cửa hàng phản hồi trong 1 ngày làm việc." },
-  { q: "Tích điểm và dùng điểm như thế nào?", a: "Mỗi 10.000đ đã thanh toán đủ được 1 điểm. Khi đặt in, bạn có thể dùng điểm để giảm giá (1 điểm = 100đ, tối thiểu 50 điểm, tối đa 30% giá trị đơn)." },
   { q: "Khách chưa có tài khoản tra cứu đơn thế nào?", a: "Vào trang Theo dõi đơn hàng và nhập mã đơn cùng số điện thoại đã dùng khi đặt in." },
 ];
 
@@ -24,7 +23,7 @@ const channels = [
 ];
 
 const steps = [
-  { icon: Printer, title: "Đặt in", text: "Tải tệp, chọn quy cách, nhận báo giá tức thì." },
+  { icon: Printer, title: "Đặt in", text: "Tải tệp, chọn quy cách, xem giá ngay." },
   { icon: FileCheck2, title: "Kiểm tra & thanh toán", text: "Nhân viên kiểm tra tệp, bạn đặt cọc nếu đơn trên 200.000đ." },
   { icon: PackageSearch, title: "Nhận hàng tại quầy", text: "Theo dõi tiến độ từng giai đoạn, nhận hàng khi đơn hoàn thành." },
 ];

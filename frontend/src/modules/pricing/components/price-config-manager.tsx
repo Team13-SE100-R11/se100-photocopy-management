@@ -200,7 +200,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
             </Panel>
           )}
 
-          <Panel title="Đơn giá theo khổ giấy (giấy Ford 80gsm, in 1 mặt)" description="Giá một trang. Loại giấy khác nhân thêm hệ số bên dưới.">
+          <Panel title="Đơn giá theo khổ giấy (giấy thường 70gsm, in 1 mặt)" description="Giá một trang. Loại giấy khác nhân thêm hệ số bên dưới.">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
                 <thead>

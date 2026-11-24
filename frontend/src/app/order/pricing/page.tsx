@@ -26,7 +26,6 @@ export default function PricingPage() {
     { icon: Banknote, tone: "from-emerald-500 to-teal-600", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
     { icon: Layers, tone: "from-sky-500 to-blue-600", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
     { icon: Scissors, tone: "from-amber-400 to-orange-500", label: "Xén biên", value: "Miễn phí" },
-    { icon: Coins, tone: "from-violet-500 to-fuchsia-600", label: "Tích điểm", value: `1 điểm / ${formatVnd(POINT_EARN_PER_VND)}` },
   ];
 
   return (
@@ -35,7 +34,7 @@ export default function PricingPage() {
         icon={Tags}
         eyebrow="Bảng giá đang áp dụng"
         title="Bảng giá dịch vụ"
-        description="Đơn giá in màu theo trang (chưa VAT, chưa chiết khấu thành viên). In trắng đen có giá thấp hơn, xem báo giá chính xác khi đặt in."
+        description="Đơn giá in màu theo trang. In trắng đen có giá thấp hơn, xem báo giá chính xác khi đặt in."
         actions={
           <Link
             href="/order"
@@ -47,7 +46,6 @@ export default function PricingPage() {
         }
       >
         <HeroChip icon={Percent}>VAT {PORTAL_VAT_PCT}% xuất e-HĐ</HeroChip>
-        <HeroChip icon={Coins}>1 điểm = {formatVnd(POINT_VALUE_VND)}, dùng tối đa {MAX_REDEEM_PCT}% giá trị đơn</HeroChip>
       </PageHero>
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -133,7 +131,6 @@ export default function PricingPage() {
             <ul className="relative mt-3 space-y-2 text-sm text-primary-foreground/90">
               <li>• In 2 mặt và gộp nhiều trang trên một mặt để giảm số tờ.</li>
               <li>• Chọn trắng đen cho tài liệu không cần màu.</li>
-              <li>• Tích điểm mỗi đơn, dùng điểm để giảm giá ở những đơn sau.</li>
               <li>• Đơn không quá 200.000đ không cần đặt cọc.</li>
             </ul>
           </section>

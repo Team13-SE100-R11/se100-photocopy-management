@@ -9,12 +9,6 @@ import { roleLabel, type Role } from "@/modules/accounts/dto";
 export type Side = "customer" | "shop";
 import { login, type LoginState } from "./actions";
 
-export interface PresetAccount {
-  side: Side;
-  role: Role;
-  login: string;
-  password: string;
-}
 
 const field =
   "h-11 w-full rounded-lg bg-muted px-4 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -29,13 +23,12 @@ const loginLabel: Record<Side, { label: string; placeholder: string }> = {
   shop: { label: "Tên đăng nhập", placeholder: "Tên đăng nhập được cấp" },
 };
 
-export function LoginForm({ next, initialSide, presets }: { next: string; initialSide: Side; presets: PresetAccount[] }) {
+export function LoginForm({ next, initialSide }: { next: string; initialSide: Side }) {
   const [role, setRole] = useState<Side>(initialSide);
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   const [loginId, setLoginId] = useState(state.login ?? "");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
-  const sidePresets = presets.filter((p) => p.side === role);
   const meta = loginLabel[role];
 
   return (
@@ -138,22 +131,9 @@ export function LoginForm({ next, initialSide, presets }: { next: string; initia
           <p className="text-center text-xs text-muted-foreground">Khách không cần đăng ký, nhưng không lưu lịch sử đơn và thông tin cho lần sau.</p>
         </div>
       ) : (
-        <p className="text-center text-xs text-muted-foreground">Tài khoản do chủ tiệm cấp. Quên mật khẩu, vui lòng liên hệ chủ tiệm.</p>
+        <p className="text-center text-xs text-muted-foreground">Tài khoản do Admin cấp. Quên mật khẩu, vui lòng liên hệ Admin.</p>
       )}
 
-      {sidePresets.map((preset) => (
-        <button
-          key={preset.login}
-          type="button"
-          onClick={() => {
-            setLoginId(preset.login);
-            setPassword(preset.password);
-          }}
-          className="w-full rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:bg-muted"
-        >
-          {roleLabel[preset.role]}: <b className="text-foreground">{preset.login}</b> / {preset.password}
-        </button>
-      ))}
     </div>
   );
 }

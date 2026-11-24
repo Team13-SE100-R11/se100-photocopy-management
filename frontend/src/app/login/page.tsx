@@ -4,7 +4,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AUTH_ENABLED } from "@/lib/auth-config";
-import { presetAccounts } from "@/modules/accounts/services/auth-users";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -20,7 +19,6 @@ async function Form({ searchParams }: Pick<PageProps<"/login">, "searchParams">)
       key={initialSide}
       next={typeof next === "string" ? next : ""}
       initialSide={initialSide}
-      presets={process.env.NODE_ENV === "production" ? [] : presetAccounts}
     />
   );
 }
