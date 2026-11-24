@@ -1,0 +1,104 @@
+import { AlertTriangle, Droplet, FileText, Plus, Package } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { StockItem } from "../dto";
+import { closingStock, stockLevel } from "../services";
+
+const kindIcon = { paper: FileText, ink: Droplet, supply: Package } as const;
+
+export function StockAlerts({
+  items,
+  onReceive,
+}: {
+  items: StockItem[];
+  onReceive: (code: string) => void;
+}) {
+  const low = items.filter((i) => stockLevel(i) !== "ok");
+  return (
+    <section aria-labelledby="alerts-title" className="min-w-0">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 id="alerts-title" className="flex items-center gap-2 text-lg font-semibold">
+          <AlertTriangle className="size-5 text-red-600" />
+          Cảnh báo tồn kho thấp
+        </h2>
+        <span className="text-sm text-muted-foreground">Cập nhật lúc 09:42 hôm nay</span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {low.map((i) => {
+          const critical = stockLevel(i) === "critical";
+          const Icon = kindIcon[i.kind];
+          const closing = closingStock(i);
+          return (
+            <article
+              key={i.code}
+              className={cn(
+                "relative overflow-hidden rounded-xl p-5 shadow-sm ring-1 ring-foreground/5",
+                critical ? "bg-red-100" : "bg-card",
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0 right-0 grid size-24 place-items-center rounded-bl-[2.5rem]",
+                  critical ? "bg-red-200/70 text-red-700" : "bg-sky-100 text-sky-700",
+                )}
+              >
+                <Icon className="size-8" />
+              </span>
+              <span
+                className={cn(
+                  "inline-block rounded-md px-2 py-0.5 text-xs font-semibold",
+                  critical ? "bg-red-700 text-white" : "bg-sky-100 text-sky-800",
+                )}
+              >
+                {critical ? "Cần nhập gấp" : "Sắp hết mực"}
+              </span>
+              <h3 className={cn("mt-3 max-w-[70%] text-xl leading-tight font-bold", critical && "text-red-900")}>
+                {i.name}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">Mã: {i.code}</p>
+              <div className="mt-6 flex items-end justify-between gap-3">
+                <p className={critical ? "text-red-900" : "text-sky-900"}>
+                  <span className="text-4xl font-bold">
+                    {i.levelPct !== undefined ? `${i.levelPct}%` : closing.toLocaleString("vi-VN")}
+                  </span>{" "}
+                  <span className="text-sm">
+                    {i.levelPct !== undefined
+                      ? `dung lượng ${i.unit.toLowerCase()}`
+                      : `${i.unit.toLowerCase()} còn lại`}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onReceive(i.code)}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
+                    critical ? "bg-red-700 hover:bg-red-800" : "bg-primary hover:opacity-90",
+                  )}
+                >
+                  <Plus className="size-4" />
+                  {critical ? "Nhập ngay" : "Nhập kho"}
+                </button>
+              </div>
+              {i.levelPct !== undefined && (
+                <div
+                  role="progressbar"
+                  aria-label={`Dung lượng ${i.name}`}
+                  aria-valuenow={i.levelPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+                >
+                  <div className="h-full rounded-full bg-primary" style={{ width: `${i.levelPct}%` }} />
+                </div>
+              )}
+            </article>
+          );
+        })}
+        {low.length === 0 && (
+          <p className="rounded-xl bg-card p-6 text-sm text-muted-foreground shadow-sm sm:col-span-2">
+            Tất cả vật tư đều đủ định mức.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

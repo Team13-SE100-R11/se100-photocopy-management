@@ -1,0 +1,61 @@
+export type JobStatus = "waiting" | "printing" | "finishing" | "ready";
+export type JobSource = "counter" | "remote";
+export type FinishingKind = "laminate" | "binding" | "trim";
+/** 6 trạng thái máy theo QĐ5 */
+export type PrinterState = "idle" | "running" | "paused" | "error" | "maintenance" | "retired";
+
+export interface QueueJob {
+  id: string;
+  code: string;
+  title: string;
+  source: JobSource;
+  urgent: boolean;
+  status: JobStatus;
+  customer?: string;
+  /** Ví dụ "48 trang × 50 bản" */
+  quantityLabel?: string;
+  /** Ví dụ "A4 Couche 150" */
+  paperLabel?: string;
+  printerId?: string;
+  printed?: number;
+  total?: number;
+  finishing: { kind: FinishingKind; label: string }[];
+  kcsBy?: string;
+  /** Đang chờ máy thay thế sau sự cố; giữ ở đầu hàng đợi */
+  awaitingPrinter?: boolean;
+  /** Hạn giao, định dạng "dd/MM HH:mm" */
+  dueAt: string;
+  /** Thời điểm tạo đơn, định dạng "dd/MM HH:mm" */
+  createdAt: string;
+  /** In lại do lỗi cửa hàng: xếp đầu hàng đợi */
+  reprint?: boolean;
+  /** Tóm tắt cho đơn đã xong, ví dụ "25 cuốn • Đã đóng gói tại quầy B" */
+  summary?: string;
+}
+
+export interface PrinterUnit {
+  id: string;
+  name: string;
+  /** Mã tài sản, ví dụ "TS-KONICA-02" */
+  assetCode: string;
+  state: PrinterState;
+  /** Dòng phụ dưới tên máy khi không chạy đơn */
+  note: string;
+  currentJobCode?: string;
+}
+
+export type DispatchAction = "reassign" | "wait" | "resume";
+
+/** Nhật ký điều phối khi máy lỗi (DispatchLog): chỉ thêm, không sửa */
+export interface DispatchLogEntry {
+  id: string;
+  time: string;
+  jobCode: string;
+  action: DispatchAction;
+  fromPrinter?: string;
+  toPrinter?: string;
+  /** Số bản còn phải in tại thời điểm điều phối */
+  remaining: number;
+  reason: string;
+  actor: string;
+}
