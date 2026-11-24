@@ -17,22 +17,22 @@ import {
 
 const seed: CareRequest[] = [
   {
-    id: "YC-2405-004", customer: "Nguyễn Thị Lan Anh", phone: "0912 345 678", order: "DH-250524-581", channel: "Tại quầy", content: "Muốn đổi bìa luận văn từ bìa mềm sang bìa cứng.", status: "processing", assignedTo: "Lê Thu Hà", createdAt: "24/05 09:40",
+    id: "YC-2405-004", customer: "Nguyễn Đức Huy", phone: "0933 222 111", order: "DH-250524-085", channel: "Tại quầy", content: "Muốn đổi đóng lò xo sang đóng gáy keo cho luận văn.", status: "processing", assignedTo: "Ngô Thu Hà", createdAt: "24/05 09:40",
     interactions: [
-      { id: "a", time: "24/05 09:40", actor: "Lê Thu Hà", direction: "in", content: "Khách hỏi đổi bìa mềm sang bìa cứng cho 3 cuốn." },
-      { id: "b", time: "24/05 09:55", actor: "Lê Thu Hà", direction: "out", content: "Báo phụ phí 45.000đ/cuốn, khách đồng ý, chờ cập nhật đơn." },
+      { id: "a", time: "24/05 09:40", actor: "Ngô Thu Hà", direction: "in", content: "Khách hỏi đổi lò xo sang gáy keo cho 3 cuốn." },
+      { id: "b", time: "24/05 09:55", actor: "Ngô Thu Hà", direction: "out", content: "Báo thêm 5.000đ/cuốn, khách đồng ý, chờ cập nhật đơn." },
     ],
   },
   {
-    id: "YC-2405-003", customer: "Công ty Kiến trúc Á Châu", phone: "0909 123 456", order: "DH-250523-014", channel: "Điện thoại", content: "Hỏi tiến độ bản vẽ A1 và giờ có thể đến lấy.", status: "new", createdAt: "24/05 11:05",
-    interactions: [{ id: "a", time: "24/05 11:05", actor: "Anh Vũ", direction: "in", content: "Hỏi tiến độ bản vẽ A1, muốn lấy trước 16:00." }],
+    id: "YC-2405-003", customer: "Trần Thị Mai", phone: "0912 345 678", order: "DH-250523-014", channel: "Điện thoại", content: "Hỏi tiến độ tài liệu ôn thi và giờ có thể đến lấy.", status: "new", createdAt: "24/05 11:05",
+    interactions: [{ id: "a", time: "24/05 11:05", actor: "Trần Thị Mai", direction: "in", content: "Hỏi tiến độ tài liệu, muốn lấy trước 16:00." }],
   },
   {
-    id: "YC-2405-002", customer: "Trần Hoàng Nam", phone: "0933 222 111", channel: "Web", content: "Xin hóa đơn công ty cho đơn catalogue.", status: "closed", assignedTo: "Nguyễn Minh Tuấn", createdAt: "23/05 15:20",
-    resolution: "Đã xuất hóa đơn HD-2505-0041 và gửi qua email.",
+    id: "YC-2405-002", customer: "Lê Quốc Bảo", phone: "0905 112 233", channel: "Web", content: "Hỏi giá in màu A3 cho poster câu lạc bộ.", status: "closed", assignedTo: "Lê Văn Hùng", createdAt: "23/05 15:20",
+    resolution: "Đã báo giá 4.000đ/trang A3 màu.",
     interactions: [
-      { id: "a", time: "23/05 15:20", actor: "Trần Hoàng Nam", direction: "in", content: "Xin hóa đơn công ty cho đơn catalogue." },
-      { id: "b", time: "23/05 16:05", actor: "Nguyễn Minh Tuấn", direction: "out", content: "Đã xuất hóa đơn và gửi email cho khách." },
+      { id: "a", time: "23/05 15:20", actor: "Lê Quốc Bảo", direction: "in", content: "Hỏi giá in màu A3 cho poster câu lạc bộ." },
+      { id: "b", time: "23/05 16:05", actor: "Lê Văn Hùng", direction: "out", content: "In màu A3 4.000đ/trang, giấy bìa thêm 500đ/trang." },
     ],
   },
 ];
@@ -51,7 +51,7 @@ const nowStamp = () => {
 
 /** Nhân viên ghi nhận, xử lý và đóng yêu cầu hỗ trợ của khách (4.9.2); yêu cầu từ web tự chuyển về đây (4.9.3). */
 export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
-  const actor = role === "admin" ? "Trần Quản Trị" : "Nguyễn Minh Tuấn";
+  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
   const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
   const [local, setLocal] = useState<CareRequest[]>(seed);
   const [filter, setFilter] = useState<"all" | CareStatus>("all");

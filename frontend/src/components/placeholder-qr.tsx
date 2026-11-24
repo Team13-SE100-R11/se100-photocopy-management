@@ -17,7 +17,7 @@ export function PlaceholderQr({ seed, className = "size-40" }: { seed: string; c
     </g>
   );
   return (
-    <svg viewBox={`0 0 ${N} ${N}`} className={`${className} text-slate-900`} role="img" aria-label="Mã QR minh họa">
+    <svg viewBox={`0 0 ${N} ${N}`} className={`${className} text-slate-900`} role="img" aria-label="Mã QR thanh toán">
       <rect width={N} height={N} fill="white" />
       {cells.map((c) => (
         <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1" height="1" fill="currentColor" />

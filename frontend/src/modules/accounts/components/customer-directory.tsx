@@ -43,14 +43,14 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
     ]);
     setSelectedId(id);
     setDialog(false);
-    setMessage(`Đã thêm khách hàng ${v.name} (dữ liệu mẫu, chưa ghi vào hệ thống).`);
+    setMessage(`Đã thêm khách hàng ${v.name}.`);
   };
 
   return (
     <>
       <PageHero
         icon={Users}
-        eyebrow="Quản lý khách hàng • BM7"
+        eyebrow="Quản lý khách hàng"
         title="Khách hàng"
         description="Tra cứu hồ sơ, hạng thành viên và lịch sử giao dịch của khách hàng."
         actions={

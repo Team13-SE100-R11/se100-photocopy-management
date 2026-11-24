@@ -55,7 +55,7 @@ export function AddressInput({
       </legend>
 
       {desktop ? (
-        <div className="grid gap-3 lg:grid-cols-[2fr_1fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[2fr_1fr_1fr]">
           <div>
             <label htmlFor={`${id}-street`} className="sr-only">Số nhà, đường</label>
             <input id={`${id}-street`} value={value.street} onChange={(e) => set({ street: e.target.value })} placeholder="Số nhà, tên đường" autoComplete="street-address" className={field} />

@@ -22,7 +22,7 @@ export interface ReconcileRow {
 // Số đếm thực tế mẫu theo mã vật tư (mặc định khớp sổ)
 const countedMock: Record<string, number> = {
   "VT-A4-DA80": 3,
-  "VT-C300-A3": 1_690,
+  "VT-BIA-A4": 2,
   "VT-LX-12MM": 15,
 };
 

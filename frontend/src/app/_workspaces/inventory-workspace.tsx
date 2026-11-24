@@ -51,7 +51,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
     <>
       <PageHero
         icon={paymentsOnly ? Wallet : Package}
-        eyebrow={paymentsOnly ? "Vận hành chi nhánh • BM8 / BM9" : "Vận hành chi nhánh • BM6 / BM8 / BM9"}
+        eyebrow={paymentsOnly ? "Vận hành chi nhánh" : "Vận hành chi nhánh"}
         title={paymentsOnly ? "Thanh toán & Giao nhận" : "Kho vật tư & Thanh toán, Giao nhận"}
         description={paymentsOnly ? "Thu tiền, xuất hóa đơn và bàn giao thành phẩm cho khách." : "Theo dõi xuất nhập tồn vật tư, thanh toán và giao nhận của chi nhánh."}
       >
@@ -65,7 +65,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
             className={tabCls(tab === "stock")}
           >
             <Package className="size-4" />
-            Kho vật tư tiêu hao (BM6)
+            Kho vật tư tiêu hao
           </button>
           <button
             role="tab"
@@ -75,7 +75,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
             className={tabCls(tab === "settlement")}
           >
             <Banknote className="size-4" />
-            Thanh toán & Giao nhận (BM8, BM9)
+            Thanh toán & Giao nhận
             {pending > 0 && (
               <span className="grid size-5 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">
                 {pending}
@@ -112,7 +112,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
           onHandover={(code) => {
             setSettlements((rs) => rs.map((r) => (r.code === code ? { ...r, handover: "done" } : r)));
-            setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu (dữ liệu mẫu).`);
+            setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu.`);
           }}
         />
       )}
@@ -127,7 +127,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           );
           setPay((p) => ({ ...p, code: null }));
           setMessage(
-            `${code}: đã ghi nhận thu đủ tiền (${method === "cash" ? "tiền mặt" : "chuyển khoản"})${invoice ? ", đã yêu cầu xuất hóa đơn VAT" : ""} (dữ liệu mẫu).`,
+            `${code}: đã ghi nhận thu đủ tiền (${method === "cash" ? "tiền mặt" : "chuyển khoản"})${invoice ? ", đã yêu cầu xuất hóa đơn VAT" : ""}.`,
           );
         }}
       />
@@ -156,7 +156,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
           setReceiptSeq((n) => n + 1);
           setDialog((d) => ({ ...d, open: false }));
           setMessage(
-            `Đã lập phiếu ${r.receiptCode}: nhập ${r.lines.length} hạng mục từ ${r.supplier} (dữ liệu mẫu, chưa ghi vào hệ thống).`,
+            `Đã lập phiếu ${r.receiptCode}: nhập ${r.lines.length} hạng mục từ ${r.supplier}.`,
           );
         }}
       />

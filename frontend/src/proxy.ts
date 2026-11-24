@@ -32,9 +32,10 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  if (pathname === "/" || pathname === "/login") {
+  // Đã đăng nhập thì không cần trang chọn vai trò, đăng nhập, đăng ký
+  if (pathname === "/" || pathname === "/login" || pathname === "/register") {
     if (session) return NextResponse.redirect(new URL(home[session.role], request.url));
-    return pathname === "/" ? NextResponse.redirect(new URL("/login", request.url)) : NextResponse.next();
+    return NextResponse.next();
   }
 
   // Khu vực đặt in cho phép khách vãng lai (chưa đăng nhập); nhân viên/quản trị viên thì về khu vực của họ
@@ -57,5 +58,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/login", "/admin/:path*", "/staff/:path*", "/order/:path*"],
+  matcher: ["/", "/login", "/register", "/admin/:path*", "/staff/:path*", "/order/:path*"],
 };

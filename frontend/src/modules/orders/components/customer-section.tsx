@@ -59,7 +59,7 @@ export function CustomerSection({
   return (
     <IntakeSection
       step="01"
-      title="Thông tin khách hàng (BM7)"
+      title="Thông tin khách hàng"
       subtitle="Xác định nguồn tiếp nhận & áp dụng chính sách khách quen"
     >
       <div className="max-w-md">

@@ -84,7 +84,6 @@ export function DepositDialog({
             <div className="flex flex-wrap items-center gap-5 rounded-xl bg-primary/5 p-4">
               <div className="rounded-lg bg-white p-3 shadow-sm">
                 <PlaceholderQr seed={request.code} />
-                <p className="mt-1 text-center text-[11px] text-muted-foreground">Mã minh họa – chưa nối cổng thanh toán</p>
               </div>
               <dl className="min-w-52 flex-1 space-y-2.5 text-sm">
                 <div>

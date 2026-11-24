@@ -19,15 +19,14 @@ interface StaffAccount {
   hasActivity: boolean;
 }
 
-/** Tài khoản đang đăng nhập (demo): không được tự khóa chính mình */
-const CURRENT_USER = "admin";
+/** Tài khoản đang đăng nhập: không được tự khóa chính mình */
+const CURRENT_USER = "chutiem";
 
 const initialAccounts: StaffAccount[] = [
-  { id: "a1", fullName: "Trần Quản Trị", phone: "0901 000 111", username: "admin", role: "Admin", active: true, hasActivity: true },
-  { id: "a2", fullName: "Nguyễn Minh Tuấn", phone: "0902 222 333", username: "nhanvien", role: "Nhân viên", active: true, hasActivity: true },
-  { id: "a3", fullName: "Lê Thu Hà", phone: "0903 444 555", username: "thuha", role: "Nhân viên", active: true, hasActivity: true },
-  { id: "a4", fullName: "Phạm Văn Hùng", phone: "0904 666 777", username: "vanhung", role: "Nhân viên", active: true, hasActivity: true },
-  { id: "a5", fullName: "Đỗ Thị Thảo", phone: "0905 888 999", username: "thithao", role: "Nhân viên", active: false, hasActivity: true },
+  { id: "a1", fullName: "Phạm Minh Quân", phone: "0909 111 222", username: "chutiem", role: "Admin", active: true, hasActivity: true },
+  { id: "a2", fullName: "Lê Văn Hùng", phone: "0987 654 321", username: "nhanvien01", role: "Nhân viên", active: true, hasActivity: true },
+  { id: "a3", fullName: "Ngô Thu Hà", phone: "0903 444 555", username: "nhanvien02", role: "Nhân viên", active: true, hasActivity: true },
+  { id: "a4", fullName: "Đỗ Thị Thảo", phone: "0905 888 999", username: "nhanvien03", role: "Nhân viên", active: false, hasActivity: true },
 ];
 
 const permissions = [

@@ -88,7 +88,7 @@ export function TrackingFlow({ step, times }: { step: number; times?: string[] }
   );
 }
 
-const STORE_ADDRESS = "120 Hai Bà Trưng, P. Đa Kao, Quận 1, TP.HCM";
+const STORE_ADDRESS = "120 Đường số 1, TP. Hồ Chí Minh";
 
 /**
  * Bản đồ cách điệu nơi nhận hàng: cửa hàng chỉ giao nhận trực tiếp tại quầy.
@@ -148,7 +148,7 @@ export function StoreMap({ step }: { step: number }) {
         </p>
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <MapPin className="size-3.5 shrink-0" />
-          {STORE_ADDRESS} • Mở cửa 07:30 – 17:30
+          {STORE_ADDRESS} • Mở cửa 07:00 – 19:00
         </p>
       </div>
     </div>

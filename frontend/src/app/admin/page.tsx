@@ -20,7 +20,7 @@ export default function AdminDashboardPage() {
     <>
       <PageHero
         icon={LayoutDashboard}
-        eyebrow="BM11 • Báo cáo vận hành"
+        eyebrow="Báo cáo vận hành"
         title="Tổng quan vận hành"
         description="Doanh thu, đơn in, máy in và số tiền còn phải thu của Chi nhánh Trung tâm trong ngày."
         actions={
@@ -33,7 +33,7 @@ export default function AdminDashboardPage() {
           </>
         }
       >
-        <HeroChip icon={Clock}>Ca làm việc 07:30 – 17:30</HeroChip>
+        <HeroChip icon={Clock}>Ca làm việc 07:00 – 19:00</HeroChip>
         <HeroChip tone="success">
           <span className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />

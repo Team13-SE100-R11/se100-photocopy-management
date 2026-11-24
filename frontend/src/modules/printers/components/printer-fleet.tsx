@@ -17,7 +17,7 @@ export function PrinterFleet({ printers }: { printers: PrinterUnit[] }) {
       <header className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <PrinterCheck className="size-6 text-primary" />
-          Trạng thái dàn máy in (BM5)
+          Trạng thái dàn máy in
         </h2>
         <span className="text-sm text-muted-foreground">Cập nhật trực tiếp</span>
       </header>

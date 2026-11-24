@@ -54,7 +54,7 @@ export function OrderIntake() {
     <>
       <PageHero
         icon={ClipboardList}
-        eyebrow="Tiếp nhận • BM1 / BM2 / BM3"
+        eyebrow="Tiếp nhận"
         title="Tiếp nhận & Lập đơn in"
         description="Nhận khách, tải tệp, chọn quy cách và xác nhận báo giá ngay tại quầy."
         actions={
@@ -72,7 +72,7 @@ export function OrderIntake() {
         }
       >
         <HeroChip icon={FileText}>Phiếu tạm DH-250524-009</HeroChip>
-        <HeroChip icon={Clock}>Ca sáng 08:30 • Nhân viên Nguyễn Minh Tuấn</HeroChip>
+        <HeroChip icon={Clock}>Ca sáng 07:00 • Nhân viên Lê Văn Hùng</HeroChip>
       </PageHero>
 
       {message && (
@@ -127,7 +127,7 @@ export function OrderIntake() {
                   : []),
                 ["Đã thu trước", formatVnd(Math.min(deposit, quote.total))],
               ],
-              total: { label: "Tổng thanh toán (đã gồm VAT)", value: formatVnd(quote.total) },
+              total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: note || undefined,
             });
             setMessage(
@@ -138,7 +138,7 @@ export function OrderIntake() {
           }}
           onSubmit={() => {
             setMessage(
-              `Đã tạo đơn cho ${customer?.name} và đẩy vào hàng đợi in (dữ liệu mẫu, chưa ghi vào hệ thống).`,
+              `Đã tạo đơn cho ${customer?.name} và đẩy vào hàng đợi in.`,
             );
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}

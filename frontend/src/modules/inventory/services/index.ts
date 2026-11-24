@@ -9,7 +9,7 @@ export function nextReceiptCode(seq: number, now = new Date()) {
 export const suppliers = [
   "Công ty TNHH Phụng Dương",
   "Công ty CP Giấy Sài Gòn",
-  "Đại lý Konica Minolta Miền Nam",
+  "Đại lý vật tư văn phòng",
   "Văn phòng phẩm Hưng Thịnh",
 ];
 export { buildReconcileRows, diffQty, diffValue, wasteRate } from "./reconcile";

@@ -34,7 +34,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       <PageHero
         icon={PackageSearch}
         eyebrow="Theo dõi đơn hàng"
-        title="Tiến độ đơn in của bạn"
+        title="Tra cứu đơn"
         description="Nhập mã đơn và số điện thoại đặt đơn để xem tiến độ, mốc thời gian từng giai đoạn và tình trạng nhận hàng."
       >
         <HeroChip icon={PackageCheck}>{mine.length} đơn gần đây</HeroChip>

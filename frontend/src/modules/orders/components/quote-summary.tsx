@@ -3,7 +3,6 @@
 import { Calculator, Coins, FileDown, Printer } from "lucide-react";
 import { formatVnd } from "@/lib/format";
 import type { Customer, Quote } from "../dto";
-import { VAT_PCT } from "../services";
 
 export function QuoteSummary({
   quote,
@@ -36,7 +35,7 @@ export function QuoteSummary({
       <div className="flex items-start justify-between gap-3 bg-linear-to-br from-primary/15 via-primary/8 to-transparent p-5">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-            BM3 • Tự động tính giá
+            Tự động tính giá
           </p>
           <h2 className="mt-1 text-xl leading-tight font-bold">
             Báo giá & Tóm tắt đơn hàng
@@ -128,9 +127,6 @@ export function QuoteSummary({
           <div className="flex items-end justify-between gap-3">
             <div className="text-sm">
               <p className="font-medium">Tổng thanh toán</p>
-              <p className="text-xs text-muted-foreground">
-                Đã bao gồm VAT {VAT_PCT}%
-              </p>
             </div>
             <p className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
               {formatVnd(quote.total)}

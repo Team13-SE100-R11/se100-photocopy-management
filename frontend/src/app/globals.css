@@ -168,3 +168,11 @@ button, a, input, textarea, select {
     transition: none !important;
   }
 }
+
+/* Phần tử con của grid/flex được co nhỏ hơn nội dung, tránh tràn ngang trên mobile */
+@layer base {
+  .grid > *,
+  .flex > * {
+    min-width: 0;
+  }
+}

@@ -6,7 +6,7 @@ import { IntakeSection, Segment } from "../intake-section";
 
 const NOTE_MAX = 300;
 
-/** Cửa hàng chỉ giao nhận trực tiếp tại quầy (BM9): khách chọn thời gian muốn nhận. */
+/** Cửa hàng chỉ giao nhận trực tiếp tại quầy: khách chọn thời gian muốn nhận. */
 export function DeliverySection({
   slot,
   onSlot,
@@ -21,8 +21,8 @@ export function DeliverySection({
   return (
     <IntakeSection
       step="5"
-      title="Nhận hàng tại quầy & Thời gian"
-      subtitle="Chọn thời gian muốn nhận, cửa hàng sẽ gợi ý giờ sớm nhất nếu chưa kịp"
+      title="Nhận tại quầy"
+      subtitle=""
     >
       <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-linear-to-br from-primary/8 to-violet-500/8 p-4 ring-1 ring-primary/15">
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
@@ -32,10 +32,10 @@ export function DeliverySection({
           <p className="text-sm font-bold">Chi nhánh Trung tâm</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
             <MapPin className="size-3.5 shrink-0 text-primary" />
-            120 Hai Bà Trưng, P. Đa Kao, Quận 1, TP.HCM
+            120 Đường số 1, TP. Hồ Chí Minh
           </p>
           <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <li className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-1 font-medium shadow-sm"><Clock className="size-3.5 text-primary" />07:30 – 17:30</li>
+            <li className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-1 font-medium shadow-sm"><Clock className="size-3.5 text-primary" />07:00 – 19:00</li>
             <li className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-1 font-medium shadow-sm"><PackageCheck className="size-3.5 text-primary" />Giữ thành phẩm 7 ngày</li>
             <li className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 font-semibold text-emerald-800">Miễn phí nhận tại quầy</li>
           </ul>

@@ -96,24 +96,6 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-        <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-primary">
-          <Home className="size-3.5" />
-          Cổng khách hàng <span className="text-muted-foreground">/</span>
-          <span className="text-foreground">Đặt in trực tuyến & Báo giá tức thì</span>
-        </nav>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-800">
-            <Wifi className="size-3.5" />
-            Máy in hoạt động: {printersReady}/{initialPrinters.length}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">
-            <Clock className="size-3.5" />
-            Báo giá giữ giá 30 phút
-          </span>
-        </div>
-      </div>
-
       {message && (
         <div role="status" className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800">
           <CheckCircle2 className="size-5 shrink-0" />
@@ -121,7 +103,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
         </div>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <BuyerSection
             account={customer}
@@ -155,7 +137,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
-              code: "BẢN NHÁP",
+              code: "Báo giá tạm",
               customer: buyer.company ?? buyer.name,
               lines: [...quote.printLines, ...quote.finishLines].map((l) => ({
                 title: l.title,
@@ -163,11 +145,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                 amount: l.free ? "Miễn phí" : formatVnd(l.amount),
               })),
               summary: [
-                ["Tạm tính giá dịch vụ", formatVnd(quote.subtotal)],
-                ...(quote.pointsUsed ? [[`Dùng ${quote.pointsUsed.toLocaleString("vi-VN")} điểm tích lũy`, `-${formatVnd(quote.pointsDiscount)}`] as [string, string]] : []),
-                ["Thuế GTGT (8%)", formatVnd(quote.vat)],
+                ["Tạm tính", formatVnd(quote.subtotal)],
               ],
-              total: { label: "Tổng thanh toán", value: formatVnd(quote.total) },
+              total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: quote.deposit
                 ? `Đặt cọc ${quote.prepayAll ? 100 : DEPOSIT_PCT}%: ${formatVnd(quote.deposit)} để cửa hàng lập lệnh in. Báo giá có hiệu lực 30 phút.`
                 : `Đơn không quá ${formatVnd(DEPOSIT_THRESHOLD)}: không cần đặt cọc. Báo giá có hiệu lực 30 phút.`,

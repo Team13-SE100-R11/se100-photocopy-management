@@ -154,12 +154,12 @@ function ReceiptForm({
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="receive-title" className="text-xl font-bold">
-            Lập phiếu nhập kho vật tư (BM6)
+            Lập phiếu nhập kho vật tư
           </h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="font-semibold text-primary">{receiptCode}</span>
             <span className="inline-flex items-center gap-1.5"><Clock className="size-4" />Hôm nay, {time}</span>
-            <span className="inline-flex items-center gap-1.5"><IdCard className="size-4" />Nguyễn Minh Tuấn (Thủ kho)</span>
+            <span className="inline-flex items-center gap-1.5"><IdCard className="size-4" />Lê Văn Hùng</span>
           </p>
         </div>
         <button type="button" aria-label="Đóng" onClick={onClose}
@@ -168,7 +168,7 @@ function ReceiptForm({
         </button>
       </header>
 
-      <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           <section className="grid gap-4 sm:grid-cols-3">
             <div className="sm:col-span-1">

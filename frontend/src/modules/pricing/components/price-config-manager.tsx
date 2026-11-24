@@ -95,7 +95,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
       versionNo: nextNo,
       effectiveFrom: date,
       status: "scheduled",
-      createdBy: "Trần Quản Trị",
+      createdBy: "Phạm Minh Quân",
       createdAt: "24/05/2025 14:20",
       ordersUsing: 0,
       config: draft!,
@@ -223,7 +223,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
             </div>
           </Panel>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Panel title="Hệ số loại giấy">
               <ul className="space-y-2">
                 {PAPER_IDS.map((p) => (

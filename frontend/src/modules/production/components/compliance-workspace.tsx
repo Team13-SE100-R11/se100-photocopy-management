@@ -82,7 +82,7 @@ const deliveredOrders = [
 ];
 
 const initialClaims: Claim[] = [
-  { id: "KN-2405-003", order: "DH-250520-009", description: "5 cuốn bị lệch màu bìa so với bản duyệt", defectQty: 5, cause: "shop", resolution: "reprintFree", status: "closed", handler: "Trần Quản Trị", time: "22/05 10:15" },
+  { id: "KN-2405-003", order: "DH-250520-009", description: "5 cuốn bị lệch màu bìa so với bản duyệt", defectQty: 5, cause: "shop", resolution: "reprintFree", status: "closed", handler: "Phạm Minh Quân", time: "22/05 10:15" },
 ];
 
 const hoursSince = (d: Date) => Math.max(0, Math.round((NOW - d.getTime()) / 3_600_000));
@@ -90,12 +90,12 @@ const hoursSince = (d: Date) => Math.max(0, Math.round((NOW - d.getTime()) / 3_6
 export function ComplianceWorkspace({ role }: { role: Role }) {
   const [tab, setTab] = useState<"copyright" | "claims">("copyright");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
-  const actor = role === "admin" ? "Trần Quản Trị" : "Nguyễn Minh Tuấn";
+  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
 
   // --- bản quyền ---
   const [reviews, setReviews] = useState<Review[]>([
-    { id: "r1", order: "DH-250523-011", docType: "book", ratio: 6.4, result: "accepted", note: "Trong ngưỡng cho phép", reviewer: "Lê Thu Hà", time: "23/05 15:10" },
-    { id: "r2", order: "DH-250523-016", docType: "book", ratio: 42, result: "pendingAdmin", note: "Nhân viên chưa chắc chắn về nguồn tài liệu", reviewer: "Lê Thu Hà", time: "23/05 16:30" },
+    { id: "r1", order: "DH-250523-011", docType: "book", ratio: 6.4, result: "accepted", note: "Trong ngưỡng cho phép", reviewer: "Ngô Thu Hà", time: "23/05 15:10" },
+    { id: "r2", order: "DH-250523-016", docType: "book", ratio: 42, result: "pendingAdmin", note: "Nhân viên chưa chắc chắn về nguồn tài liệu", reviewer: "Ngô Thu Hà", time: "23/05 16:30" },
   ]);
   const [cr, setCr] = useState({ order: pendingOrders[1].code, docType: "book" as DocType, pledged: true, requested: 40, total: 320, license: "" });
 
@@ -170,7 +170,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     <>
       <PageHero
         icon={FileCheck2}
-        eyebrow="Tuân thủ • QĐ12 / Giải quyết khiếu nại"
+        eyebrow="Tuân thủ / Giải quyết khiếu nại"
         title="Bản quyền & Khiếu nại"
         description="Kiểm tra tài liệu có bản quyền trước khi vào hàng đợi, và giải quyết khiếu nại in sai theo chính sách."
       />

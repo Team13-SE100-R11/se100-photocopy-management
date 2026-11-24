@@ -26,18 +26,8 @@ export function FinishingSection({
   return (
     <IntakeSection
       step="4"
-      title="Dịch vụ gia công sau in"
-      subtitle={
-        fileName
-          ? `Hoàn thiện sản phẩm chuyên nghiệp cho: ${fileName}`
-          : "Hoàn thiện sản phẩm chuyên nghiệp, tăng tính thẩm mỹ và độ bền"
-      }
-      aside={
-        <span className="hidden shrink-0 items-center gap-1.5 text-xs font-medium text-emerald-700 sm:flex">
-          <Wrench className="size-3.5" />
-          Thợ lành nghề gia công tỉ mỉ
-        </span>
-      }
+      title="Gia công (không bắt buộc)"
+      subtitle={fileName ? `Cho: ${fileName}` : ""}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {portalFinishings.map((f) => {

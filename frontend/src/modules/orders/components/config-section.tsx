@@ -28,7 +28,7 @@ export function ConfigSection({
   return (
     <IntakeSection
       step="03"
-      title="Cấu hình thông số in ấn & Gia công (BM1)"
+      title="Cấu hình thông số in ấn & Gia công"
       subtitle={
         file
           ? `Đang cấu hình: ${file.name}`

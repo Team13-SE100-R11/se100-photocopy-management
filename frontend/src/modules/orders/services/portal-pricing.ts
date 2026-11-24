@@ -11,23 +11,18 @@ import type {
 } from "../dto/portal";
 
 // Bảng giá mẫu cho cổng khách hàng – thay bằng dữ liệu từ phân hệ pricing khi nối Supabase.
-export const PORTAL_VAT_PCT = 8;
+export const PORTAL_VAT_PCT = 0;
 export const DEPOSIT_PCT = 50;
-/** Đơn có tổng tiền trên ngưỡng này mới phải đặt cọc (QĐ thanh toán) */
+/** Đơn có tổng tiền trên ngưỡng này mới phải đặt cọc */
 export const DEPOSIT_THRESHOLD = 200_000;
 
-/** Giá A4 màu giấy Ford 80gsm (đ/trang); các khổ và giấy khác nhân hệ số */
-const BASE_A4_COLOR = 1_000;
-const BW_FACTOR = 0.3;
+/** Giá in màu A4 giấy thường (đ/trang); khổ và giấy khác nhân hệ số. Trắng đen = 15% giá màu (300đ/trang). */
+const BASE_A4_COLOR = 2_000;
+const BW_FACTOR = 0.15;
 
 export const portalSizes: { id: PortalSize; label: string; sub: string; mult: number; tag?: boolean }[] = [
-  { id: "A4", label: "A4", sub: "210×297", mult: 1 },
-  { id: "A3", label: "A3", sub: "297×420", mult: 1.8 },
-  { id: "A2", label: "A2", sub: "420×594", mult: 2.5 },
-  { id: "A1", label: "A1", sub: "Khuyên dùng", mult: 3.5, tag: true },
-  { id: "A0", label: "A0", sub: "841×1189", mult: 6 },
-  { id: "Decal", label: "Decal", sub: "Có keo dán", mult: 2.5 },
-  { id: "Photo", label: "Giấy ảnh", sub: "RC Glossy", mult: 4 },
+  { id: "A4", label: "A4", sub: "", mult: 1 },
+  { id: "A3", label: "A3", sub: "", mult: 2 },
 ];
 
 export const portalPapers: {
@@ -38,9 +33,9 @@ export const portalPapers: {
   desc: string;
   mult: number;
 }[] = [
-  { id: "ford80", label: "Ford Trắng 80gsm", sub: "Tiêu chuẩn bản vẽ & Văn phòng", desc: "Mịn, thấm mực nhanh, không lòa mắt, tối ưu đường nét kỹ thuật CAD.", mult: 1 },
-  { id: "couche150", label: "Couche 150gsm", sub: "Bóng mịn cho Catalogue / Hồ sơ", desc: "Độ bắt sáng cao, hiển thị màu sắc tươi sáng, láng mịn hai bề mặt.", mult: 1.5 },
-  { id: "couche300", label: "Couche 300gsm Cao Cấp", sub: "Dày dặn làm bìa hoặc namecard", desc: "Cứng cáp, sang trọng, cầm chắc tay, thích hợp cho gia công màng.", mult: 2.5 },
+  { id: "ford80", label: "Giấy thường 70gsm", sub: "", desc: "", mult: 1 },
+  { id: "couche150", label: "Giấy dày 100gsm", sub: "", desc: "", mult: 1.5 },
+  { id: "couche300", label: "Giấy bìa 160gsm", sub: "", desc: "", mult: 2.5 },
 ];
 
 export const portalFinishings: {
@@ -53,19 +48,17 @@ export const portalFinishings: {
   unit: "cuốn" | "trang" | "bản";
   badge?: string;
 }[] = [
-  { id: "spiral", label: "Đóng gáy xoắn lò xo", priceLabel: "+12.000đ / cuốn", price: 12_000, unit: "cuốn", desc: "Bao gồm 2 bìa mika kiếng trong suốt bảo vệ chống trầy xước, cong vênh góc." },
-  { id: "glue", label: "Gáy keo nhiệt sách", priceLabel: "+15.000đ / cuốn", price: 15_000, unit: "cuốn", desc: "Dán nhiệt chuẩn sách xuất bản, gáy vuông phẳng, bền chắc qua nhiều năm." },
-  { id: "laminate", label: "Cán màng nhiệt Mờ/Bóng", priceLabel: "+3.000đ / trang A4", price: 3_000, unit: "trang", desc: "Chống thấm nước tuyệt đối, giữ màu mực in sắc nét không phai theo thời gian." },
-  { id: "plastic", label: "Ép Plastic bảo quản", priceLabel: "+4.000đ / bản", price: 4_000, unit: "bản", desc: "Màng dẻo dày dặn, viền ép nhiệt kín khít, chống nhàu nát giấy tờ văn phòng." },
-  { id: "fold", label: "Cấn gấp, bế thành phẩm", priceLabel: "+500đ / bản", price: 500, unit: "bản", desc: "Tạo đường gấp chuẩn xác không vỡ gân giấy, thích hợp tờ gấp đôi/gấp ba." },
-  { id: "trim", label: "Xén biên theo yêu cầu", priceLabel: "Miễn phí 100%", price: 0, unit: "bản", badge: "Miễn phí", desc: "Xén lẻ trắng tự động bằng máy dao lập trình độ chính xác sai số dưới 0.2mm." },
+  { id: "spiral", label: "Đóng gáy lò xo", priceLabel: "10.000đ / cuốn", price: 10_000, unit: "cuốn", desc: "" },
+  { id: "glue", label: "Đóng gáy keo", priceLabel: "15.000đ / cuốn", price: 15_000, unit: "cuốn", desc: "" },
+  { id: "plastic", label: "Ép plastic", priceLabel: "4.000đ / tờ", price: 4_000, unit: "bản", desc: "" },
+  { id: "trim", label: "Cắt viền", priceLabel: "Miễn phí", price: 0, unit: "bản", desc: "" },
 ];
 
 export const defaultPortalConfig: PortalConfig = {
   size: "A4",
   paper: "ford80",
-  color: "color",
-  sides: 1,
+  color: "bw",
+  sides: 2,
   copies: 1,
   finishing: [],
 };
@@ -73,23 +66,23 @@ export const defaultPortalConfig: PortalConfig = {
 export const samplePortalFiles: PortalFile[] = [
   {
     id: "p1",
-    name: "Ban_ve_thi_cong_biet_thu_A1.pdf",
+    name: "Giao_trinh_CTDL_GT.pdf",
     kind: "pdf",
-    pages: 16,
-    sizeMb: 18.2,
-    nativeSize: "A1 (594 × 841 mm)",
-    verdict: "Hợp lệ để in khổ lớn",
-    config: { size: "A1", paper: "ford80", color: "color", sides: 1, copies: 5, finishing: ["trim"] },
+    pages: 120,
+    sizeMb: 4.8,
+    nativeSize: "A4",
+    verdict: "Hợp lệ",
+    config: { size: "A4", paper: "ford80", color: "bw", sides: 2, copies: 1, finishing: ["spiral"] },
   },
   {
     id: "p2",
-    name: "Ho_so_nang_luc_Cong_ty_2025.pdf",
+    name: "Slide_OOP_Chuong3.pdf",
     kind: "pdf",
-    pages: 32,
-    sizeMb: 34.5,
-    nativeSize: "A4 tiêu chuẩn",
-    verdict: "Chuẩn màu CMYK sắc nét",
-    config: { size: "A4", paper: "couche150", color: "color", sides: 2, copies: 10, finishing: ["spiral"] },
+    pages: 24,
+    sizeMb: 2.1,
+    nativeSize: "A4",
+    verdict: "Hợp lệ",
+    config: { size: "A4", paper: "ford80", color: "bw", sides: 1, copies: 1, finishing: [] },
   },
 ];
 

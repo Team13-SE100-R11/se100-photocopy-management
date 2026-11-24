@@ -14,7 +14,7 @@ export function IncidentHistory({
       <header className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <Wrench className="size-6 text-red-600" />
-          Lịch sử sự cố gần đây (BM10)
+          Lịch sử sự cố gần đây
         </h2>
       </header>
       <ul className="mt-4 space-y-3">

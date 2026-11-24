@@ -40,7 +40,7 @@ export function BuyerSection({
     );
 
   return (
-    <IntakeSection step="1" title="Thông tin người đặt" subtitle="Đặt bằng tài khoản để tích điểm, hoặc tiếp tục với tư cách khách vãng lai">
+    <IntakeSection step="1" title="Người đặt" subtitle="">
       <div role="radiogroup" aria-label="Người đặt" className="grid gap-3 md:grid-cols-2">
         <label className={cn(option(!asGuest), !account && "opacity-80")}>
           <input type="radio" name="buyer" checked={!asGuest} disabled={!account} onChange={() => onAsGuest(false)} className="sr-only" />
@@ -52,15 +52,11 @@ export function BuyerSection({
               <>
                 <span className="block font-semibold">{account.name}</span>
                 <span className="block text-xs text-muted-foreground">{account.company ?? "Tài khoản khách hàng"}</span>
-                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                  <Coins className="size-3" />
-                  {account.points.toLocaleString("vi-VN")} điểm
-                </span>
               </>
             ) : (
               <>
                 <span className="block font-semibold">Đăng nhập tài khoản</span>
-                <span className="block text-xs text-muted-foreground">Lưu lịch sử đơn và tích điểm cho lần sau</span>
+                <span className="block text-xs text-muted-foreground">Xem lại lịch sử đơn</span>
                 <Link href="/login?next=/order" className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
                   <LogIn className="size-3.5" />
                   Đăng nhập ngay
@@ -76,7 +72,7 @@ export function BuyerSection({
           </span>
           <span className="min-w-0 text-sm">
             <span className="block font-semibold">Khách vãng lai</span>
-            <span className="block text-xs text-muted-foreground">Không cần tài khoản, tra cứu đơn bằng mã đơn và số điện thoại. Không tích điểm.</span>
+            <span className="block text-xs text-muted-foreground">Chỉ cần họ tên, số điện thoại</span>
           </span>
         </label>
       </div>

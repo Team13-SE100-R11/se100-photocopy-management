@@ -136,8 +136,8 @@ export function UploadSection({
   return (
     <IntakeSection
       step="2"
-      title="Tải tệp tài liệu & Tự động phân tích"
-      subtitle="Tải lên tối đa 10 tệp mỗi đơn để nhận báo giá tức thì"
+      title="Tải tệp"
+      subtitle="PDF, DOCX, PPTX, JPG, PNG • tối đa 50 MB/tệp, 10 tệp/đơn"
       aside={
         files.length > 0 && (
           <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
@@ -167,23 +167,16 @@ export function UploadSection({
         </span>
         <div className="min-w-0 flex-1 basis-56">
           <p className="font-semibold">
-            Kéo thả tệp vào đây hoặc{" "}
+            <span className="hidden md:inline">Kéo thả tệp vào đây hoặc{" "}</span>
             <button
               type="button"
               onClick={() => addRef.current?.click()}
-              className="text-primary underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-              chọn từ thiết bị
+              <span className="md:hidden">Chọn tệp hoặc chụp ảnh</span>
+              <span className="hidden md:inline">chọn tệp</span>
             </button>
           </p>
-          <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Định dạng hỗ trợ, tối đa ${MAX_MB}MB mỗi tệp, tối đa ${MAX_FILES} tệp mỗi đơn`}>
-            {["PDF", "DOCX", "PPTX", "JPG", "PNG"].map((t) => (
-              <li key={t} className="rounded-md bg-card px-2 py-0.5 text-[11px] font-semibold text-primary shadow-sm">
-                {t}
-              </li>
-            ))}
-            <li className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Tối đa {MAX_MB}MB • {MAX_FILES} tệp</li>
-          </ul>
         </div>
         <input ref={addRef} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Chọn tệp tài liệu"
           onChange={(e) => { accept(e.target.files); e.target.value = ""; }} />
@@ -266,7 +259,7 @@ export function UploadSection({
                       <Eye className="size-4" />
                     </a>
                   ) : (
-                    <button type="button" disabled title="Tệp mẫu chưa có bản xem trước" aria-label="Chưa có bản xem trước" className={cn(iconBtn, "opacity-40")}>
+                    <button type="button" disabled title="Chưa xem trước được tệp này" aria-label="Chưa xem trước được" className={cn(iconBtn, "opacity-40")}>
                       <Eye className="size-4" />
                     </button>
                   )}
