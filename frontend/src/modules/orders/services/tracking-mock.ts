@@ -23,6 +23,8 @@ export interface TrackedOrder {
   eta: string;
   receive: string;
   /** Số tiền đặt cọc và tình trạng chuyển khoản */
+  /** Tổng tiền đơn */
+  total?: number;
   deposit?: number;
   depositState?: DepositState;
   /** Thời điểm bắt đầu từng giai đoạn, định dạng "dd/MM HH:mm"; phần tử i ứng với trackingSteps[i], dài step + 1 */

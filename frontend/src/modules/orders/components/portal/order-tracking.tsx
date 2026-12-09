@@ -157,6 +157,15 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           <p className="mt-1 text-sm text-muted-foreground">
             {result.receive} • Dự kiến: <b className="text-foreground">{result.eta}</b>
           </p>
+          {result.total !== undefined && (
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:max-w-sm">
+              <div className="rounded-lg bg-primary/5 p-2.5"><dt className="text-xs text-muted-foreground">Tổng tiền</dt><dd className="font-bold tabular-nums">{formatVnd(result.total)}</dd></div>
+              <div className="rounded-lg bg-primary/5 p-2.5">
+                <dt className="text-xs text-muted-foreground">Còn phải trả khi nhận</dt>
+                <dd className="font-bold tabular-nums">{formatVnd(Math.max(0, result.total - (result.depositState === "confirmed" ? (result.deposit ?? 0) : 0)))}</dd>
+              </div>
+            </dl>
+          )}
           {result.deposit && result.depositState && (
             <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
               <span>Đặt cọc {formatVnd(result.deposit)}{result.depositAt ? ` (báo lúc ${result.depositAt})` : ""}:</span>

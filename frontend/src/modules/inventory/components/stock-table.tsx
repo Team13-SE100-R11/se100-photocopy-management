@@ -97,10 +97,10 @@ export function StockTable({
                       type="button"
                       onClick={() => onReceive(i.code)}
                       aria-label={`Nhập kho ${i.name}`}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-xs font-medium whitespace-nowrap text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      title="Nhập thêm vật tư này"
+                      className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <Plus className="size-3" />
-                      Nhập kho
+                      <Plus className="size-4" />
                     </button>
                   </td>
                 </tr>

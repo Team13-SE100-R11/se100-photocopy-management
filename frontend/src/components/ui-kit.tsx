@@ -137,24 +137,6 @@ export function EmptyState({ icon: Icon, children }: { icon: LucideIcon; childre
   );
 }
 
-/** Bảng dữ liệu dùng chung: tiêu đề cột xám nhạt, hàng sáng khi rê chuột */
-export function Table({ head, children, min = 640 }: { head: { label: string; right?: boolean }[]; children: ReactNode; min?: number }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ minWidth: min }}>
-        <thead>
-          <tr className="bg-primary/5 text-xs tracking-wider text-muted-foreground uppercase">
-            {head.map((h, i) => (
-              <th key={h.label} className={cn("px-3 py-3 font-semibold", h.right ? "text-right" : "text-left", i === 0 && "rounded-l-lg", i === head.length - 1 && "rounded-r-lg")}>
-                {h.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
+export { Table } from "./data-table";
 
 export const rowCls = "border-b border-border/60 align-top transition-colors last:border-0 hover:bg-primary/5";

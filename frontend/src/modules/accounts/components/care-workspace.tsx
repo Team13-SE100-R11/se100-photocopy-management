@@ -15,7 +15,7 @@ import {
   type CareStatus,
 } from "../services/care-store";
 
-const seed: CareRequest[] = [
+export const careSeed: CareRequest[] = [
   {
     id: "YC-2405-004", customer: "Nguyễn Đức Huy", phone: "0933 222 111", order: "DH-250524-085", channel: "Tại quầy", content: "Muốn đổi đóng lò xo sang đóng gáy keo cho luận văn.", status: "processing", assignedTo: "Ngô Thu Hà", createdAt: "24/05 09:40",
     interactions: [
@@ -53,9 +53,9 @@ const nowStamp = () => {
 export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
   const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
   const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
-  const [local, setLocal] = useState<CareRequest[]>(seed);
+  const [local, setLocal] = useState<CareRequest[]>(careSeed);
   const [filter, setFilter] = useState<"all" | CareStatus>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(seed[1].id);
+  const [selectedId, setSelectedId] = useState<string | null>(careSeed[1].id);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ customer: "", phone: "", order: "", channel: "Tại quầy" as CareChannel, content: "" });
@@ -219,7 +219,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
                     <option value="in">Khách phản hồi thêm</option>
                   </select>
                   <input aria-label="Nội dung trao đổi" value={reply.content} onChange={(e) => setReply({ ...reply, content: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addInteraction()} placeholder="Ghi lại lần trao đổi" className={cn(inputCls, "h-9 min-w-48 flex-1")} />
-                  <button type="button" onClick={addInteraction} disabled={reply.content.trim().length < 2} className={btnSoft}><Send className="size-3.5" />Thêm</button>
+                  <button type="button" onClick={addInteraction} disabled={reply.content.trim().length < 2} className={btnSoft}><Send className="size-3.5" />Ghi nhận</button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <input aria-label="Kết quả xử lý" value={resolution} onChange={(e) => setResolution(e.target.value)} placeholder="Kết quả xử lý (bắt buộc để đóng)" className={cn(inputCls, "h-9 min-w-48 flex-1")} />

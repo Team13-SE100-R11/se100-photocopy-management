@@ -127,7 +127,7 @@ function JobDispatchCard({
       </fieldset>
 
       <div className="mt-3">
-        <label htmlFor={`reason-${job.id}`} className="mb-1 block text-xs font-semibold text-muted-foreground">Lý do điều phối (bắt buộc)</label>
+        <label htmlFor={`reason-${job.id}`} className="mb-1 block text-xs font-semibold text-muted-foreground">Lý do điều phối</label>
         <input
           id={`reason-${job.id}`}
           value={reason}

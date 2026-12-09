@@ -25,7 +25,7 @@ export default function PricingPage() {
   const stats = [
     { icon: Banknote, tone: "from-emerald-500 to-teal-600", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
     { icon: Layers, tone: "from-sky-500 to-blue-600", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
-    { icon: Scissors, tone: "from-amber-400 to-orange-500", label: "Xén biên", value: "Miễn phí" },
+    { icon: Scissors, tone: "from-amber-400 to-orange-500", label: "Cắt viền", value: "Miễn phí" },
   ];
 
   return (

@@ -233,7 +233,7 @@ export function PaymentDialog({
                         className={field}
                       />
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {[due, 1_000_000, 2_000_000].map((v) => (
+                        {[...new Set([due, ...[50_000, 100_000, 200_000, 500_000].filter((m) => m > due)])].slice(0, 4).map((v) => (
                           <button
                             key={v}
                             type="button"

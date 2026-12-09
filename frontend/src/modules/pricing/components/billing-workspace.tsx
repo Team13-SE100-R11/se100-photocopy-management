@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { AlertTriangle, Ban, CheckCircle2, FilePlus2, Printer, ReceiptText, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
@@ -132,8 +133,23 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const canApprove = (r: Refund) => role === "admin" || r.amount <= STAFF_LIMIT;
 
   const [invoices, setInvoices] = useState(initialInvoices);
+  const [confirmNode, ask] = useConfirm();
   const approve = (r: Refund) => {
     if (txn.trim().length < 5) return;
+    if (!canApprove(r)) return;
+    ask({
+      title: `Hoàn ${formatVnd(r.amount)} cho ${r.customer}?`,
+      danger: true,
+      lines: [
+        <>Đơn <b>{r.order}</b>, mã giao dịch <b>{txn.trim()}</b>.</>,
+        "Hệ thống lập hóa đơn điều chỉnh giảm, không hủy được sau khi xác nhận.",
+        "Doanh thu của ca hiện tại giảm tương ứng.",
+      ],
+      confirmLabel: "Xác nhận hoàn tiền",
+      onConfirm: () => doApprove(r),
+    });
+  };
+  const doApprove = (r: Refund) => {
     if (!canApprove(r)) return;
     if (refunds.some((x) => x.txnId === txn.trim())) {
       setMessage({ text: "Mã giao dịch này đã được ghi nhận cho khoản hoàn khác.", tone: "error" });
@@ -159,6 +175,8 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const [inv, setInv] = useState({ order: "DH-250524-005", buyer: "", taxCode: "", total: 210_000 });
   const [invError, setInvError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
+  const [invQuery, setInvQuery] = useState("");
+  const [invStatus, setInvStatus] = useState("all");
   const [cancelReason, setCancelReason] = useState("");
 
   const issue = () => {
@@ -188,6 +206,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
 
   return (
     <>
+      {confirmNode}
       <PageHero
         icon={ReceiptText}
         eyebrow="Thanh toán"
@@ -313,8 +332,18 @@ export function BillingWorkspace({ role }: { role: Role }) {
           </Panel>
 
           <Panel title="Danh sách hóa đơn" description="Chỉ được hủy hoặc điều chỉnh, không xóa.">
+            <div className="mb-3 flex flex-wrap gap-2">
+              <input aria-label="Tìm hóa đơn" value={invQuery} onChange={(e) => setInvQuery(e.target.value)} placeholder="Tìm số hóa đơn, mã đơn, người mua, MST" className={cn(inputCls, "h-9 min-w-0 flex-1")} />
+              <select aria-label="Lọc trạng thái" value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className={cn(inputCls, "h-9 w-auto")}>
+                <option value="all">Tất cả trạng thái</option>
+                {Object.entries(invoiceMeta).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
             <Table head={[{ label: "Số hóa đơn" }, { label: "Người mua" }, { label: "Tổng tiền", right: true }, { label: "Trạng thái" }, { label: "Thao tác", right: true }]} min={720}>
-              {invoices.map((i) => (
+              {invoices
+                .filter((i) => invStatus === "all" || i.status === invStatus)
+                .filter((i) => !invQuery.trim() || [i.no, i.order, i.buyer, i.taxCode ?? ""].join(" ").toLowerCase().includes(invQuery.trim().toLowerCase()))
+                .map((i) => (
                 <tr key={i.id} className={rowCls}>
                   <td className="px-3 py-3">
                     <p className="font-mono text-xs font-semibold">{i.no}</p>
@@ -338,7 +367,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
                           </div>
                         ) : (
                           <>
-                            <button type="button" onClick={() => setCancelling(i.id)} className={btnSoft}>Sai thông tin</button>
+                            <button type="button" onClick={() => setCancelling(i.id)} className={cn(btnSoft, "whitespace-nowrap")}>Điều chỉnh</button>
                             <button type="button" onClick={() => window.print()} className={btnSoft}><Printer className="size-3.5" />In</button>
                           </>
                         )

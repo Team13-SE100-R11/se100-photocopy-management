@@ -3,11 +3,17 @@
 import { Printer, ShieldCheck, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
+import { getServerRequests, getWebRequests, subscribeRequests } from "@/modules/accounts/services/care-store";
+import { careSeed } from "@/modules/accounts/components/care-workspace";
 import { cn } from "@/lib/utils";
 import { navGroupsFor, roleTitle, type StaffRole } from "./nav-config";
 
 export function AdminNav({ role, onNavigate }: { role: StaffRole; onNavigate?: () => void }) {
   const pathname = usePathname();
+  // Số yêu cầu hỗ trợ mới, hiện cạnh mục Hỗ trợ khách hàng
+  const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
+  const newCare = [...web, ...careSeed].filter((r) => r.status === "new").length;
   return (
     <nav aria-label="Điều hướng" className="space-y-4">
       {navGroupsFor(role).map((group) => (
@@ -32,7 +38,12 @@ export function AdminNav({ role, onNavigate }: { role: StaffRole; onNavigate?: (
                   )}
                 >
                   <Icon className="size-5 transition-transform group-hover:scale-110" />
-                  {label}
+                  <span className="flex-1">{label}</span>
+                  {href.endsWith("/care") && newCare > 0 && (
+                    <span aria-label={`${newCare} yêu cầu mới`} className={cn("grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold", active ? "bg-primary-foreground text-primary" : "bg-red-600 text-white")}>
+                      {newCare}
+                    </span>
+                  )}
                 </Link>
               );
             })}

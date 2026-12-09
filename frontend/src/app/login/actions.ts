@@ -14,11 +14,10 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   const loginId = String(formData.get("login") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const next = String(formData.get("next") ?? "");
-  const side = String(formData.get("side")) === "shop" ? "shop" : "customer";
   if (!loginId || !password) {
     return { error: "Vui lòng nhập đủ tài khoản và mật khẩu.", login: loginId };
   }
-  const user = authenticate(loginId, password, side);
+  const user = authenticate(loginId, password);
   if (!user) {
     return { error: "Tài khoản hoặc mật khẩu không đúng.", login: loginId };
   }

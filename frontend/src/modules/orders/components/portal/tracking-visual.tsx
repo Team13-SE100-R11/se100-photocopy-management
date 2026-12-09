@@ -105,52 +105,28 @@ export function StoreMap({ step }: { step: number }) {
       : "Đơn đang được xử lý, bạn sẽ nhận hàng tại quầy chi nhánh";
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(STORE_ADDRESS)}`;
 
+  // Khách nhận tại quầy chỉ cần địa chỉ và nút chỉ đường, không cần bản đồ lớn
   return (
-    <div className="overflow-hidden rounded-2xl ring-1 ring-foreground/8">
-      <div className="relative bg-linear-to-br from-sky-50 via-indigo-50 to-violet-50">
-        <svg viewBox="0 0 620 200" role="img" aria-label={`Vị trí nhận hàng: ${STORE_ADDRESS}`} className="block h-auto w-full">
-          <defs>
-            <pattern id="streets" width="60" height="44" patternUnits="userSpaceOnUse">
-              <path d="M0 22H60M30 0V44" stroke="currentColor" strokeOpacity="0.08" strokeWidth="6" />
-            </pattern>
-          </defs>
-          <rect width="620" height="200" fill="url(#streets)" className="text-primary" />
-          <rect x="70" y="120" width="110" height="52" rx="14" fill="oklch(0.9 0.08 155)" opacity="0.55" />
-          <path d="M0 176C120 150 220 195 340 180S530 155 620 175V200H0Z" fill="oklch(0.85 0.07 230)" opacity="0.45" />
-          <g transform="translate(310 92)">
-            {!done && (
-              <circle r="22" fill="oklch(0.52 0.22 264)" opacity="0.2">
-                <animate attributeName="r" values="18;46;18" dur="2.4s" repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.35;0;0.35" dur="2.4s" repeatCount="indefinite" />
-              </circle>
-            )}
-            <circle r="22" fill={done ? "oklch(0.7 0.17 160)" : "oklch(0.52 0.22 264)"} />
-          </g>
-        </svg>
-        <span aria-hidden className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center text-white" style={{ left: "50%", top: "46%" }}>
-          {done ? <CheckCheck className="size-5" /> : <Store className="size-5" />}
-        </span>
-        <span className="absolute bottom-3 left-3 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold shadow-sm backdrop-blur">Chi nhánh Trung tâm</span>
-        <a
-          href={mapsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-primary shadow-sm backdrop-blur transition-colors hover:bg-white"
-        >
-          <ExternalLink className="size-3.5" />
-          Chỉ đường
-        </a>
-      </div>
-      <div className="space-y-1 bg-card px-4 py-3 text-sm">
-        <p className="flex items-center gap-2 font-medium">
-          <span className={cn("size-2 shrink-0 rounded-full", done ? "bg-emerald-500" : "animate-pulse bg-primary")} />
-          {caption}
-        </p>
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-primary/5 p-4 ring-1 ring-foreground/8">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl text-white", done ? "bg-emerald-500" : "bg-primary")}>
+        {done ? <CheckCheck className="size-5" /> : <Store className="size-5" />}
+      </span>
+      <div className="min-w-0 flex-1 basis-56 text-sm">
+        <p className="font-medium">{caption}</p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           <MapPin className="size-3.5 shrink-0" />
-          {STORE_ADDRESS} • Mở cửa 07:00 – 19:00
+          Chi nhánh Trung tâm • {STORE_ADDRESS} • 07:00 – 19:00
         </p>
       </div>
+      <a
+        href={mapsUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-card px-3 text-sm font-semibold text-primary shadow-sm hover:bg-primary/10"
+      >
+        <ExternalLink className="size-4" />
+        Chỉ đường
+      </a>
     </div>
   );
 }

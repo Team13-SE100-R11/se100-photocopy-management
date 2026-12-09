@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   AlertTriangle,
   Banknote,
@@ -46,6 +47,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
   const [cashNote, setCashNote] = useState("");
   const [stockNote, setStockNote] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [confirmNode, ask] = useConfirm();
 
   const t = useMemo(() => {
     const sum = (f: (p: ShiftPayment) => boolean) => payments.filter(f).reduce((s, p) => s + p.amount, 0);
@@ -111,6 +113,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
 
   return (
     <div className="space-y-5">
+      {confirmNode}
       <PageHero
         icon={Coins}
         eyebrow="Vận hành chi nhánh • Chốt ca"
@@ -131,7 +134,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         <Stat icon={<Banknote className="size-5" />} tone="bg-linear-to-br from-emerald-500 to-teal-600" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
         <Stat icon={<Landmark className="size-5" />} tone="bg-linear-to-br from-sky-500 to-blue-600" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
         <Stat icon={<Store className="size-5" />} tone="bg-linear-to-br from-violet-500 to-fuchsia-600" label="Tại quầy" value={formatVnd(t.counter)} />
-        <Stat icon={<Send className="size-5" />} tone="bg-linear-to-br from-amber-400 to-orange-500" label="Đặt từ xa" value={formatVnd(t.remote)} />
+        <Stat icon={<Send className="size-5" />} tone="bg-linear-to-br from-amber-400 to-orange-500" label="Đặt online" value={formatVnd(t.remote)} />
       </div>
 
       {t.missingTxn.length > 0 && (
@@ -142,11 +145,13 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className={card}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <ReceiptText className="size-5 text-primary" />
-            Giao dịch trong ca
-          </h2>
+        {/* Danh sách giao dịch chỉ để tra lại: thu gọn mặc định cho trang ngắn hơn */}
+        <details className={cn(card, "group self-start")}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-lg font-semibold">
+            <span className="flex items-center gap-2"><ReceiptText className="size-5 text-primary" />Giao dịch trong ca ({payments.length})</span>
+            <span className="text-xs font-medium text-primary group-open:hidden">Xem</span>
+            <span className="hidden text-xs font-medium text-muted-foreground group-open:inline">Thu gọn</span>
+          </summary>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
@@ -185,7 +190,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
 
         <section className={card}>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -299,7 +304,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         )}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8">
+      <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-lg ring-1 ring-foreground/8 lg:bottom-4">
         <ul className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
           {problems.length === 0 ? (
             <li className="flex items-center gap-1.5 font-medium text-emerald-700"><CheckCircle2 className="size-4" />Sẵn sàng chốt ca.</li>
@@ -312,7 +317,18 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         <button
           type="button"
           disabled={problems.length > 0}
-          onClick={() => setSubmitted(true)}
+          onClick={() =>
+            ask({
+              title: "Chốt ca và gửi Admin?",
+              lines: [
+                <>Tiền mặt đếm được: <b>{formatVnd(counted)}</b>, theo sổ: <b>{formatVnd(t.expected)}</b>.</>,
+                stockHasDiff ? "Có vật tư lệch so với sổ, Admin sẽ xem lý do bạn đã ghi." : "Vật tư khớp với sổ.",
+                "Sau khi chốt, không sửa được số liệu của ca này.",
+              ],
+              confirmLabel: "Chốt ca",
+              onConfirm: () => setSubmitted(true),
+            })
+          }
           className="inline-flex h-12 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-6 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
         >
           <Send className="size-5" />

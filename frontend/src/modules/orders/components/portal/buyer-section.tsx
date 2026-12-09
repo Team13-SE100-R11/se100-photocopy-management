@@ -46,11 +46,11 @@ export function BuyerSection({
       {asGuest && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="guest-name" className="mb-1.5 block text-sm font-medium">Họ tên</label>
+            <label htmlFor="guest-name" className="mb-1.5 block text-sm font-medium">Họ tên <span className="text-red-600">*</span></label>
             <input id="guest-name" value={name} onChange={(e) => onName(e.target.value)} autoComplete="name" placeholder="Nguyễn Văn A" className={field} />
           </div>
           <div>
-            <label htmlFor="guest-phone" className="mb-1.5 block text-sm font-medium">Số điện thoại</label>
+            <label htmlFor="guest-phone" className="mb-1.5 block text-sm font-medium">Số điện thoại <span className="text-red-600">*</span></label>
             <input id="guest-phone" value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" className={field} />
           </div>
         </div>

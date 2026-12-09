@@ -47,6 +47,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [activeId, setActiveId] = useState<string | null>(samplePortalFiles[0].id);
   const [sync, setSync] = useState(false);
   const [slot, setSlot] = useState<DeliverySlot>("today");
+  const [pickupTime, setPickupTime] = useState("16:00");
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
   // Tính lại theo tài khoản mỗi lần render, để sau khi đăng nhập/đăng xuất không phải tải lại trang
@@ -87,7 +88,10 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     }
   };
 
-  const canSubmit = files.length > 0 && (!asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9));
+  const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
+  const canSubmit = files.length > 0 && buyerOk;
+  // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
+  const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0 ? "Vui lòng tải lên ít nhất 1 tệp" : null;
 
   const trackingLink = (
     <Link href="/order/tracking" className="underline">
@@ -124,7 +128,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPatch={patch}
           />
           <FinishingSection config={active?.config ?? null} fileName={sync ? "tất cả tệp" : active?.name} onPatch={patch} />
-          <DeliverySection slot={slot} onSlot={setSlot} note={note} onNote={setNote} />
+          <DeliverySection slot={slot} onSlot={setSlot} time={pickupTime} onTime={setPickupTime} note={note} onNote={setNote} />
         </div>
         <QuotePanel
           quote={quote}
@@ -134,6 +138,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           usePoints={usePoints}
           onUsePoints={setUsePoints}
           canSubmit={canSubmit}
+          blocker={blocker}
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
@@ -172,7 +177,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
               finishing: quote.finishLines.map((l) => l.title),
               step: 0,
-              eta: slot === "today" ? "Trong hôm nay" : "Ngày mai",
+              total: quote.total,
+              eta: `${slot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${pickupTime}`,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),
@@ -186,6 +192,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           }}
         />
       </div>
+
+      {/* Chừa chỗ cho thanh tổng tiền cố định trên điện thoại */}
+      <div aria-hidden className="h-20 lg:hidden" />
 
       <DepositDialog
         request={deposit}

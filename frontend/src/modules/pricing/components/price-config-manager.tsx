@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { AlertTriangle, CalendarClock, Calculator, Lock, Plus, Save, Tags, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
@@ -107,6 +108,8 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
     setMessage(`Đã lưu bảng giá phiên bản ${nextNo}, áp dụng từ ${fmtDate(date)}. Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.`);
   };
 
+  const [confirmNode, ask] = useConfirm();
+  const [tab, setTab] = useState<"base" | "qty" | "trial">("base");
   const save = () => {
     const list = validateConfig(draft!);
     if (!date || date <= DEMO_TODAY) list.push("Ngày hiệu lực phải sau ngày hôm nay.");
@@ -117,7 +120,16 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
       setConflict(clash);
       return;
     }
-    commit();
+    ask({
+      title: "Lưu bảng giá mới?",
+      lines: [
+        <>Tạo phiên bản mới, áp dụng từ <b>{fmtDate(date)}</b>.</>,
+        "Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.",
+        "Nhân viên thấy giá mới ở quầy và khách thấy trên web từ ngày hiệu lực.",
+      ],
+      confirmLabel: "Lưu bảng giá",
+      onConfirm: commit,
+    });
   };
 
   const removeScheduled = (id: string) => {
@@ -128,6 +140,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
 
   return (
     <>
+      {confirmNode}
       <PageHero
         icon={Tags}
         eyebrow={readOnly ? "Bảng giá • Chỉ xem" : "Bảng giá • Chỉ Admin được thiết lập"}
@@ -200,6 +213,16 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
             </Panel>
           )}
 
+          {/* Chia bảng giá thành tab để không phải cuộn qua mọi mục */}
+          <div role="tablist" aria-label="Nhóm cấu hình giá" className="flex gap-1 overflow-x-auto rounded-xl bg-primary/5 p-1">
+            {([["base", "Đơn giá & gia công"], ["qty", "Số lượng & phụ phí"], ["trial", "Tính thử"]] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={cn("h-9 flex-1 rounded-lg px-3 text-sm font-medium whitespace-nowrap", tab === id ? "bg-card text-primary shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === "base" && (<>
           <Panel title="Đơn giá theo khổ giấy (giấy thường 70gsm, in 1 mặt)" description="Giá một trang. Loại giấy khác nhân thêm hệ số bên dưới.">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[420px] text-sm">
@@ -246,6 +269,8 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
             </Panel>
           </div>
 
+          </>)}
+          {tab === "qty" && (<>
           <Panel title="Hệ số theo số lượng" description="Tổng số trang in của tệp (số trang × số bản). Các bậc không được chồng nhau.">
             <ul className="space-y-2">
               {cfg.qtyTiers.map((t, i) => (
@@ -290,6 +315,8 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
             </div>
           </Panel>
 
+          </>)}
+          {tab === "trial" && (<>
           <Panel icon={Calculator} title="Tính thử" description="Kiểm tra giá của một cấu hình ngay trên bảng giá đang xem.">
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
               <select aria-label="Khổ giấy" value={trial.size} onChange={(e) => setTrial((t) => ({ ...t, size: e.target.value as SizeKey }))} className={inputCls}>
@@ -309,6 +336,8 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
               {result.qty.toLocaleString("vi-VN")} trang in × <b>{formatVnd(result.unit)}</b>/trang (hệ số số lượng ×{result.factor}) = <b className="text-primary">{formatVnd(result.total)}</b>
             </p>
           </Panel>
+
+          </>)}
 
           {editing && (
             <div className="space-y-3">
