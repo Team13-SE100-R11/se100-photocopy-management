@@ -6,6 +6,7 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { formatPct, formatVnd } from "@/lib/format";
@@ -22,7 +23,10 @@ function KpiCard({
   barClass,
   footer,
   footerClass,
+  href,
 }: {
+  /** Bấm vào thẻ thì mở trang chi tiết tương ứng */
+  href: string;
   title: string;
   icon: ReactNode;
   iconClass: string;
@@ -35,15 +39,14 @@ function KpiCard({
   footerClass?: string;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/15">
-      <div aria-hidden className={cn("pointer-events-none absolute -top-10 -right-10 size-32 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-40", barClass)} />
+    <Link href={href} className="group relative block overflow-hidden rounded-2xl bg-card p-5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-sm ring-1 ring-foreground/8 transition-all hover:shadow-xl">
       <div className="flex items-start justify-between">
         <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {title}
         </p>
         <span
           className={cn(
-            "grid size-10 place-items-center rounded-xl shadow-sm transition-transform group-hover:scale-110 group-hover:-rotate-6 [&>svg]:size-5",
+            "grid size-10 place-items-center rounded-xl shadow-sm transition-transform [&>svg]:size-5",
             iconClass,
           )}
         >
@@ -66,7 +69,7 @@ function KpiCard({
       <p className={cn("mt-3 text-sm text-muted-foreground", footerClass)}>
         {footer}
       </p>
-    </div>
+    </Link>
   );
 }
 
@@ -75,6 +78,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
+        href="/admin/reconcile"
         title="Doanh thu hôm nay"
         icon={<Banknote />}
         iconClass="bg-primary/10 text-primary"
@@ -89,6 +93,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
         footer={`Mục tiêu ngày: ${formatVnd(kpi.revenueTarget)}`}
       />
       <KpiCard
+        href="/admin/printing"
         title="Đơn in hoàn thành"
         icon={<CheckCircle2 />}
         iconClass="bg-sky-100 text-sky-600"
@@ -104,6 +109,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
         footer={`${kpi.ordersInProgress} đơn đang xử lý & gia công`}
       />
       <KpiCard
+        href="/admin/maintenance"
         title="Máy in hoạt động"
         icon={<Printer />}
         iconClass="bg-red-100 text-red-600"
@@ -123,6 +129,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
         footerClass="text-red-600"
       />
       <KpiCard
+        href="/admin/billing"
         title="Còn phải thu"
         icon={<Wallet />}
         iconClass="bg-primary/10 text-primary"

@@ -9,7 +9,7 @@ export default function NotFound() {
         icon={SearchX}
         title="Không tìm thấy trang"
         action={
-          <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30">
+          <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm">
             <Home className="size-4" />
             Về trang chủ
           </Link>

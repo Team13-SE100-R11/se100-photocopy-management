@@ -31,7 +31,7 @@ export function ReasonForm({
         type="button"
         disabled={!ok}
         onClick={() => onConfirm(reason.trim())}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-linear-to-r from-primary to-violet-600 px-3 text-sm font-semibold text-primary-foreground shadow-sm disabled:opacity-50"
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground shadow-sm disabled:opacity-50"
       >
         <Check className="size-4" />
         {confirmLabel}

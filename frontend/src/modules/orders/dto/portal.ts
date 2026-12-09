@@ -18,7 +18,12 @@ export interface PortalFile {
   id: string;
   name: string;
   kind: "pdf" | "doc";
+  /** Số trang sẽ in (sau khi áp khoảng trang), dùng để tính tiền */
   pages: number;
+  /** Tổng số trang của tệp; chỉ có khi đọc được tệp (PDF, ảnh) */
+  filePages?: number;
+  /** Khoảng trang muốn in, ví dụ "2-5, 8"; để trống là in cả tệp */
+  range?: string;
   sizeMb: number;
   /** Đường link Google Drive/OneDrive với tệp lớn hơn 50MB */
   link?: string;

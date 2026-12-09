@@ -15,6 +15,8 @@ export interface TrackedOrder {
   code: string;
   /** Tài khoản khách sở hữu đơn: mỗi khách chỉ tra cứu được đơn của mình */
   ownerId: string;
+  /** Nguồn đơn: tại quầy hoặc online (mặc định online) */
+  source?: "counter" | "remote";
   /** Số điện thoại đặt đơn, dùng để tra cứu cùng mã đơn */
   phone?: string;
   title: string;
@@ -23,12 +25,16 @@ export interface TrackedOrder {
   eta: string;
   receive: string;
   /** Số tiền đặt cọc và tình trạng chuyển khoản */
+  /** Tổng tiền đơn */
+  total?: number;
   deposit?: number;
   depositState?: DepositState;
   /** Thời điểm bắt đầu từng giai đoạn, định dạng "dd/MM HH:mm"; phần tử i ứng với trackingSteps[i], dài step + 1 */
   times?: string[];
   /** Thời điểm khách báo chuyển khoản đặt cọc */
   depositAt?: string;
+  /** Mã giao dịch ngân hàng của khoản cọc */
+  depositTxn?: string;
   /** Thông tin cho hàng đợi của nhân viên (đơn khách đặt online) */
   customer?: string;
   quantityLabel?: string;

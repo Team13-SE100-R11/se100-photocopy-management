@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export const inputCls =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 export const btnPrimary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:shadow-none";
 export const btnSoft =
   "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
 export const btnDanger =
@@ -16,13 +16,13 @@ export const btnDanger =
 export function Panel({
   icon: Icon,
   title,
-  description,
   actions,
   children,
   className,
 }: {
   icon?: LucideIcon;
   title?: ReactNode;
+  /** Không hiển thị: giữ để không phải sửa nơi gọi */
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -39,7 +39,6 @@ export function Panel({
                 {title}
               </h2>
             )}
-            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
@@ -137,24 +136,6 @@ export function EmptyState({ icon: Icon, children }: { icon: LucideIcon; childre
   );
 }
 
-/** Bảng dữ liệu dùng chung: tiêu đề cột xám nhạt, hàng sáng khi rê chuột */
-export function Table({ head, children, min = 640 }: { head: { label: string; right?: boolean }[]; children: ReactNode; min?: number }) {
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ minWidth: min }}>
-        <thead>
-          <tr className="bg-primary/5 text-xs tracking-wider text-muted-foreground uppercase">
-            {head.map((h, i) => (
-              <th key={h.label} className={cn("px-3 py-3 font-semibold", h.right ? "text-right" : "text-left", i === 0 && "rounded-l-lg", i === head.length - 1 && "rounded-r-lg")}>
-                {h.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
-}
+export { Table } from "./data-table";
 
 export const rowCls = "border-b border-border/60 align-top transition-colors last:border-0 hover:bg-primary/5";

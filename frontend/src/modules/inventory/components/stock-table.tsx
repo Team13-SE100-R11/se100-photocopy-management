@@ -28,9 +28,6 @@ export function StockTable({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Bảng tồn kho chi tiết</h2>
-          <p className="text-sm text-muted-foreground">
-            Theo dõi xuất nhập tồn vật tư tiêu hao tại Chi nhánh Trung tâm
-          </p>
         </div>
         <div className="relative">
           <ListFilter className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
@@ -97,10 +94,10 @@ export function StockTable({
                       type="button"
                       onClick={() => onReceive(i.code)}
                       aria-label={`Nhập kho ${i.name}`}
-                      className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-3 py-2 text-xs font-medium whitespace-nowrap text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      title="Nhập thêm vật tư này"
+                      className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <Plus className="size-3" />
-                      Nhập kho
+                      <Plus className="size-4" />
                     </button>
                   </td>
                 </tr>

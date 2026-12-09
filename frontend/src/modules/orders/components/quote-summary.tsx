@@ -31,8 +31,8 @@ export function QuoteSummary({
 }) {
   const remaining = Math.max(0, quote.total - deposit);
   return (
-    <aside className="overflow-hidden rounded-2xl bg-card shadow-lg shadow-primary/10 ring-1 ring-primary/10 xl:sticky xl:top-20">
-      <div className="flex items-start justify-between gap-3 bg-linear-to-br from-primary/15 via-primary/8 to-transparent p-5">
+    <aside className="overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-primary/10 xl:sticky xl:top-20">
+      <div className="flex items-start justify-between gap-3 bg-primary/5 p-5">
         <div>
           <p className="text-xs font-semibold tracking-wider text-primary uppercase">
             Tạm tính
@@ -41,7 +41,7 @@ export function QuoteSummary({
             Tạm tính
           </h2>
         </div>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/30"><Calculator className="size-5" /></span>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"><Calculator className="size-5" /></span>
       </div>
 
       <div className="space-y-5 p-5">
@@ -106,7 +106,7 @@ export function QuoteSummary({
             <div className="text-sm">
               <p className="font-medium">Tổng thanh toán</p>
             </div>
-            <p className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
+            <p className="bg-primary bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">
               {formatVnd(quote.total)}
             </p>
           </div>
@@ -136,7 +136,7 @@ export function QuoteSummary({
             type="button"
             onClick={onSubmit}
             disabled={!canSubmit}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/40 active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg active:translate-y-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Printer className="size-5" />
             Tạo đơn

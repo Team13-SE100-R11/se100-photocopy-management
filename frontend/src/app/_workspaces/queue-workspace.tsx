@@ -32,14 +32,14 @@ function toJob(o: TrackedOrder): QueueJob {
   const at = o.times?.[0] ?? "";
   // Hạn giao theo lựa chọn của khách: trong hôm nay thì trước giờ đóng cửa, ngày mai thì trước 12:00
   const [d, m] = at.split(" ")[0]?.split("/").map(Number) ?? [];
-  const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta === "Ngày mai" ? 1 : 0));
+  const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta.startsWith("Ngày mai") ? 1 : 0));
   const pad = (n: number) => String(n).padStart(2, "0");
-  const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${o.eta === "Ngày mai" ? "12:00" : "19:00"}`;
+  const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
   return {
     id: `web-${o.code}`,
     code: o.code,
     title: o.title,
-    source: "remote",
+    source: o.source ?? "remote",
     urgent: false,
     status: "waiting",
     customer: o.customer,
@@ -60,7 +60,8 @@ export function QueueWorkspace() {
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const jobs: QueueJob[] = [
-    ...saved.filter((o) => o.step < 3 && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    // Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
+    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
     ...localJobs,
   ];
   const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {
@@ -151,7 +152,6 @@ export function QueueWorkspace() {
     const printer = printers.find((p) => p.id === v.printerId);
     if (!printer) return;
     const stopped = v.severity === "critical";
-    // Không tự chuyển máy: nhân viên chọn máy thay thế ở bảng Điều phối
     const affected = jobs.filter((j) => j.printerId === printer.id && j.status === "printing");
 
     setIncidents((is) => [
@@ -176,6 +176,26 @@ export function QueueWorkspace() {
       }),
     );
     setDialogOpen(false);
+    // Có chọn "Chuyển đơn sang máy khác": tự chuyển sang máy đang rảnh, lý do điền sẵn; hết máy rảnh thì để bảng Điều phối xử lý
+    if (stopped && v.failover && affected.length) {
+      const idle = printers.filter((p) => p.id !== printer.id && p.state === "idle");
+      const moved: string[] = [];
+      affected.forEach((j, i) => {
+        const target = idle[i];
+        if (!target) return;
+        update(j.id, { printerId: target.id, awaitingPrinter: false });
+        setPrinters((ps) => ps.map((p) => (p.id === target.id ? { ...p, state: "running", currentJobCode: j.code } : p)));
+        logDispatch({ jobCode: j.code, action: "reassign", fromPrinter: printer.name, toPrinter: target.name, remaining: Math.max(0, (j.total ?? 0) - (j.printed ?? 0)), reason: `Máy ${printer.name} lỗi: ${v.type}` });
+        moved.push(`${j.code} → ${target.name}`);
+      });
+      const left = affected.length - moved.length;
+      setMessage(
+        `Đã lập phiếu ${v.ticketCode} cho ${printer.name}` +
+          (moved.length ? `. Đã tự chuyển ${moved.join(", ")}` : "") +
+          (left ? `. ${left} lệnh chưa có máy rảnh, xử lý ở bảng Điều phối.` : "."),
+      );
+      return;
+    }
     setMessage(
       `Đã lập phiếu ${v.ticketCode} cho ${printer.name}` +
         (stopped && affected.length

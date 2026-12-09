@@ -17,7 +17,7 @@ function buildCsv(kpi: DashboardKpi, weekly: DailyStat[]) {
     ["Máy in hoạt động", `${kpi.printersActive}/${kpi.printersTotal}`],
     ["Còn phải thu (đ)", kpi.debtPending],
     [],
-    ["Ngày", "Đơn tại quầy", "Đơn đặt từ xa", "Doanh thu (triệu đồng)"],
+    ["Ngày", "Đơn tại quầy", "Đơn online", "Doanh thu (triệu đồng)"],
     ...weekly.map((d) => [d.label, d.counter, d.remote, d.revenueMillion]),
   ];
   // BOM để Excel đọc đúng tiếng Việt

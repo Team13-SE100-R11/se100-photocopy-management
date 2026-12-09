@@ -20,7 +20,7 @@ const noticesFor = (role: StaffRole): Notice[] => {
   const base = `/${role}`;
   const common: Notice[] = [
     { id: "printer", icon: AlertTriangle, text: "MI-02 Photocopy đen trắng: Kẹt giấy khay 2, NV. Hùng đang xử lý", time: "09:30", href: `${base}/printing`, tone: "bg-red-100 text-red-700" },
-    { id: "web", icon: ClipboardList, text: "Đơn đặt từ xa DH-250524-012 đang chờ kiểm tra", time: "09:12", href: `${base}/orders`, tone: "bg-primary/10 text-primary" },
+    { id: "web", icon: ClipboardList, text: "Đơn online DH-250524-012 đang chờ kiểm tra", time: "09:12", href: `${base}/orders`, tone: "bg-primary/10 text-primary" },
     { id: "pay", icon: Wallet, text: "Đơn DH-250524-581 chưa thanh toán (485.000đ)", time: "08:55", href: role === "admin" ? "/admin/inventory" : "/staff/payments", tone: "bg-amber-100 text-amber-800" },
   ];
   // Kho vật tư chỉ dành cho quản trị viên

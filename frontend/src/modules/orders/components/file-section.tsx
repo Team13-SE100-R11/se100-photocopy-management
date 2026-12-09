@@ -1,5 +1,6 @@
 "use client";
 
+import { countPdfPages } from "../services/page-count";
 import { CheckCircle2, Eye, FileText, FileType2, Trash2, UploadCloud } from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -23,18 +24,20 @@ export function FileSection({
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
-  const addFiles = (list: FileList | null) => {
+  const addFiles = async (list: FileList | null) => {
     if (!list?.length) return;
     // QĐ2: định dạng được hỗ trợ, tối đa 50MB mỗi tệp và 10 tệp mỗi đơn
     const valid = Array.from(list)
       .filter((f) => /\.(pdf|docx|pptx|jpe?g|png)$/i.test(f.name) && f.size <= 50 * 1024 * 1024)
       .slice(0, Math.max(0, 10 - files.length));
     if (!valid.length) return;
-    const added: OrderFile[] = valid.map((f) => ({
+    // PDF đếm số trang ngay trên trình duyệt; tệp khác nhân viên nhập tay
+    const counts = await Promise.all(valid.map((f) => (/\.pdf$/i.test(f.name) ? countPdfPages(f) : Promise.resolve(null))));
+    const added: OrderFile[] = valid.map((f, i) => ({
       id: `${Date.now()}-${f.name}`,
       name: f.name,
       sizeMb: Math.round((f.size / 1024 / 1024) * 10) / 10,
-      pages: 1,
+      pages: counts[i] ?? 1,
       nativeSize: "Chưa nhận diện",
       kind: /\.pdf$/i.test(f.name) ? "pdf" : "doc",
       previewUrl: URL.createObjectURL(f),
@@ -94,9 +97,6 @@ export function FileSection({
           >
             chọn từ máy tính
           </button>
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Tự đếm số trang và nhận diện khổ A4, A3
         </p>
         <input
           ref={inputRef}

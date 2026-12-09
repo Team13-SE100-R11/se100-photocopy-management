@@ -62,11 +62,12 @@ export function findUserById(id: string): SessionUser | null {
 }
 
 /** Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại. "shop" gồm nhân viên và Admin; quyền lấy theo tài khoản. */
-export function authenticate(login: string, password: string, side: "customer" | "shop"): SessionUser | null {
+/** Một ô đăng nhập chung: hệ thống tự nhận ra khách, nhân viên hay Admin theo tài khoản. */
+export function authenticate(login: string, password: string): SessionUser | null {
   const key = login.trim().toLowerCase();
   const phone = digits(key);
   const a = accounts.find(
-    (x) => (side === "customer" ? x.role === "customer" : x.role !== "customer") && (x.username === key || x.email === key || (phone.length >= 9 && digits(x.phone ?? "") === phone)),
+    (x) => (x.username === key || x.email === key || (phone.length >= 9 && digits(x.phone ?? "") === phone)),
   );
   return a && a.password === password ? toSessionUser(a) : null;
 }

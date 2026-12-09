@@ -51,7 +51,6 @@ export function PrinterMonitor({ printers }: { printers: PrinterStatus[] }) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">Giám sát máy in</h2>
-          <p className="text-sm text-muted-foreground">Trạng thái thời gian thực</p>
         </div>
         <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
           {printers.length} máy chính

@@ -76,7 +76,7 @@ export function JobCard({
 
       <h3 className="mt-2 leading-snug font-semibold">{job.title}</h3>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-        {job.reprint && <span className={cn(tag, "bg-violet-100 text-violet-700")}>In lại • Ưu tiên đầu hàng đợi</span>}
+        {job.reprint && <span className={cn(tag, "bg-orange-100 text-orange-800")}>In lại • Ưu tiên đầu hàng đợi</span>}
         {(() => {
           const d = dueInfo(job);
           return (
@@ -92,23 +92,24 @@ export function JobCard({
 
       {job.status === "waiting" && (
         <>
-          <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <FileText className="size-4" />
-              {job.quantityLabel}
-            </li>
-            <li className="flex items-center gap-2">
-              <ImageIcon className="size-4" />
-              {job.paperLabel}
-            </li>
-          </ul>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Khách: {job.customer}</span>
+          {/* Thẻ chỉ hiện mã, hạn và mức gấp; số trang, giấy, khách xem khi mở Chi tiết */}
+          <div className="mt-3 flex items-start justify-between gap-2">
+            <details className="group min-w-0 flex-1 text-sm">
+              <summary className="cursor-pointer list-none py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+                <span className="group-open:hidden">Chi tiết ▾</span>
+                <span className="hidden group-open:inline">Thu gọn ▴</span>
+              </summary>
+              <ul className="space-y-1 text-muted-foreground">
+                <li className="flex items-center gap-2"><FileText className="size-4 shrink-0" />{job.quantityLabel}</li>
+                <li className="flex items-center gap-2"><ImageIcon className="size-4 shrink-0" />{job.paperLabel}</li>
+                <li className="text-xs">Khách: {job.customer}</li>
+              </ul>
+            </details>
             <button
               type="button"
               aria-expanded={picking}
               onClick={() => setPicking((v) => !v)}
-              className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               Đẩy vào máy
             </button>

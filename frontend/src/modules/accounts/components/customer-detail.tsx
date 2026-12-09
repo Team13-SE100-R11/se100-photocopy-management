@@ -44,7 +44,7 @@ export function CustomerDetail({ customer }: { customer: AccountCustomer | null 
       {customer.noShowCount >= 2 && (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          Đã bỏ đơn {customer.noShowCount} lần: các đơn đặt từ xa phải trả trước 100%.
+          Đã bỏ đơn {customer.noShowCount} lần: các đơn online phải trả trước 100%.
         </p>
       )}
 

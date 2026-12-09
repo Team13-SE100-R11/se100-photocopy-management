@@ -23,9 +23,9 @@ const price = (size: "A4" | "A3" | "A2" | "A1" | "A0", color: "color" | "bw") =>
 
 export default function PricingPage() {
   const stats = [
-    { icon: Banknote, tone: "from-emerald-500 to-teal-600", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
-    { icon: Layers, tone: "from-sky-500 to-blue-600", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
-    { icon: Scissors, tone: "from-amber-400 to-orange-500", label: "Xén biên", value: "Miễn phí" },
+    { icon: Banknote, tone: "bg-primary", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
+    { icon: Layers, tone: "bg-primary", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
+    { icon: Scissors, tone: "bg-primary", label: "Cắt viền", value: "Miễn phí" },
   ];
 
   return (
@@ -38,7 +38,7 @@ export default function PricingPage() {
         actions={
           <Link
             href="/order"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg"
           >
             <Zap className="size-4" />
             Báo giá ngay
@@ -50,8 +50,8 @@ export default function PricingPage() {
 
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((s) => (
-          <li key={s.label} className={`${card} group flex items-center gap-4 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/15`}>
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br ${s.tone} text-white shadow-md transition-transform group-hover:scale-110 group-hover:-rotate-6`}>
+          <li key={s.label} className={`${card} group flex items-center gap-4 transition-all hover:shadow-lg`}>
+            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary`}>
               <s.icon className="size-6" />
             </span>
             <div>
@@ -99,7 +99,7 @@ export default function PricingPage() {
             <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Scissors className="size-5 text-primary" />Gia công sau in</h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {portalFinishings.map((f) => (
-                <li key={f.id} className="rounded-xl bg-primary/5 p-3.5 transition-all hover:-translate-y-0.5 hover:bg-primary/10 hover:shadow-md">
+                <li key={f.id} className="rounded-xl bg-primary/5 p-3.5 transition-all hover:bg-primary/10 hover:shadow-md">
                   <p className="flex justify-between gap-2 text-sm font-semibold">
                     {f.label}
                     <span className={f.price === 0 ? "text-emerald-700" : "text-primary"}>{f.priceLabel}</span>
@@ -113,7 +113,7 @@ export default function PricingPage() {
 
         <aside className="space-y-5 xl:sticky xl:top-20">
           <section className={card}>
-            <h2 className="flex items-center gap-2 text-lg font-semibold"><Banknote className="size-5 text-primary" />In trắng đen (A4 – A0)</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><Banknote className="size-5 text-primary" />In trắng đen</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {(["A4", "A3"] as const).map((s) => (
                 <li key={s} className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">
@@ -125,8 +125,7 @@ export default function PricingPage() {
             <p className="mt-3 text-xs text-muted-foreground">Giá cho giấy thường 70gsm, in 1 mặt.</p>
           </section>
 
-          <section className="relative overflow-hidden rounded-2xl bg-linear-to-br from-primary via-indigo-600 to-violet-700 p-5 text-primary-foreground shadow-lg shadow-primary/20">
-            <div aria-hidden className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-white/15 blur-2xl" />
+          <section className="relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-sm">
             <h2 className="relative flex items-center gap-2 text-lg font-bold"><Percent className="size-5" />Mẹo tiết kiệm</h2>
             <ul className="relative mt-3 space-y-2 text-sm text-primary-foreground/90">
               <li>• In 2 mặt và gộp nhiều trang trên một mặt để giảm số tờ.</li>

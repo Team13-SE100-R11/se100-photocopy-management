@@ -116,9 +116,6 @@ export function ConfigSection({
 
           <fieldset className="-mx-5 -mb-5 rounded-b-xl bg-primary/5 p-5">
             <legend className="sr-only">Gia công sau in</legend>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Gia công sau in (Chọn nhiều)
-            </p>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {finishings.map((f) => {
                 const checked = c.finishing.includes(f.id);
@@ -139,7 +136,7 @@ export function ConfigSection({
                     <span>
                       <span className="block text-sm font-medium">{f.label}</span>
                       <span className="block text-xs text-muted-foreground">
-                        +{formatVnd(f.price)}/{f.unit}
+                        {f.price ? `+${formatVnd(f.price)}/${f.unit}` : "Miễn phí"}
                       </span>
                     </span>
                   </label>

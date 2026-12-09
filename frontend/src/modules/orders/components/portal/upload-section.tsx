@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig } from "../../services";
+import { countPdfPages, countRange } from "../../services/page-count";
 import { IntakeSection } from "../intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -29,8 +30,8 @@ const iconBtn =
   "grid size-8 place-items-center rounded-lg bg-muted text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const kindStyle: Record<PortalFile["kind"], string> = {
-  pdf: "from-rose-100 to-rose-200 text-rose-600",
-  doc: "from-indigo-100 to-indigo-200 text-indigo-600",
+  pdf: "bg-red-50 text-red-700",
+  doc: "bg-primary/10 text-primary",
 };
 
 export function UploadSection({
@@ -61,7 +62,14 @@ export function UploadSection({
     config: { ...defaultPortalConfig },
   });
 
-  const accept = (list: FileList | null) => {
+  /** Đọc số trang thật: PDF đếm trên trình duyệt, ảnh là 1 trang; Word/PowerPoint để khách ước lượng */
+  const withPages = async (f: File): Promise<PortalFile> => {
+    const base = toFile(f);
+    const n = /\.pdf$/i.test(f.name) ? await countPdfPages(f) : /\.(jpe?g|png)$/i.test(f.name) ? 1 : null;
+    return n ? { ...base, pages: n, filePages: n } : base;
+  };
+
+  const accept = async (list: FileList | null) => {
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
@@ -74,7 +82,21 @@ export function UploadSection({
     if (ok.length < okSize.length) problems.push(`mỗi đơn tối đa ${MAX_FILES} tệp`);
     setError(problems.length ? `${problems.join("; ")}. Các tệp đó đã bị bỏ qua.` : null);
     if (!ok.length) return;
-    const added = ok.map(toFile);
+    // Nhiều ảnh chụp chọn cùng lúc được gộp thành 1 tài liệu, mỗi ảnh là 1 trang
+    const imgs = ok.filter((f) => /\.(jpe?g|png)$/i.test(f.name));
+    const rest = imgs.length > 1 ? ok.filter((f) => !imgs.includes(f)) : ok;
+    const added = await Promise.all(rest.map(withPages));
+    if (imgs.length > 1) {
+      const base = toFile(imgs[0]);
+      added.unshift({
+        ...base,
+        name: `Ảnh chụp tài liệu (${imgs.length} trang)`,
+        pages: imgs.length,
+        filePages: imgs.length,
+        sizeMb: Math.round((imgs.reduce((n, f) => n + f.size, 0) / 1024 / 1024) * 10) / 10,
+        verdict: "Các ảnh được ghép theo thứ tự đã chọn",
+      });
+    }
     onChange([...files, ...added]);
     onAdded(added[0].id);
   };
@@ -113,12 +135,13 @@ export function UploadSection({
     setError(null);
   };
 
-  const replace = (list: FileList | null) => {
+  const replace = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f || !replacing) return;
     const old = files.find((x) => x.id === replacing);
     if (old?.previewUrl) URL.revokeObjectURL(old.previewUrl);
-    onChange(files.map((x) => (x.id === replacing ? { ...toFile(f), id: x.id, config: x.config } : x)));
+    const next = await withPages(f);
+    onChange(files.map((x) => (x.id === replacing ? { ...next, id: x.id, config: x.config } : x)));
     setReplacing(null);
   };
 
@@ -159,10 +182,10 @@ export function UploadSection({
         }}
         className={cn(
           "group flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed px-5 py-5 transition-all",
-          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-linear-to-br from-primary/5 to-violet-500/5 hover:border-primary/50",
+          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-primary/5 hover:border-primary/50",
         )}
       >
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-lg shadow-primary/30 transition-transform group-hover:-translate-y-0.5">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm transition-transform group-">
           <UploadCloud className="size-7" />
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -220,7 +243,7 @@ export function UploadSection({
             >
               <div
                 className={cn(
-                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg bg-linear-to-br shadow-md ring-1 ring-black/5 transition-transform group-hover:-rotate-3 group-hover:scale-105",
+                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg ring-1 ring-black/5",
                   (sizeKey && paperBox[sizeKey]) || paperBox.A4,
                   kindStyle[f.kind],
                 )}
@@ -273,18 +296,27 @@ export function UploadSection({
               </div>
 
               <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56">
-                <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  Số trang
-                  <input
-                    type="number"
-                    min={1}
-                    value={f.pages}
-                    onChange={(e) =>
-                      onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Number(e.target.value) || 1) } : x)))
-                    }
-                    className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                </label>
+{f.filePages ? (
+                  <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    Số trang
+                    <span className="grid h-9 place-items-center rounded-lg bg-card text-sm font-semibold text-foreground tabular-nums shadow-sm normal-case" title="Đọc từ tệp">
+                      {f.pages === f.filePages ? f.filePages : `${f.pages}/${f.filePages}`}
+                    </span>
+                  </div>
+                ) : (
+                  <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    Số trang (ước tính)
+                    <input
+                      type="number"
+                      min={1}
+                      value={f.pages}
+                      onChange={(e) =>
+                        onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Number(e.target.value) || 1) } : x)))
+                      }
+                      className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </label>
+                )}
                 <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                   <span id={`copies-${f.id}`}>Số bản</span>
                   <div role="group" aria-labelledby={`copies-${f.id}`} className="flex h-9 items-center rounded-lg bg-card shadow-sm">
@@ -306,6 +338,22 @@ export function UploadSection({
                     </button>
                   </div>
                 </div>
+                {f.filePages && f.filePages > 1 && (
+                  <label className="col-span-2 flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    In trang
+                    <input
+                      value={f.range ?? ""}
+                      placeholder={`Tất cả (vd: 2-5, 8)`}
+                      onChange={(e) => {
+                        const range = e.target.value;
+                        const n = range.trim() ? countRange(range, f.filePages) : f.filePages;
+                        onChange(files.map((x) => (x.id === f.id ? { ...x, range, pages: n ?? x.pages } : x)));
+                      }}
+                      aria-invalid={!!f.range?.trim() && countRange(f.range, f.filePages) === null}
+                      className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-medium text-foreground normal-case shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:ring-2 aria-invalid:ring-red-500"
+                    />
+                  </label>
+                )}
                 <p className="col-span-2 text-center text-xs font-medium text-muted-foreground">
                   = <b className="text-primary">{total.toLocaleString("vi-VN")}</b> lượt in
                 </p>

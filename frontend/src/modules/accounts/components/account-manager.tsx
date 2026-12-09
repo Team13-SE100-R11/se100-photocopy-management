@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { AlertTriangle, KeyRound, Lock, Plus, ShieldCheck, Unlock, UserCog, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
@@ -104,8 +105,10 @@ export function AccountManager() {
     setMessage(null);
   };
 
+  const [confirmNode, ask] = useConfirm();
   return (
     <>
+      {confirmNode}
       <PageHero
         icon={UserCog}
         eyebrow="Quản lý tài khoản • Chỉ Admin"
@@ -195,7 +198,12 @@ export function AccountManager() {
           title="Quyền của từng vai trò"
           description="Nhân viên chỉ được xem giá, chỉ Admin được sửa giá. Thay đổi có hiệu lực từ lần đăng nhập tiếp theo."
           actions={
-            <button type="button" disabled={!dirty} onClick={() => { setDirty(false); setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" }); }} className={btnPrimary}>
+            <button type="button" disabled={!dirty} onClick={() => ask({
+              title: "Lưu phân quyền?",
+              lines: ["Quyền mới áp dụng cho mọi tài khoản thuộc vai trò đã sửa.", "Có hiệu lực từ lần đăng nhập tiếp theo của người dùng."],
+              confirmLabel: "Lưu phân quyền",
+              onConfirm: () => { setDirty(false); setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" }); },
+            })} className={btnPrimary}>
               Lưu phân quyền
             </button>
           }

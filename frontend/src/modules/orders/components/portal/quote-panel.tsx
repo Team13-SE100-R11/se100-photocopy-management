@@ -13,24 +13,28 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
+import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PortalQuote, PortalQuoteLine } from "../../dto/portal";
 import { DEPOSIT_PCT, DEPOSIT_THRESHOLD } from "../../services";
 
+const noop = () => () => {};
+
 type Tone = "print" | "finish" | "free";
 
 const tones: Record<Tone, { chip: string; icon: React.ReactNode }> = {
-  print: { chip: "bg-linear-to-br from-primary to-violet-500", icon: <FileText className="size-4" /> },
-  finish: { chip: "bg-linear-to-br from-amber-400 to-orange-500", icon: <Wrench className="size-4" /> },
-  free: { chip: "bg-linear-to-br from-emerald-500 to-teal-500", icon: <Scissors className="size-4" /> },
+  print: { chip: "bg-primary", icon: <FileText className="size-4" /> },
+  finish: { chip: "bg-primary", icon: <Wrench className="size-4" /> },
+  free: { chip: "bg-primary", icon: <Scissors className="size-4" /> },
 };
 
 function Line({ l, tone }: { l: PortalQuoteLine; tone: Tone }) {
   const t = tones[tone];
   return (
     <li className="group flex gap-3 rounded-xl p-2.5 transition-colors hover:bg-primary/5">
-      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform group-hover:scale-110", t.chip)}>
+      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform", t.chip)}>
         {t.icon}
       </span>
       <div className="min-w-0 flex-1">
@@ -59,6 +63,7 @@ export function QuotePanel({
   usePoints,
   onUsePoints,
   canSubmit,
+  blocker,
   onSubmit,
   onSaveQuote,
 }: {
@@ -71,12 +76,15 @@ export function QuotePanel({
   usePoints: boolean;
   onUsePoints: (v: boolean) => void;
   canSubmit: boolean;
+  /** Lý do chưa bấm Đặt in được */
+  blocker?: string | null;
   onSubmit: () => void;
   onSaveQuote: () => void;
 }) {
   const row = "flex items-center justify-between gap-3";
   const remaining = Math.max(0, quote.total - quote.deposit);
   const itemCount = quote.printLines.length + quote.finishLines.length;
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
 
   return (
     <div className="space-y-4 lg:sticky lg:top-20">
@@ -101,7 +109,7 @@ export function QuotePanel({
 
         <div className={cn(row, "mt-4 border-t border-border pt-3")}>
           <span className="font-semibold">Tổng tiền</span>
-          <span className="text-xl font-bold tabular-nums">{formatVnd(quote.total)}</span>
+          <span className="text-xl font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</span>
         </div>
 
         {quote.deposit > 0 ? (
@@ -125,12 +133,34 @@ export function QuotePanel({
           <CalendarCheck className="size-4" />
           {quote.deposit > 0 ? "Đặt in và đặt cọc" : "Đặt in"}
         </button>
+        {blocker && <p role="alert" className="mt-2 text-center text-xs font-medium text-red-600">{blocker}</p>}
         <button type="button" onClick={onSaveQuote} className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm text-primary hover:bg-primary/5">
           <Download className="size-4" />
           Tải báo giá
         </button>
-        <p className="mt-3 text-xs text-muted-foreground">Báo giá giữ trong 30 phút. Lỗi do tiệm thì in lại miễn phí.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Báo giá giữ trong 30 phút.</p>
       </aside>
+
+      {/* Điện thoại và máy tính bảng: tổng tiền và nút Đặt in luôn nằm ngay trên thanh điều hướng dưới.
+          Đưa ra document.body vì thẻ cha có hiệu ứng làm `fixed` bám theo thẻ cha thay vì màn hình. */}
+      {mounted && createPortal(<div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card/95 px-4 py-2.5 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.18)] backdrop-blur-xl lg:hidden">
+        <div className="mx-auto flex max-w-lg items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">{quote.deposit > 0 ? `Tổng tiền • cọc ${formatVnd(quote.deposit)}` : "Tổng tiền"}</p>
+            <p className="text-lg leading-tight font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</p>
+            {blocker && <p className="truncate text-[11px] font-medium text-red-600">{blocker}</p>}
+          </div>
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={onSubmit}
+            className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            <CalendarCheck className="size-4" />
+            Đặt in
+          </button>
+        </div>
+      </div>, document.body)}
     </div>
   );
 }

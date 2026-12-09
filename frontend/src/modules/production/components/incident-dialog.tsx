@@ -93,9 +93,6 @@ function IncidentForm({
         <div className="min-w-0 flex-1">
           <h2 id="incident-title" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold">
             Báo sự cố máy in
-            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-primary uppercase">
-              Biểu mẫu kỹ thuật xưởng
-            </span>
           </h2>
           <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span className="font-semibold text-primary">{ticketCode}</span>
@@ -105,7 +102,7 @@ function IncidentForm({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <IdCard className="size-4" />
-              Lê Văn Hùng (ca sáng)
+              Lê Văn Hùng ({Number(time.slice(0, 2)) < 13 ? "ca sáng" : "ca chiều"})
             </span>
           </p>
         </div>

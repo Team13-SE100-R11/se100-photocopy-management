@@ -34,13 +34,13 @@ export function SpecSection({
       aside={
         <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={sync} onChange={(e) => onSync(e.target.checked)} className="size-4 accent-[var(--primary)]" />
-          Đồng bộ cấu hình cho tất cả tệp
+          Dùng cùng cách in cho tất cả tệp
         </label>
       }
     >
       {!c || !active ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          Tải ít nhất một tệp ở bước 1 để chọn quy cách in.
+          Tải tệp lên để chọn cách in.
         </p>
       ) : (
         <div className="space-y-6">
@@ -63,6 +63,54 @@ export function SpecSection({
             ))}
           </div>
 
+          <div className="grid gap-5 md:grid-cols-3">
+            <div>
+              <span className={lbl}>Chế độ màu</span>
+              <Segment label="Chế độ màu" value={c.color} onChange={(color) => onPatch({ color })}
+                options={[
+                  { value: "color", label: "Màu Laser", icon: <Palette className="size-4" /> },
+                  { value: "bw", label: "Trắng đen", icon: <Contrast className="size-4" /> },
+                ]} />
+            </div>
+            <div>
+              <span className={lbl}>Hình thức in</span>
+              <Segment label="Hình thức in" value={c.sides} onChange={(sides) => onPatch({ sides })}
+                options={[{ value: 1, label: "In 1 mặt" }, { value: 2, label: "In 2 mặt" }]} />
+            </div>
+            <div>
+              <span className={cn(lbl, "flex items-center justify-between")}>
+                <label htmlFor="portal-copies">Số lượng bản</label>
+                <span className="text-xs font-normal text-muted-foreground">
+                  Tổng: {(active.pages * c.copies).toLocaleString("vi-VN")} trang in
+                </span>
+              </span>
+              <div className="flex h-10 items-center rounded-lg bg-primary/5">
+                <button type="button" aria-label="Giảm số lượng" onClick={() => onPatch({ copies: Math.max(1, c.copies - 1) })}
+                  className="grid h-full w-10 place-items-center rounded-l-lg hover:bg-primary/10">
+                  <Minus className="size-4" />
+                </button>
+                <input id="portal-copies" type="number" min={1} value={c.copies}
+                  onChange={(e) => onPatch({ copies: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                  className="h-full min-w-0 flex-1 bg-transparent text-center text-sm font-medium outline-none" />
+                <button type="button" aria-label="Tăng số lượng" onClick={() => onPatch({ copies: c.copies + 1 })}
+                  className="grid h-full w-10 place-items-center rounded-r-lg hover:bg-primary/10">
+                  <Plus className="size-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Khổ và loại giấy ít khi đổi: thu gọn, đặt sẵn A4 giấy thường */}
+          <details open={c.size !== "A4" || c.paper !== "ford80"} className="group rounded-xl bg-primary/5 p-3.5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">
+              <span>
+                Khổ giấy & loại giấy:{" "}
+                <b className="text-primary">{portalSizes.find((x) => x.id === c.size)?.label} • {portalPapers.find((x) => x.id === c.paper)?.label}</b>
+              </span>
+              <span className="shrink-0 text-xs text-primary group-open:hidden">Đổi</span>
+              <span className="hidden shrink-0 text-xs text-muted-foreground group-open:inline">Thu gọn</span>
+            </summary>
+            <div className="mt-4 space-y-6">
           <div>
             <span className={lbl}>Khổ giấy in ấn</span>
             <div role="radiogroup" aria-label="Khổ giấy" className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-7">
@@ -122,42 +170,8 @@ export function SpecSection({
             </div>
           </div>
 
-          <div className="grid gap-5 md:grid-cols-3">
-            <div>
-              <span className={lbl}>Chế độ màu</span>
-              <Segment label="Chế độ màu" value={c.color} onChange={(color) => onPatch({ color })}
-                options={[
-                  { value: "color", label: "Màu Laser", icon: <Palette className="size-4" /> },
-                  { value: "bw", label: "Trắng đen", icon: <Contrast className="size-4" /> },
-                ]} />
             </div>
-            <div>
-              <span className={lbl}>Hình thức in</span>
-              <Segment label="Hình thức in" value={c.sides} onChange={(sides) => onPatch({ sides })}
-                options={[{ value: 1, label: "In 1 mặt" }, { value: 2, label: "In 2 mặt" }]} />
-            </div>
-            <div>
-              <span className={cn(lbl, "flex items-center justify-between")}>
-                <label htmlFor="portal-copies">Số lượng bản</label>
-                <span className="text-xs font-normal text-muted-foreground">
-                  Tổng: {(active.pages * c.copies).toLocaleString("vi-VN")} trang in
-                </span>
-              </span>
-              <div className="flex h-10 items-center rounded-lg bg-primary/5">
-                <button type="button" aria-label="Giảm số lượng" onClick={() => onPatch({ copies: Math.max(1, c.copies - 1) })}
-                  className="grid h-full w-10 place-items-center rounded-l-lg hover:bg-primary/10">
-                  <Minus className="size-4" />
-                </button>
-                <input id="portal-copies" type="number" min={1} value={c.copies}
-                  onChange={(e) => onPatch({ copies: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
-                  className="h-full min-w-0 flex-1 bg-transparent text-center text-sm font-medium outline-none" />
-                <button type="button" aria-label="Tăng số lượng" onClick={() => onPatch({ copies: c.copies + 1 })}
-                  className="grid h-full w-10 place-items-center rounded-r-lg hover:bg-primary/10">
-                  <Plus className="size-4" />
-                </button>
-              </div>
-            </div>
-          </div>
+          </details>
         </div>
       )}
     </IntakeSection>
