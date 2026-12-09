@@ -85,7 +85,7 @@ export function FilterSheet({
               Đặt lại
             </button>
           )}
-          <button type="button" onClick={() => setOpen(false)} className="h-11 flex-1 rounded-xl bg-linear-to-r from-primary to-violet-600 text-sm font-semibold text-primary-foreground">
+          <button type="button" onClick={() => setOpen(false)} className="h-11 flex-1 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
             Áp dụng
           </button>
         </div>

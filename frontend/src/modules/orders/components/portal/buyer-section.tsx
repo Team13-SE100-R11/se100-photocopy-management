@@ -33,7 +33,7 @@ export function BuyerSection({
     <IntakeSection step="1" title="Người đặt" subtitle="">
       {account && !asGuest && (
         <div className="flex items-center gap-3 rounded-xl bg-primary/5 p-3.5 ring-1 ring-foreground/8">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-sm">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <UserRound className="size-5" />
           </span>
           <span className="min-w-0 text-sm">

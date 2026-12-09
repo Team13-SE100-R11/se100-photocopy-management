@@ -57,7 +57,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
           <button
             type="button"
             onClick={() => setDialog(true)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             <UserPlus className="size-4" />
             Khách mới

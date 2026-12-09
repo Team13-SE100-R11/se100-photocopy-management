@@ -35,8 +35,8 @@ export function DeliverySection({
       title="Nhận tại quầy"
       subtitle=""
     >
-      <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-linear-to-br from-primary/8 to-violet-500/8 p-4 ring-1 ring-primary/15">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
+      <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-primary/5 p-4 ring-1 ring-primary/15">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
           <Store className="size-6" />
         </span>
         <div className="min-w-0 flex-1 basis-60">

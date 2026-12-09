@@ -39,15 +39,14 @@ function KpiCard({
   footerClass?: string;
 }) {
   return (
-    <Link href={href} className="group relative block overflow-hidden rounded-2xl bg-card p-5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-sm ring-1 ring-foreground/8 transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/15">
-      <div aria-hidden className={cn("pointer-events-none absolute -top-10 -right-10 size-32 rounded-full opacity-20 blur-2xl transition-opacity group-hover:opacity-40", barClass)} />
+    <Link href={href} className="group relative block overflow-hidden rounded-2xl bg-card p-5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-sm ring-1 ring-foreground/8 transition-all hover:shadow-xl">
       <div className="flex items-start justify-between">
         <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {title}
         </p>
         <span
           className={cn(
-            "grid size-10 place-items-center rounded-xl shadow-sm transition-transform group-hover:scale-110 group-hover:-rotate-6 [&>svg]:size-5",
+            "grid size-10 place-items-center rounded-xl shadow-sm transition-transform [&>svg]:size-5",
             iconClass,
           )}
         >

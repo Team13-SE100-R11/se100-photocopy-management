@@ -30,8 +30,8 @@ const iconBtn =
   "grid size-8 place-items-center rounded-lg bg-muted text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const kindStyle: Record<PortalFile["kind"], string> = {
-  pdf: "from-rose-100 to-rose-200 text-rose-600",
-  doc: "from-indigo-100 to-indigo-200 text-indigo-600",
+  pdf: "bg-red-50 text-red-700",
+  doc: "bg-primary/10 text-primary",
 };
 
 export function UploadSection({
@@ -182,10 +182,10 @@ export function UploadSection({
         }}
         className={cn(
           "group flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed px-5 py-5 transition-all",
-          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-linear-to-br from-primary/5 to-violet-500/5 hover:border-primary/50",
+          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-primary/5 hover:border-primary/50",
         )}
       >
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-lg shadow-primary/30 transition-transform group-hover:-translate-y-0.5">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm transition-transform group-">
           <UploadCloud className="size-7" />
         </span>
         <div className="min-w-0 flex-1 basis-56">
@@ -243,7 +243,7 @@ export function UploadSection({
             >
               <div
                 className={cn(
-                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg bg-linear-to-br shadow-md ring-1 ring-black/5 transition-transform group-hover:-rotate-3 group-hover:scale-105",
+                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg ring-1 ring-black/5",
                   (sizeKey && paperBox[sizeKey]) || paperBox.A4,
                   kindStyle[f.kind],
                 )}

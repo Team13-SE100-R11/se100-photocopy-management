@@ -19,9 +19,9 @@ const faqs = [
 ];
 
 const channels = [
-  { icon: Headset, tone: "from-sky-500 to-blue-600", title: "Hotline", text: "0909 000 000", sub: "" },
-  { icon: Clock, tone: "from-amber-400 to-orange-500", title: "Giờ làm việc", text: "07:00 – 19:00", sub: "" },
-  { icon: MapPin, tone: "from-emerald-500 to-teal-600", title: "Chi nhánh", text: "120 Đường số 1", sub: "TP. Hồ Chí Minh" },
+  { icon: Headset, tone: "bg-primary", title: "Hotline", text: "0909 000 000", sub: "" },
+  { icon: Clock, tone: "bg-primary", title: "Giờ làm việc", text: "07:00 – 19:00", sub: "" },
+  { icon: MapPin, tone: "bg-primary", title: "Chi nhánh", text: "120 Đường số 1", sub: "TP. Hồ Chí Minh" },
 ];
 
 
@@ -51,7 +51,7 @@ export default function SupportPage() {
         actions={
           <a
             href="tel:0909000000"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg"
           >
             <Phone className="size-4" />
             Gọi 0909 000 000
@@ -62,8 +62,8 @@ export default function SupportPage() {
 
       <ul className="grid gap-4 md:grid-cols-3">
         {channels.map((c) => (
-          <li key={c.title} className={`${card} group flex items-center gap-4 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/15`}>
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br ${c.tone} text-white shadow-md transition-transform group-hover:scale-110 group-hover:-rotate-6`}>
+          <li key={c.title} className={`${card} group flex items-center gap-4 transition-all hover:shadow-lg`}>
+            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary`}>
               <c.icon className="size-6" />
             </span>
             <div>

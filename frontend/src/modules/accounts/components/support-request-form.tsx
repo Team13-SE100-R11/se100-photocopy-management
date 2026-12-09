@@ -56,7 +56,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       <button
         type="button"
         onClick={submit}
-        className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5"
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all"
       >
         <Send className="size-4" />
         Gửi yêu cầu hỗ trợ

@@ -26,7 +26,7 @@ export function PageSkeleton() {
 export function EmptyBlock({ icon: Icon, title, children, action }: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="grid place-items-center rounded-2xl border-2 border-dashed border-border bg-card/60 p-8 text-center">
-      <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
+      <span className="mb-3 grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
         <Icon className="size-7" />
       </span>
       <h2 className="text-lg font-bold">{title}</h2>

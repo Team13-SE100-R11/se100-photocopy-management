@@ -167,7 +167,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
               <button
                 type="button"
                 onClick={() => { setSelectedId(r.id); setMessage(null); setResolution(""); }}
-                className={cn("w-full rounded-2xl bg-card p-4 text-left shadow-sm ring-1 transition-all hover:-translate-y-0.5 hover:shadow-md", r.id === selectedId ? "ring-2 ring-primary" : "ring-foreground/8")}
+                className={cn("w-full rounded-2xl bg-card p-4 text-left shadow-sm ring-1 transition-all hover:shadow-md", r.id === selectedId ? "ring-2 ring-primary" : "ring-foreground/8")}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-primary">{r.id}</span>

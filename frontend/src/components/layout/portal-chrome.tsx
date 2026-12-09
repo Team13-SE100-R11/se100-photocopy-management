@@ -10,7 +10,7 @@ import { UserMenu } from "./user-menu";
 
 export function PortalHeader({ user }: { user: SessionUser | null }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/80 shadow-sm shadow-primary/5 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-border bg-card/80 shadow-sm backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <BrandMark />
         <p className="hidden items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm 2xl:flex">
@@ -41,7 +41,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
               <span className="hidden text-xs text-muted-foreground sm:block">Đặt in với tư cách khách vãng lai</span>
               <Link
                 href="/login?next=/order"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm"
               >
                 <LogIn className="size-4" />
                 Đăng nhập
@@ -62,7 +62,7 @@ const cols: { title: string; icon: LucideIcon; items: string[] }[] = [
 
 export function PortalFooter() {
   return (
-    <footer className="mt-10 border-t border-border bg-linear-to-b from-card to-primary/5">
+    <footer className="mt-10 border-t border-border bg-card">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 md:grid-cols-[1.2fr_repeat(3,1fr)]">
         <div>
           <BrandMark />

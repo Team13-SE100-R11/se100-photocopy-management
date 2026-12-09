@@ -76,7 +76,7 @@ export function JobCard({
 
       <h3 className="mt-2 leading-snug font-semibold">{job.title}</h3>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-        {job.reprint && <span className={cn(tag, "bg-violet-100 text-violet-700")}>In lại • Ưu tiên đầu hàng đợi</span>}
+        {job.reprint && <span className={cn(tag, "bg-orange-100 text-orange-800")}>In lại • Ưu tiên đầu hàng đợi</span>}
         {(() => {
           const d = dueInfo(job);
           return (

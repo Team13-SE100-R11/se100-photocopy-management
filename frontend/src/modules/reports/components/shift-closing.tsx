@@ -33,7 +33,7 @@ const countItems = initialStock.filter((i) => i.kind !== "supply");
 function Stat({ icon, label, value, tone, sub }: { icon: React.ReactNode; label: string; value: string; tone: string; sub?: string }) {
   return (
     <div className={cn(card, "group relative overflow-hidden")}>
-      <span className={cn("grid size-10 place-items-center rounded-xl text-white shadow-md transition-transform group-hover:scale-110 group-hover:-rotate-6", tone)}>{icon}</span>
+      <span className={cn("grid size-10 place-items-center rounded-xl text-white shadow-md transition-transform", tone)}>{icon}</span>
       <p className="mt-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">{label}</p>
       <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
       {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
@@ -82,7 +82,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
   if (submitted) {
     return (
       <section className={cn(card, "mx-auto max-w-2xl text-center")}>
-        <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-linear-to-br from-emerald-500 to-teal-600 text-white shadow-lg">
+        <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-primary text-white shadow-lg">
           <CheckCircle2 className="size-8" />
         </span>
         <h2 className="mt-4 text-2xl font-extrabold tracking-tight">Đã chốt ca và gửi Admin</h2>
@@ -131,10 +131,10 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
       </PageHero>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={<Banknote className="size-5" />} tone="bg-linear-to-br from-emerald-500 to-teal-600" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
-        <Stat icon={<Landmark className="size-5" />} tone="bg-linear-to-br from-sky-500 to-blue-600" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
-        <Stat icon={<Store className="size-5" />} tone="bg-linear-to-br from-violet-500 to-fuchsia-600" label="Tại quầy" value={formatVnd(t.counter)} />
-        <Stat icon={<Send className="size-5" />} tone="bg-linear-to-br from-amber-400 to-orange-500" label="Đặt online" value={formatVnd(t.remote)} />
+        <Stat icon={<Banknote className="size-5" />} tone="bg-primary" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
+        <Stat icon={<Landmark className="size-5" />} tone="bg-primary" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
+        <Stat icon={<Store className="size-5" />} tone="bg-primary" label="Tại quầy" value={formatVnd(t.counter)} />
+        <Stat icon={<Send className="size-5" />} tone="bg-primary" label="Đặt online" value={formatVnd(t.remote)} />
       </div>
 
       {t.missingTxn.length > 0 && (
@@ -328,7 +328,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
               onConfirm: () => setSubmitted(true),
             })
           }
-          className="inline-flex h-12 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-6 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
         >
           <Send className="size-5" />
           Chốt ca và gửi Admin

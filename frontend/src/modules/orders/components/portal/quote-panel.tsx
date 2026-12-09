@@ -25,16 +25,16 @@ const noop = () => () => {};
 type Tone = "print" | "finish" | "free";
 
 const tones: Record<Tone, { chip: string; icon: React.ReactNode }> = {
-  print: { chip: "bg-linear-to-br from-primary to-violet-500", icon: <FileText className="size-4" /> },
-  finish: { chip: "bg-linear-to-br from-amber-400 to-orange-500", icon: <Wrench className="size-4" /> },
-  free: { chip: "bg-linear-to-br from-emerald-500 to-teal-500", icon: <Scissors className="size-4" /> },
+  print: { chip: "bg-primary", icon: <FileText className="size-4" /> },
+  finish: { chip: "bg-primary", icon: <Wrench className="size-4" /> },
+  free: { chip: "bg-primary", icon: <Scissors className="size-4" /> },
 };
 
 function Line({ l, tone }: { l: PortalQuoteLine; tone: Tone }) {
   const t = tones[tone];
   return (
     <li className="group flex gap-3 rounded-xl p-2.5 transition-colors hover:bg-primary/5">
-      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform group-hover:scale-110", t.chip)}>
+      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform", t.chip)}>
         {t.icon}
       </span>
       <div className="min-w-0 flex-1">
@@ -109,7 +109,7 @@ export function QuotePanel({
 
         <div className={cn(row, "mt-4 border-t border-border pt-3")}>
           <span className="font-semibold">Tổng tiền</span>
-          <span className="text-xl font-bold tabular-nums">{formatVnd(quote.total)}</span>
+          <span className="text-xl font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</span>
         </div>
 
         {quote.deposit > 0 ? (
@@ -147,7 +147,7 @@ export function QuotePanel({
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground">{quote.deposit > 0 ? `Tổng tiền • cọc ${formatVnd(quote.deposit)}` : "Tổng tiền"}</p>
-            <p className="text-lg leading-tight font-bold tabular-nums">{formatVnd(quote.total)}</p>
+            <p className="text-lg leading-tight font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</p>
             {blocker && <p className="truncate text-[11px] font-medium text-red-600">{blocker}</p>}
           </div>
           <button

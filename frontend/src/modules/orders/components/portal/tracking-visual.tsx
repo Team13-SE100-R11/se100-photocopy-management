@@ -45,7 +45,7 @@ export function TrackingFlow({ step, times }: { step: number; times?: string[] }
       <ol className="relative grid gap-4 md:grid-cols-6 md:gap-0">
         {/* Đường nền và đường tiến độ (chỉ hiện ngang từ md) */}
         <div aria-hidden className="absolute top-6 right-[8.33%] left-[8.33%] hidden h-1 rounded-full bg-muted md:block">
-          <div className="h-full rounded-full bg-linear-to-r from-primary to-violet-500 transition-[width] duration-700" style={{ width: `${fill}%` }} />
+          <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${fill}%` }} />
         </div>
 
         {trackingSteps.map((label, i) => {
@@ -60,8 +60,8 @@ export function TrackingFlow({ step, times }: { step: number; times?: string[] }
               <span
                 className={cn(
                   "relative z-10 grid size-12 shrink-0 place-items-center rounded-2xl transition-all",
-                  done && "bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30",
-                  current && "scale-110 bg-card text-primary shadow-lg shadow-primary/25 ring-2 ring-primary",
+                  done && "bg-primary text-primary-foreground shadow-sm",
+                  current && "scale-110 bg-card text-primary shadow-sm ring-2 ring-primary",
                   !done && !current && "bg-muted text-muted-foreground",
                 )}
               >
