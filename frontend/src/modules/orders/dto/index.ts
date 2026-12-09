@@ -2,7 +2,7 @@ export type PaperSize = "A4" | "A3" | "A1" | "Decal";
 export type ColorMode = "color" | "bw";
 export type Sides = 1 | 2;
 export type IntakeSource = "counter" | "remote";
-export type FinishingId = "spiral" | "staple" | "laminate" | "diecut";
+export type FinishingId = "spiral" | "glue" | "laminate" | "trim";
 
 export interface PrintConfig {
   size: PaperSize;

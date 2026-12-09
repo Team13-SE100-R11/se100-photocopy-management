@@ -29,8 +29,8 @@ export function RegisterForm() {
         <p className="mt-1 text-xs text-muted-foreground">Dùng để đăng nhập. Đơn đã đặt bằng số này trước đây sẽ được gắn vào tài khoản.</p>
       </div>
       <div>
-        <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email (không bắt buộc)</label>
-        <input id="email" name="email" type="email" autoComplete="email" defaultValue={v?.email} className={field} />
+        <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
+        <input id="email" name="email" type="email" autoComplete="email" required defaultValue={v?.email} className={field} />
       </div>
       <div>
         <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Mật khẩu</label>

@@ -39,7 +39,7 @@ function toJob(o: TrackedOrder): QueueJob {
     id: `web-${o.code}`,
     code: o.code,
     title: o.title,
-    source: "remote",
+    source: o.source ?? "remote",
     urgent: false,
     status: "waiting",
     customer: o.customer,
@@ -60,7 +60,8 @@ export function QueueWorkspace() {
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const jobs: QueueJob[] = [
-    ...saved.filter((o) => o.step < 3 && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    // Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
+    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
     ...localJobs,
   ];
   const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {

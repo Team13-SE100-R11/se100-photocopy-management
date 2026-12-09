@@ -3,6 +3,7 @@
 import { CheckCircle2, Send } from "lucide-react";
 import { useState } from "react";
 import { addWebRequest } from "../services/care-store";
+import { rememberRequest } from "./my-requests";
 
 const field =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -19,6 +20,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       return;
     }
     const r = addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
+    rememberRequest(r.id);
     setError(null);
     setSent(r.id);
     setV({ ...v, order: "", content: "" });
@@ -29,7 +31,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       {sent && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          Đã gửi yêu cầu {sent}. Nhân viên sẽ phản hồi trong 1 ngày làm việc.
+          Đã gửi yêu cầu {sent}. Câu trả lời sẽ hiện ở mục Yêu cầu của bạn.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -43,7 +45,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
         </div>
       </div>
       <div>
-        <label htmlFor="sr-order" className="mb-1.5 block text-sm font-medium">Mã đơn liên quan (không bắt buộc)</label>
+        <label htmlFor="sr-order" className="mb-1.5 block text-sm font-medium">Mã đơn liên quan</label>
         <input id="sr-order" placeholder="DH-250524-012" value={v.order} onChange={(e) => setV({ ...v, order: e.target.value })} className={field} />
       </div>
       <div>

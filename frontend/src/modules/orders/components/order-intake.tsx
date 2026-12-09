@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import type { Customer, IntakeSource, OrderFile, PrintConfig } from "../dto";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
-import { computeQuote, customers, sampleFiles } from "../services";
+import { computeQuote, finishings, nowStamp, saveOrder } from "../services";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
 import { FileSection } from "./file-section";
@@ -14,9 +14,9 @@ import { QuoteSummary } from "./quote-summary";
 
 const initial = () => ({
   source: "counter" as IntakeSource,
-  customer: customers[0] as Customer | null,
-  files: sampleFiles,
-  selectedId: sampleFiles[1].id as string | null,
+  customer: null as Customer | null,
+  files: [] as OrderFile[],
+  selectedId: null as string | null,
   deposit: 0,
   usePoints: false,
   note: "",
@@ -56,7 +56,6 @@ export function OrderIntake() {
         icon={ClipboardList}
         eyebrow="Tiếp nhận"
         title="Tiếp nhận & Lập đơn in"
-        description="Nhận khách, tải tệp, chọn quy cách và xác nhận báo giá ngay tại quầy."
         actions={
           <button
             type="button"
@@ -71,8 +70,6 @@ export function OrderIntake() {
           </button>
         }
       >
-        <HeroChip icon={FileText}>Phiếu tạm DH-250524-009</HeroChip>
-        <HeroChip icon={Clock}>Ca sáng 07:00 • Nhân viên Lê Văn Hùng</HeroChip>
       </PageHero>
 
       {message && (
@@ -137,9 +134,28 @@ export function OrderIntake() {
             );
           }}
           onSubmit={() => {
-            setMessage(
-              `Đã tạo đơn cho ${customer?.name} và đẩy vào hàng đợi in.`,
-            );
+            const n = new Date();
+            const p2 = (x: number) => String(x).padStart(2, "0");
+            const code = `DH-${p2(n.getFullYear() % 100)}${p2(n.getMonth() + 1)}${p2(n.getDate())}-${String(n.getTime() % 1000).padStart(3, "0")}`;
+            const t = nowStamp();
+            saveOrder({
+              code,
+              source: "counter",
+              ownerId: customer?.id ?? "guest",
+              phone: customer?.phone,
+              customer: customer?.name,
+              title: files.map((f) => f.name.replace(/\.[^.]+$/, "")).join(", "),
+              quantityLabel: `${files.reduce((s, f) => s + f.pages * f.config.copies, 0)} trang`,
+              paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
+              finishing: files.flatMap((f) => f.config.finishing.map((id) => finishings.find((x) => x.id === id)?.label ?? id)),
+              total: quote.total,
+              step: 2,
+              eta: `Hôm nay lúc ${p2(Math.min(18, n.getHours() + 2))}:00`,
+              receive: "Nhận tại quầy Chi nhánh Trung tâm",
+              times: [t, t, t],
+            });
+            setState(initial());
+            setMessage(`Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />

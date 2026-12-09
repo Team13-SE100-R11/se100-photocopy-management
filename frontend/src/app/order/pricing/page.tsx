@@ -113,7 +113,7 @@ export default function PricingPage() {
 
         <aside className="space-y-5 xl:sticky xl:top-20">
           <section className={card}>
-            <h2 className="flex items-center gap-2 text-lg font-semibold"><Banknote className="size-5 text-primary" />In trắng đen (A4 – A0)</h2>
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><Banknote className="size-5 text-primary" />In trắng đen</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {(["A4", "A3"] as const).map((s) => (
                 <li key={s} className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2">

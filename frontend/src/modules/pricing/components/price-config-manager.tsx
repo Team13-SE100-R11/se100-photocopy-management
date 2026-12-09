@@ -30,7 +30,9 @@ const fmtDate = (iso: string) => iso.split("-").reverse().join("/");
 const tomorrow = () => {
   const d = new Date(`${DEMO_TODAY}T00:00:00`);
   d.setDate(d.getDate() + 1);
-  return d.toISOString().slice(0, 10);
+  // Định dạng theo giờ địa phương; toISOString đổi sang UTC sẽ lùi một ngày ở múi giờ Việt Nam
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
 function Num({ value, onChange, disabled, label, step = 1, className }: { value: number; onChange: (n: number) => void; disabled?: boolean; label: string; step?: number; className?: string }) {
@@ -189,7 +191,6 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
           {editing && (
             <div className="rounded-2xl bg-primary/5 p-4 text-sm ring-2 ring-primary/40">
               <b>Phiên bản mới (nháp)</b>
-              <p className="mt-1 text-xs text-muted-foreground">Sao chép từ bảng giá đang áp dụng, chỉnh các giá trị rồi lưu.</p>
             </div>
           )}
         </aside>
@@ -207,7 +208,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
               <div className="flex flex-wrap items-end gap-3">
                 <div>
                   <label htmlFor="eff" className="mb-1.5 block text-sm font-medium">Áp dụng từ ngày</label>
-                  <input id="eff" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cn(inputCls, "w-48")} />
+                  <input id="eff" type="date" min={tomorrow()} value={date} onChange={(e) => setDate(e.target.value)} className={cn(inputCls, "w-48")} />
                 </div>
               </div>
             </Panel>

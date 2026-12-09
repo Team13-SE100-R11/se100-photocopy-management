@@ -13,6 +13,8 @@ export function DeliverySection({
   onSlot,
   time,
   onTime,
+  disabledTimes = [],
+  todayClosed = false,
   note,
   onNote,
 }: {
@@ -21,6 +23,9 @@ export function DeliverySection({
   /** Giờ hẹn lấy, ví dụ "16:00" */
   time: string;
   onTime: (t: string) => void;
+  disabledTimes?: string[];
+  /** Đã quá giờ nhận trong hôm nay */
+  todayClosed?: boolean;
   note: string;
   onNote: (v: string) => void;
 }) {
@@ -58,7 +63,7 @@ export function DeliverySection({
           value={slot}
           onChange={onSlot}
           options={[
-            { value: "today", label: "Trong hôm nay", icon: <Zap className="size-4" /> },
+            ...(todayClosed ? [] : [{ value: "today" as const, label: "Trong hôm nay", icon: <Zap className="size-4" /> }]),
             { value: "tomorrow", label: "Hẹn ngày mai" },
           ]}
         />
@@ -69,18 +74,18 @@ export function DeliverySection({
               type="button"
               role="radio"
               aria-checked={time === t}
+              disabled={disabledTimes.includes(t)}
               onClick={() => onTime(t)}
               className={
                 time === t
                   ? "h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                  : "h-9 rounded-lg bg-primary/5 px-3 text-sm font-medium hover:bg-primary/10"
+                  : "h-9 rounded-lg bg-primary/5 px-3 text-sm font-medium hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
               }
             >
               {t}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Đơn lớn cần thêm thời gian, nhân viên sẽ báo nếu không kịp giờ hẹn.</p>
       </div>
 
       <div className="mt-5">
@@ -88,7 +93,6 @@ export function DeliverySection({
           <label htmlFor="portal-note" className="text-sm font-medium">
             Ghi chú cho nhân viên
           </label>
-          <span className="text-xs text-muted-foreground">Tối đa {NOTE_MAX} ký tự</span>
         </div>
         <textarea
           id="portal-note"

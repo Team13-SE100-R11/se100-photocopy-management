@@ -138,7 +138,7 @@ export function QuotePanel({
           <Download className="size-4" />
           Tải báo giá
         </button>
-        <p className="mt-3 text-xs text-muted-foreground">Báo giá giữ trong 30 phút. Lỗi do tiệm thì in lại miễn phí.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Báo giá giữ trong 30 phút.</p>
       </aside>
 
       {/* Điện thoại và máy tính bảng: tổng tiền và nút Đặt in luôn nằm ngay trên thanh điều hướng dưới.

@@ -32,7 +32,9 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ; tự cập nhật khi khách đặt đơn mới hoặc nhân viên đổi trạng thái
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const all = [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
-  const mine = userId ? all.filter((o) => o.ownerId === userId) : [];
+  // Đơn của tài khoản, kể cả đơn đặt trước khi đăng ký bằng cùng số điện thoại
+  const digits = (v?: string) => (v ?? "").replace(/\D/g, "");
+  const mine = userId ? all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone))) : [];
   // Luôn hiện bản mới nhất của đơn đang xem
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
@@ -136,7 +138,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           </span>
           <h2 className="mt-4 text-lg font-bold">Chọn một đơn để xem tiến độ</h2>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Bấm vào một đơn ở danh sách bên trái, hoặc nhập mã đơn và số điện thoại đặt đơn. Khách chưa có tài khoản cũng tra cứu được bằng hai thông tin này.
+            {mine.length ? "Chọn đơn trong danh sách hoặc nhập mã đơn và số điện thoại." : "Nhập mã đơn và số điện thoại đã dùng khi đặt."}
           </p>
         </section>
       )}

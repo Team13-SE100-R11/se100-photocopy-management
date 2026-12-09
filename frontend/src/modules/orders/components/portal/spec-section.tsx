@@ -40,7 +40,7 @@ export function SpecSection({
     >
       {!c || !active ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          Tải ít nhất một tệp ở bước 1 để chọn quy cách in.
+          Tải tệp lên để chọn cách in.
         </p>
       ) : (
         <div className="space-y-6">

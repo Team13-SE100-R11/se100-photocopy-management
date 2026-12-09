@@ -23,10 +23,11 @@ const basePerPage: Record<PaperSize, Record<ColorMode, number>> = {
   Decal: { color: 0, bw: 0 },
 };
 
+/** Cùng hệ số giấy với trang đặt in của khách để giá ở quầy và giá online luôn khớp */
 export const papers = [
-  { id: "plain70", label: "Giấy thường 70gsm", surcharge: 0 },
-  { id: "plain80", label: "Giấy dày 100gsm", surcharge: 150 },
-  { id: "couche150", label: "Giấy bìa 160gsm", surcharge: 500 },
+  { id: "plain70", label: "Giấy thường 70gsm", mult: 1 },
+  { id: "plain80", label: "Giấy dày 100gsm", mult: 1.5 },
+  { id: "couche150", label: "Giấy bìa 160gsm", mult: 2.5 },
 ];
 
 export const finishings: {
@@ -36,8 +37,9 @@ export const finishings: {
   unit: "cuốn" | "tờ" | "lô";
 }[] = [
   { id: "spiral", label: "Đóng gáy lò xo", price: 10_000, unit: "cuốn" },
-  { id: "staple", label: "Bấm kim", price: 1_000, unit: "cuốn" },
+  { id: "glue", label: "Đóng gáy keo", price: 15_000, unit: "cuốn" },
   { id: "laminate", label: "Ép plastic", price: 4_000, unit: "tờ" },
+  { id: "trim", label: "Cắt viền", price: 0, unit: "tờ" },
 ];
 
 export const defaultConfig: PrintConfig = {
@@ -80,7 +82,7 @@ const colorLabel: Record<ColorMode, string> = { color: "màu", bw: "trắng đen
 
 export function unitPrice(config: PrintConfig) {
   const paper = papers.find((p) => p.id === config.paperId);
-  return basePerPage[config.size][config.color] + (paper?.surcharge ?? 0);
+  return Math.round((basePerPage[config.size][config.color] * (paper?.mult ?? 1)) / 100) * 100;
 }
 
 export function computeQuote(
@@ -122,7 +124,8 @@ export function computeQuote(
   const redeemablePoints = maxRedeemable(loyalty.points, subtotal);
   const pointsUsed = loyalty.usePoints ? redeemablePoints : 0;
   const pointsDiscount = pointsToVnd(pointsUsed);
-  const total = subtotal - pointsDiscount;
+  // Làm tròn tới 1.000đ như trang đặt in của khách
+  const total = Math.ceil((subtotal - pointsDiscount) / 1000) * 1000;
   return {
     lines,
     subtotal,

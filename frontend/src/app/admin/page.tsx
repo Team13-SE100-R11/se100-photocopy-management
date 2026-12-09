@@ -1,5 +1,4 @@
 import { CalendarDays, Clock, LayoutDashboard, Store } from "lucide-react";
-import { CurrentDate } from "@/components/current-date";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import {
   ExportReportButton,
@@ -27,7 +26,7 @@ export default function AdminDashboardPage() {
           <>
             <span className="inline-flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-sm shadow-sm ring-1 ring-foreground/8">
               <CalendarDays className="size-4 text-primary" />
-              Hôm nay, <CurrentDate format="date" />
+              Hôm nay, 24/05/2025
             </span>
             <ExportReportButton kpi={dashboardKpi} weekly={weeklyStats} />
           </>

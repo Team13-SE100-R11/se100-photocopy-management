@@ -92,7 +92,6 @@ export function LoginForm({ next }: { next: string }) {
           <UserRound className="size-4" />
           Đặt in không cần tài khoản
         </Link>
-        <p className="text-center text-xs text-muted-foreground">Nhân viên dùng tài khoản do Admin cấp.</p>
       </div>
     </div>
   );

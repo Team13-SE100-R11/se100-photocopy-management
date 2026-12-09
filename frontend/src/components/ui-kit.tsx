@@ -16,13 +16,13 @@ export const btnDanger =
 export function Panel({
   icon: Icon,
   title,
-  description,
   actions,
   children,
   className,
 }: {
   icon?: LucideIcon;
   title?: ReactNode;
+  /** Không hiển thị: giữ để không phải sửa nơi gọi */
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -39,7 +39,6 @@ export function Panel({
                 {title}
               </h2>
             )}
-            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>

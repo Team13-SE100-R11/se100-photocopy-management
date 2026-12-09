@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckCircle2, Clock, Home, Wifi } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
@@ -13,12 +13,11 @@ import {
   DEPOSIT_PCT,
   DEPOSIT_THRESHOLD,
   nowStamp,
-  samplePortalFiles,
   saveOrder,
   setDepositState,
 } from "../../services";
 import { BuyerSection } from "./buyer-section";
-import { DeliverySection } from "./delivery-section";
+import { DeliverySection, PICKUP_TIMES } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { FinishingSection } from "./finishing-section";
 import { QuotePanel } from "./quote-panel";
@@ -35,6 +34,11 @@ export interface PortalCustomer {
   noShowCount: number;
 }
 
+const readHour = () => {
+  const d = new Date();
+  return d.getHours() + Math.floor(d.getMinutes() / 15) / 4;
+};
+
 /** Mã đơn dạng DH-YYMMDD-NNN, tạo ở thời điểm gửi đơn */
 function newOrderCode(now = new Date()) {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -43,11 +47,28 @@ function newOrderCode(now = new Date()) {
 }
 
 export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
-  const [files, setFiles] = useState<PortalFile[]>(samplePortalFiles);
-  const [activeId, setActiveId] = useState<string | null>(samplePortalFiles[0].id);
+  const [files, setFiles] = useState<PortalFile[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [sync, setSync] = useState(false);
   const [slot, setSlot] = useState<DeliverySlot>("today");
   const [pickupTime, setPickupTime] = useState("16:00");
+  // Giờ hiện tại chỉ đọc ở trình duyệt để không lệch giữa server và client
+  const [nowHour, setNowHour] = useState(0);
+  useEffect(() => {
+    // Đọc giờ ở trình duyệt sau khi gắn trang, cập nhật mỗi phút
+    const tick = () => setNowHour(readHour());
+    const t = setTimeout(tick, 0);
+    const i = setInterval(tick, 60_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(i);
+    };
+  }, []);
+  // Hôm nay chỉ nhận giờ hẹn cách hiện tại ít nhất 1 tiếng
+  const todayFull = PICKUP_TIMES.every((t) => Number(t.slice(0, 2)) < nowHour + 1);
+  const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : slot;
+  const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => Number(t.slice(0, 2)) < nowHour + 1) : [];
+  const effectiveTime = pastTimes.includes(pickupTime) ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime) : pickupTime;
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
   // Tính lại theo tài khoản mỗi lần render, để sau khi đăng nhập/đăng xuất không phải tải lại trang
@@ -128,7 +149,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPatch={patch}
           />
           <FinishingSection config={active?.config ?? null} fileName={sync ? "tất cả tệp" : active?.name} onPatch={patch} />
-          <DeliverySection slot={slot} onSlot={setSlot} time={pickupTime} onTime={setPickupTime} note={note} onNote={setNote} />
+          <DeliverySection slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
         </div>
         <QuotePanel
           quote={quote}
@@ -178,11 +199,16 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               finishing: quote.finishLines.map((l) => l.title),
               step: 0,
               total: quote.total,
-              eta: `${slot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${pickupTime}`,
+              eta: `${effectiveSlot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${effectiveTime}`,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),
             });
+            // Xóa tệp đã gửi để không gửi trùng đơn khi bấm lại
+            setFiles([]);
+            setActiveId(null);
+            setNote("");
+            window.scrollTo({ top: 0, behavior: "smooth" });
             if (needDeposit) {
               setDeposit({ code, amount: quote.deposit });
               setMessage(<>Đã gửi đơn #{code}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);

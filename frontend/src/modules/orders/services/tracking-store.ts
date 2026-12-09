@@ -68,8 +68,20 @@ export function saveOrder(order: TrackedOrder) {
   write([{ times: [nowStamp()], ...order }, ...loadSavedOrders().filter((o) => o.code !== order.code)]);
 }
 
-export function setDepositState(code: string, depositState: DepositState) {
-  write(loadSavedOrders().map((o) => (o.code === code ? { ...o, depositState, ...(depositState === "reported" ? { depositAt: nowStamp() } : {}) } : o)));
+export function setDepositState(code: string, depositState: DepositState, txnId?: string) {
+  write(
+    loadSavedOrders().map((o) => {
+      if (o.code !== code) return o;
+      if (depositState === "reported") return { ...o, depositState, depositAt: nowStamp() };
+      // Nhân viên xác nhận đã nhận cọc: đơn chuyển sang Chờ in
+      if (depositState === "confirmed") {
+        const times = [...(o.times ?? [])];
+        while (times.length < 3) times.push(nowStamp());
+        return { ...o, depositState, depositTxn: txnId, step: Math.max(o.step, 2), times };
+      }
+      return { ...o, depositState };
+    }),
+  );
 }
 
 /** Nhân viên chuyển đơn sang bước mới trong trackingSteps; khách thấy ngay ở trang theo dõi */

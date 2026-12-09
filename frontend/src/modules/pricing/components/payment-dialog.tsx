@@ -76,6 +76,7 @@ export function PaymentDialog({
   const [received, setReceived] = useState(0);
   const [copied, setCopied] = useState(false);
   const [invoice, setInvoice] = useState(!!row?.detail?.taxCode);
+  const [txn, setTxn] = useState("");
 
   useEffect(() => {
     const d = ref.current;
@@ -92,7 +93,7 @@ export function PaymentDialog({
 
   const canConfirm =
     method === "cash" ? received >= due :
-    true;
+    txn.trim().length >= 6;
 
   const copy = async () => {
     try {
@@ -167,13 +168,8 @@ export function PaymentDialog({
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs tracking-wider text-muted-foreground uppercase">Cổng thanh toán điện tử</p>
-                        <h3 className="mt-1 text-lg leading-tight font-semibold">Mã QR Chuyển khoản VietQR / Napas 247</h3>
+                        <h3 className="text-lg leading-tight font-semibold">Chuyển khoản VietQR</h3>
                       </div>
-                      <span className="inline-flex items-center gap-2 rounded-full bg-sky-100 px-3 py-1.5 text-xs font-medium text-sky-900">
-                        <span className="size-2 animate-pulse rounded-full bg-sky-600" />
-                        Đang chờ chuyển tiền…
-                      </span>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center gap-5 rounded-xl bg-primary/5 p-4">
                       <div className="rounded-lg bg-white p-3 shadow-sm">
@@ -216,6 +212,15 @@ export function PaymentDialog({
                         </div>
                       </dl>
                     </div>
+                    {/* Nhân viên tự đối chiếu tài khoản ngân hàng rồi ghi mã giao dịch */}
+                    <label htmlFor="txn-id" className="mt-4 block text-sm font-medium">Mã giao dịch ngân hàng</label>
+                    <input
+                      id="txn-id"
+                      value={txn}
+                      onChange={(e) => setTxn(e.target.value.toUpperCase())}
+                      placeholder="VD: FT24112601234"
+                      className="mt-1.5 h-11 w-full rounded-lg bg-muted px-4 font-mono text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
                   </>
                 )}
 

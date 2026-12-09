@@ -249,7 +249,6 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
           <PackageCheck className="size-5 text-primary" />
           Đếm nhanh vật tư chính
         </h2>
-        <p className="text-sm text-muted-foreground">Đếm số trên kệ và nhập vào để so với sổ.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[600px] text-sm">
             <thead>

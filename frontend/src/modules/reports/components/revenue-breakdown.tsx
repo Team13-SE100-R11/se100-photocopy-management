@@ -45,7 +45,7 @@ export function RevenueBreakdown({ data }: { data: PeriodRevenue }) {
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo kênh</h3>
           <Bar label="Tại quầy" value={data.counterRevenue} total={gross} tone="bg-linear-to-r from-violet-500 to-fuchsia-500" sub={`${data.counterOrders} đơn • trung bình ${formatVnd(Math.round(data.counterRevenue / data.counterOrders))}/đơn`} />
-          <Bar label="Đặt từ xa" value={data.remoteRevenue} total={gross} tone="bg-linear-to-r from-sky-500 to-blue-600" sub={`${data.remoteOrders} đơn • trung bình ${formatVnd(Math.round(data.remoteRevenue / data.remoteOrders))}/đơn`} />
+          <Bar label="Online" value={data.remoteRevenue} total={gross} tone="bg-linear-to-r from-sky-500 to-blue-600" sub={`${data.remoteOrders} đơn • trung bình ${formatVnd(Math.round(data.remoteRevenue / data.remoteOrders))}/đơn`} />
         </div>
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo hình thức thu</h3>
