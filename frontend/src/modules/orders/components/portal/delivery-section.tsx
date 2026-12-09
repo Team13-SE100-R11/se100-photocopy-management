@@ -5,7 +5,13 @@ import type { DeliverySlot } from "../../dto/portal";
 import { IntakeSection, Segment } from "../intake-section";
 
 const NOTE_MAX = 300;
-export const PICKUP_TIMES = ["09:00", "11:00", "14:00", "16:00", "18:00"];
+/** Giờ hẹn lấy: mỗi 30 phút trong giờ mở cửa (07:30 – 19:00) */
+export const PICKUP_TIMES = Array.from({ length: 24 }, (_, i) => {
+  const m = 7 * 60 + 30 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 ? "30" : "00"}`;
+});
+/** Đổi "16:30" thành 16.5 để so với giờ hiện tại */
+export const timeValue = (t: string) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
 
 /** Cửa hàng chỉ giao nhận trực tiếp tại quầy: khách chọn thời gian muốn nhận. */
 export function DeliverySection({
@@ -67,25 +73,17 @@ export function DeliverySection({
             { value: "tomorrow", label: "Hẹn ngày mai" },
           ]}
         />
-        <div role="radiogroup" aria-label="Giờ muốn nhận" className="mt-3 flex flex-wrap gap-2">
-          {PICKUP_TIMES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="radio"
-              aria-checked={time === t}
-              disabled={disabledTimes.includes(t)}
-              onClick={() => onTime(t)}
-              className={
-                time === t
-                  ? "h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground"
-                  : "h-9 rounded-lg bg-primary/5 px-3 text-sm font-medium hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
-              }
-            >
-              {t}
-            </button>
+        <label htmlFor="pickup-time" className="mt-3 mb-1.5 block text-sm font-medium">Giờ hẹn lấy</label>
+        <select
+          id="pickup-time"
+          value={time}
+          onChange={(e) => onTime(e.target.value)}
+          className="h-10 w-40 rounded-lg bg-primary/5 px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {PICKUP_TIMES.filter((t) => !disabledTimes.includes(t)).map((t) => (
+            <option key={t} value={t}>{t}</option>
           ))}
-        </div>
+        </select>
       </div>
 
       <div className="mt-5">

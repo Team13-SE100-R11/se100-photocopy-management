@@ -17,7 +17,7 @@ import {
   setDepositState,
 } from "../../services";
 import { BuyerSection } from "./buyer-section";
-import { DeliverySection, PICKUP_TIMES } from "./delivery-section";
+import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { FinishingSection } from "./finishing-section";
 import { QuotePanel } from "./quote-panel";
@@ -65,9 +65,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     };
   }, []);
   // Hôm nay chỉ nhận giờ hẹn cách hiện tại ít nhất 1 tiếng
-  const todayFull = PICKUP_TIMES.every((t) => Number(t.slice(0, 2)) < nowHour + 1);
+  const todayFull = PICKUP_TIMES.every((t) => timeValue(t) < nowHour + 1);
   const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : slot;
-  const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => Number(t.slice(0, 2)) < nowHour + 1) : [];
+  const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
   const effectiveTime = pastTimes.includes(pickupTime) ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime) : pickupTime;
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
