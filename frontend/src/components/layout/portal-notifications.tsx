@@ -4,13 +4,15 @@ import { Bell, CheckCheck, ClipboardCheck, ListOrdered, PackageCheck, Printer, W
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { trackedOrders, trackingSteps } from "@/modules/orders/services";
+import { orderRepository } from "@/modules/orders/repositories";
+import { trackingSteps } from "@/modules/orders/services";
 
 const stepIcon: LucideIcon[] = [ClipboardCheck, Wallet, ListOrdered, Printer, PackageCheck, CheckCheck];
 
 /** Thông báo cho khách mỗi khi đơn đổi trạng thái (4.9.3), hiển thị trên web và trong danh sách này. */
 export function PortalNotifications({ userId }: { userId: string }) {
-  const notices = trackedOrders
+  const notices = orderRepository
+    .listTracked()
     .filter((o) => o.ownerId === userId && o.times?.length)
     .map((o) => ({ id: o.code, code: o.code, step: o.step, time: o.times![o.times!.length - 1], title: o.title }))
     .sort((a, b) => b.time.localeCompare(a.time))

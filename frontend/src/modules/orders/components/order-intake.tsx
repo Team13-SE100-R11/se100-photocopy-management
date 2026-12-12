@@ -1,54 +1,160 @@
 "use client";
 
-import { CheckCircle2, ClipboardList, Clock, RotateCcw, FileText } from "lucide-react";
-import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useMemo, useState } from "react";
-import type { Customer, IntakeSource, OrderFile, PrintConfig } from "../dto";
+import { CheckCircle2, ClipboardList, RotateCcw } from "lucide-react";
+import { PageHero } from "@/components/layout/page-hero";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Customer, OrderFile, PrintConfig } from "../dto";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
-import { computeQuote, finishings, nowStamp, saveOrder } from "../services";
+import { orderRepository } from "../repositories";
+import { computeQuote, defaultConfig, nowStamp } from "../services";
+import { countPdfPages } from "../services/page-count";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
-import { FileSection } from "./file-section";
+import { FileSection, type AddFilesResult } from "./file-section";
 import { QuoteSummary } from "./quote-summary";
 
+const MAX_FILES = 10;
+
 const initial = () => ({
-  source: "counter" as IntakeSource,
   customer: null as Customer | null,
   files: [] as OrderFile[],
   selectedId: null as string | null,
   deposit: 0,
-  usePoints: false,
   note: "",
 });
+
+const revokeBlob = (url?: string) => {
+  if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+};
 
 export function OrderIntake() {
   const [state, setState] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
-  const { source, customer, files, selectedId, deposit, note, usePoints } = state;
+  const [sessionKey, setSessionKey] = useState(0);
+
+  // Giữ danh sách tệp mới nhất & mã phiên đơn để nối các lượt chọn sát nhau và bỏ qua kết quả đếm trang của đơn đã làm mới
+  const latestFilesRef = useRef<OrderFile[]>([]);
+  const sessionRef = useRef(0);
+  const fileSeqRef = useRef(0);
+  const manualPageIdsRef = useRef<Set<string>>(new Set());
+
+  const { customer, files, selectedId, deposit, note } = state;
+
+  useEffect(() => {
+    return () => {
+      latestFilesRef.current.forEach((f) => revokeBlob(f.previewUrl));
+    };
+  }, []);
 
   const patch = (p: Partial<ReturnType<typeof initial>>) =>
     setState((s) => ({ ...s, ...p }));
 
-  const quote = useMemo(
-    () => computeQuote(files, { points: customer?.points ?? 0, usePoints }),
-    [files, customer, usePoints],
-  );
-  const selected = files.find((f) => f.id === selectedId) ?? null;
-  const canSubmit = !!customer && files.length > 0;
-
-  const updateFiles = (next: OrderFile[]) => {
-    const stillSelected = next.some((f) => f.id === selectedId);
-    patch({
-      files: next,
-      selectedId: stillSelected ? selectedId : (next[0]?.id ?? null),
+  const commitFiles = (next: OrderFile[], preferredSelectedId?: string | null) => {
+    latestFilesRef.current = next;
+    setState((s) => {
+      const stillSelected = next.some((f) => f.id === s.selectedId);
+      const nextSelected =
+        preferredSelectedId !== undefined
+          ? preferredSelectedId
+          : stillSelected
+            ? s.selectedId
+            : (next[0]?.id ?? null);
+      return { ...s, files: next, selectedId: nextSelected };
     });
   };
 
-  const updateConfig = (config: PrintConfig) =>
-    patch({
-      files: files.map((f) => (f.id === selectedId ? { ...f, config } : f)),
+  const resetOrder = (keepMessage = false) => {
+    latestFilesRef.current.forEach((f) => revokeBlob(f.previewUrl));
+    sessionRef.current += 1;
+    latestFilesRef.current = [];
+    manualPageIdsRef.current.clear();
+    setState(initial());
+    setSessionKey((k) => k + 1);
+    if (!keepMessage) setMessage(null);
+  };
+
+  const handleAddFiles = (validFiles: File[]): AddFilesResult => {
+    const current = latestFilesRef.current;
+    const room = Math.max(0, MAX_FILES - current.length);
+    const accepted = validFiles.slice(0, room);
+    const overflowCount = validFiles.length - accepted.length;
+    if (!accepted.length) return { addedCount: 0, overflowCount };
+
+    const capturedSession = sessionRef.current;
+    const added: OrderFile[] = accepted.map((f) => ({
+      id: `f-${capturedSession}-${++fileSeqRef.current}`,
+      name: f.name,
+      sizeMb: Math.round((f.size / 1024 / 1024) * 10) / 10,
+      pages: 1,
+      nativeSize: "Chưa nhận diện",
+      kind: /\.pdf$/i.test(f.name) ? "pdf" : "doc",
+      previewUrl: URL.createObjectURL(f),
+      config: { ...defaultConfig, finishing: [] },
+    }));
+
+    commitFiles([...current, ...added], added[0].id);
+
+    accepted.forEach((f, idx) => {
+      if (!/\.pdf$/i.test(f.name)) return;
+      const targetId = added[idx].id;
+      void countPdfPages(f).then((n) => {
+        if (n === null) return;
+        if (sessionRef.current !== capturedSession) return;
+        if (manualPageIdsRef.current.has(targetId)) return;
+        if (!latestFilesRef.current.some((x) => x.id === targetId)) return;
+        commitFiles(
+          latestFilesRef.current.map((x) => (x.id === targetId ? { ...x, pages: n } : x)),
+        );
+      });
     });
+
+    return { addedCount: added.length, overflowCount };
+  };
+
+  const handleLoadSamples = (): AddFilesResult => {
+    const samples = orderRepository.listSampleFiles();
+    const current = latestFilesRef.current;
+    const room = Math.max(0, MAX_FILES - current.length);
+    const accepted = samples.slice(0, room);
+    const overflowCount = samples.length - accepted.length;
+    if (!accepted.length) return { addedCount: 0, overflowCount };
+
+    const capturedSession = sessionRef.current;
+    const added: OrderFile[] = accepted.map((s) => ({
+      ...s,
+      id: `sample-${capturedSession}-${++fileSeqRef.current}`,
+      config: { ...s.config, finishing: [...s.config.finishing] },
+    }));
+    commitFiles([...current, ...added], added[0].id);
+    return { addedCount: added.length, overflowCount };
+  };
+
+  const handlePatchFile = (id: string, p: Partial<OrderFile>) => {
+    if (p.pages !== undefined) manualPageIdsRef.current.add(id);
+    commitFiles(latestFilesRef.current.map((f) => (f.id === id ? { ...f, ...p } : f)));
+  };
+
+  const handleRemoveFile = (id: string) => {
+    const f = latestFilesRef.current.find((x) => x.id === id);
+    revokeBlob(f?.previewUrl);
+    manualPageIdsRef.current.delete(id);
+    commitFiles(latestFilesRef.current.filter((x) => x.id !== id));
+  };
+
+  const updateConfig = (config: PrintConfig) => {
+    if (!selectedId) return;
+    commitFiles(latestFilesRef.current.map((f) => (f.id === selectedId ? { ...f, config } : f)));
+  };
+
+  const quote = useMemo(
+    () => computeQuote(files, { points: customer?.points ?? 0, usePoints: false }),
+    [files, customer],
+  );
+  const selected = files.find((f) => f.id === selectedId) ?? null;
+  const canSubmit = !!customer && files.length > 0;
+  // Dùng cùng một số tiền thu trước (giới hạn từ 0 đến tổng đơn) cho tóm tắt, báo giá và lưu đơn
+  const paidDeposit = Math.max(0, Math.min(deposit, quote.total));
 
   return (
     <>
@@ -59,10 +165,7 @@ export function OrderIntake() {
         actions={
           <button
             type="button"
-            onClick={() => {
-              setState(initial());
-              setMessage(null);
-            }}
+            onClick={() => resetOrder(false)}
             className="inline-flex items-center gap-2 rounded-xl bg-card px-4 py-2.5 text-sm font-medium shadow-sm ring-1 ring-foreground/8 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <RotateCcw className="size-4" />
@@ -77,41 +180,41 @@ export function OrderIntake() {
           role="status"
           className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800"
         >
-          <CheckCircle2 className="size-5" />
-          {message}
+          <CheckCircle2 className="size-5 shrink-0" />
+          <span>{message}</span>
         </div>
       )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-5">
           <CustomerSection
-            source={source}
-            onSourceChange={(s) => patch({ source: s })}
             customer={customer}
             onCustomerChange={(c) => patch({ customer: c })}
           />
           <FileSection
+            key={sessionKey}
             files={files}
             selectedId={selectedId}
             onSelect={(id) => patch({ selectedId: id })}
-            onChange={updateFiles}
+            onAddFiles={handleAddFiles}
+            onLoadSamples={handleLoadSamples}
+            onPatchFile={handlePatchFile}
+            onRemoveFile={handleRemoveFile}
           />
           <ConfigSection file={selected} onChange={updateConfig} />
         </div>
         <QuoteSummary
           quote={quote}
-          customer={customer}
-          deposit={Math.min(deposit, quote.total)}
-          onDepositChange={(v) => patch({ deposit: v })}
-          usePoints={usePoints}
-          onUsePoints={(v) => patch({ usePoints: v })}
+          hasCustomer={!!customer}
+          deposit={paidDeposit}
+          onDepositChange={(v) => patch({ deposit: Math.max(0, v) })}
           note={note}
           onNoteChange={(v) => patch({ note: v })}
           canSubmit={canSubmit}
           onExport={() => {
             const ok = openPrintableQuote({
               title: "Báo giá dịch vụ in ấn",
-              code: "DH-250524-009",
+              code: "Báo giá tạm",
               customer: customer?.name,
               lines: quote.lines.flatMap((l) => [
                 { title: l.title, detail: l.detail, amount: formatVnd(l.amount) },
@@ -119,10 +222,7 @@ export function OrderIntake() {
               ]),
               summary: [
                 ["Tạm tính", formatVnd(quote.subtotal)],
-                ...(quote.pointsUsed > 0
-                  ? [[`Dùng ${quote.pointsUsed.toLocaleString("vi-VN")} điểm tích lũy`, `-${formatVnd(quote.pointsDiscount)}`] as [string, string]]
-                  : []),
-                ["Đã thu trước", formatVnd(Math.min(deposit, quote.total))],
+                ["Đã thu trước", formatVnd(paidDeposit)],
               ],
               total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: note || undefined,
@@ -138,7 +238,8 @@ export function OrderIntake() {
             const p2 = (x: number) => String(x).padStart(2, "0");
             const code = `DH-${p2(n.getFullYear() % 100)}${p2(n.getMonth() + 1)}${p2(n.getDate())}-${String(n.getTime() % 1000).padStart(3, "0")}`;
             const t = nowStamp();
-            saveOrder({
+            const finishingCatalog = orderRepository.listFinishings();
+            orderRepository.save({
               code,
               source: "counter",
               ownerId: customer?.id ?? "guest",
@@ -147,15 +248,24 @@ export function OrderIntake() {
               title: files.map((f) => f.name.replace(/\.[^.]+$/, "")).join(", "),
               quantityLabel: `${files.reduce((s, f) => s + f.pages * f.config.copies, 0)} trang`,
               paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
-              finishing: files.flatMap((f) => f.config.finishing.map((id) => finishings.find((x) => x.id === id)?.label ?? id)),
+              finishing: files.flatMap((f) =>
+                f.config.finishing.map((id) => finishingCatalog.find((x) => x.id === id)?.label ?? id),
+              ),
               total: quote.total,
+              ...(paidDeposit > 0
+                ? { deposit: paidDeposit, depositState: "confirmed" as const, depositAt: t }
+                : {}),
               step: 2,
               eta: `Hôm nay lúc ${p2(Math.min(18, n.getHours() + 2))}:00`,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [t, t, t],
             });
-            setState(initial());
-            setMessage(`Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`);
+            resetOrder(true);
+            setMessage(
+              paidDeposit > 0
+                ? `Đã tạo đơn ${code} cho ${customer?.name} (đã thu trước ${formatVnd(paidDeposit)}), đơn đã vào hàng đợi in.`
+                : `Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`,
+            );
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />

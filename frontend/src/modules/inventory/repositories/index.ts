@@ -1,5 +1,6 @@
 import { pick } from "@/lib/mock-config";
 import type { StockItem } from "../dto";
+import { suppliers } from "../services";
 import { initialStock } from "../services/stock";
 
 /**
@@ -8,4 +9,5 @@ import { initialStock } from "../services/stock";
  */
 export const stockRepository = {
   list: (): StockItem[] => pick("stockRepository.list", () => initialStock),
+  listSuppliers: (): string[] => pick("stockRepository.listSuppliers", () => suppliers),
 };

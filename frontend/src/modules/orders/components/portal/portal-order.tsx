@@ -8,13 +8,12 @@ import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
 import { initialPrinters } from "@/modules/printers/services";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
+import { orderRepository } from "../../repositories";
 import {
   computePortalQuote,
   DEPOSIT_PCT,
   DEPOSIT_THRESHOLD,
   nowStamp,
-  saveOrder,
-  setDepositState,
 } from "../../services";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
@@ -188,7 +187,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             // Mã đơn tạo tại thời điểm gửi (không tạo lúc render để tránh lệch giữa server và client)
             const code = newOrderCode();
             const needDeposit = quote.deposit > 0;
-            saveOrder({
+            orderRepository.save({
               code,
               ownerId: buyer.id,
               phone: buyer.phone,
@@ -226,7 +225,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
         request={deposit}
         onClose={() => setDeposit(null)}
         onReported={(code) => {
-          setDepositState(code, "reported");
+          orderRepository.updateDepositState(code, "reported");
           setDeposit(null);
           setMessage(<>Đã ghi nhận bạn chuyển khoản cho đơn #{code}. Nhân viên sẽ đối soát và xác nhận. {trackingLink}</>);
           window.scrollTo({ top: 0, behavior: "smooth" });

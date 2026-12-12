@@ -1,12 +1,12 @@
 "use client";
 
-import { Calculator, Coins, FileDown, Printer } from "lucide-react";
+import { Calculator, FileDown, Printer } from "lucide-react";
 import { formatVnd } from "@/lib/format";
-import type { Customer, Quote } from "../dto";
+import type { Quote } from "../dto";
 
 export function QuoteSummary({
   quote,
-  customer,
+  hasCustomer,
   deposit,
   onDepositChange,
   note,
@@ -14,11 +14,9 @@ export function QuoteSummary({
   canSubmit,
   onSubmit,
   onExport,
-  usePoints,
-  onUsePoints,
 }: {
   quote: Quote;
-  customer: Customer | null;
+  hasCustomer: boolean;
   deposit: number;
   onDepositChange: (v: number) => void;
   note: string;
@@ -26,8 +24,6 @@ export function QuoteSummary({
   canSubmit: boolean;
   onSubmit: () => void;
   onExport: () => void;
-  usePoints: boolean;
-  onUsePoints: (v: boolean) => void;
 }) {
   const remaining = Math.max(0, quote.total - deposit);
   return (
@@ -49,8 +45,8 @@ export function QuoteSummary({
           {quote.lines.map((l) => (
             <li key={l.fileId} className="space-y-4">
               <div className="flex justify-between gap-3">
-                <div>
-                  <p className="font-medium">{l.title}</p>
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{l.title}</p>
                   <p className="text-xs text-muted-foreground">{l.detail}</p>
                 </div>
                 <span className="font-semibold whitespace-nowrap">
@@ -94,7 +90,7 @@ export function QuoteSummary({
                 onChange={(e) =>
                   onDepositChange(Number(e.target.value.replace(/\D/g, "")) || 0)
                 }
-                className="h-8 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-9 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <span className="text-muted-foreground">đ</span>
             </dd>
@@ -143,13 +139,14 @@ export function QuoteSummary({
           </button>
           {!canSubmit && (
             <p className="text-center text-xs text-muted-foreground">
-              {customer ? "Cần ít nhất một tệp tài liệu." : "Cần chọn khách hàng và tải ít nhất một tệp."}
+              {hasCustomer ? "Cần ít nhất một tệp tài liệu." : "Cần chọn khách hàng và tải ít nhất một tệp."}
             </p>
           )}
           <button
             type="button"
             onClick={onExport}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            disabled={quote.lines.length === 0}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileDown className="size-4" />
             Xuất báo giá PDF

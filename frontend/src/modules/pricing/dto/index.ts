@@ -28,3 +28,44 @@ export interface SettlementRow {
   note?: string;
   detail?: SettlementDetail;
 }
+
+export type RefundSituation = "cancelUnprinted" | "cancelPrinting" | "repriced" | "shopDefect";
+export type RefundStatus = "pending" | "done" | "rejected";
+
+export interface BillingOrder {
+  code: string;
+  customer: string;
+  total: number;
+  paid: number;
+  unitPrice: number;
+  pages: number;
+}
+
+export interface RefundRecord {
+  id: string;
+  order: string;
+  customer: string;
+  situation: RefundSituation;
+  basis: string;
+  amount: number;
+  status: RefundStatus;
+  requestedBy: string;
+  handledBy?: string;
+  txnId?: string;
+  note?: string;
+  time: string;
+}
+
+export type InvoiceStatus = "issued" | "cancelled" | "adjustment";
+
+export interface InvoiceRecord {
+  id: string;
+  no: string;
+  order: string;
+  buyer: string;
+  taxCode?: string;
+  total: number;
+  status: InvoiceStatus;
+  issuedAt: string;
+  note?: string;
+}

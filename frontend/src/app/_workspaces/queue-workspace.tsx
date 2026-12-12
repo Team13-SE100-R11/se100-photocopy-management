@@ -13,7 +13,8 @@ import {
 } from "@/modules/printers/components";
 import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
-import { getSavedOrders, getServerSavedOrders, setOrderStep, subscribeOrders, type TrackedOrder } from "@/modules/orders/services";
+import { orderRepository } from "@/modules/orders/repositories";
+import { type TrackedOrder } from "@/modules/orders/services";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
 import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
 import { initialIncidents, nextTicketCode } from "@/modules/production/services";
@@ -58,7 +59,11 @@ export function QueueWorkspace() {
   const [localJobs, setLocalJobs] = useState(initialJobs);
   const [dropped, setDropped] = useState<string[]>([]);
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
-  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const saved = useSyncExternalStore(
+    orderRepository.subscribe,
+    orderRepository.getSavedSnapshot,
+    orderRepository.getServerSavedSnapshot,
+  );
   const jobs: QueueJob[] = [
     // Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
     ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
@@ -98,7 +103,7 @@ export function QueueWorkspace() {
     if (!job) return;
     const total = parsePages(job.quantityLabel);
     update(jobId, { status: "printing", printerId: pid, printed: 0, total });
-    if (job.source === "remote") setOrderStep(job.code, 3);
+    if (job.source === "remote") orderRepository.updateStep(job.code, 3);
     setPrinters((ps) =>
       ps.map((p) =>
         p.id === pid && p.state === "idle"
@@ -113,7 +118,7 @@ export function QueueWorkspace() {
     const job = jobs.find((j) => j.id === jobId);
     if (!job) return;
     setPrinters((ps) => releasePrinter(ps, job));
-    if (job.source === "remote" && !job.finishing.length) setOrderStep(job.code, 4);
+    if (job.source === "remote" && !job.finishing.length) orderRepository.updateStep(job.code, 4);
     update(jobId, {
       status: job.finishing.length ? "finishing" : "ready",
       printed: job.total,
@@ -309,7 +314,7 @@ export function QueueWorkspace() {
         onFinishPrint={finishPrint}
         onPassKcs={(id) => {
           const job = jobs.find((j) => j.id === id);
-          if (job?.source === "remote") setOrderStep(job.code, 4);
+          if (job?.source === "remote") orderRepository.updateStep(job.code, 4);
           update(id, {
             status: "ready",
             summary: "Đã đạt KCS • Chờ bàn giao",

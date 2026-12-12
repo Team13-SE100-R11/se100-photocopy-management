@@ -1,9 +1,10 @@
 "use client";
 
 import { Check, Contrast, Palette } from "lucide-react";
-import type { FinishingId, OrderFile, PrintConfig } from "../dto";
+import { useMemo } from "react";
 import { formatVnd } from "@/lib/format";
-import { finishings, paperSizes, papers } from "../services";
+import type { FinishingId, OrderFile, PrintConfig } from "../dto";
+import { orderRepository } from "../repositories";
 import { IntakeSection, Segment } from "./intake-section";
 
 const labelCls = "mb-1.5 block text-sm text-muted-foreground";
@@ -15,6 +16,10 @@ export function ConfigSection({
   file: OrderFile | null;
   onChange: (config: PrintConfig) => void;
 }) {
+  const finishings = useMemo(() => orderRepository.listFinishings(), []);
+  const paperSizes = useMemo(() => orderRepository.listPaperSizes(), []);
+  const papers = useMemo(() => orderRepository.listPapers(), []);
+
   const c = file?.config;
   const set = (p: Partial<PrintConfig>) => c && onChange({ ...c, ...p });
   const toggleFinishing = (id: FinishingId) =>
@@ -80,7 +85,7 @@ export function ConfigSection({
                 ]}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <span className={labelCls}>Mặt in</span>
                 <Segment

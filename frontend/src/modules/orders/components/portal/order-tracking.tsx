@@ -6,13 +6,10 @@ import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { orderRepository } from "../../repositories";
 import {
-  getSavedOrders,
-  getServerSavedOrders,
-  subscribeOrders,
   normalizeOrderCode,
   normalizePhone,
-  trackedOrders,
   trackingSteps,
   type DepositState,
   type TrackedOrder,
@@ -30,7 +27,12 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const [phone, setPhone] = useState(defaultPhone);
   const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
   // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ; tự cập nhật khi khách đặt đơn mới hoặc nhân viên đổi trạng thái
-  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const saved = useSyncExternalStore(
+    orderRepository.subscribe,
+    orderRepository.getSavedSnapshot,
+    orderRepository.getServerSavedSnapshot,
+  );
+  const trackedOrders = orderRepository.listTracked();
   const all = [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
   // Đơn của tài khoản, kể cả đơn đặt trước khi đăng ký bằng cùng số điện thoại
   const digits = (v?: string) => (v ?? "").replace(/\D/g, "");

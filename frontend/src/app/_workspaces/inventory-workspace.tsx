@@ -4,8 +4,8 @@ import { Banknote, CheckCircle2, Package, Wallet } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
-import { getSavedOrders, getServerSavedOrders, setDepositState, subscribeOrders } from "@/modules/orders/services";
 import { cn } from "@/lib/utils";
+import { orderRepository } from "@/modules/orders/repositories";
 import {
   ReceiveDialog,
   StockAlerts,
@@ -15,7 +15,7 @@ import {
 import { stockRepository } from "@/modules/inventory/repositories";
 import { nextReceiptCode, stockLevel } from "@/modules/inventory/services";
 import { PaymentDialog, SettlementTable } from "@/modules/pricing/components";
-import { initialSettlements } from "@/modules/pricing/services";
+import { settlementRepository } from "@/modules/pricing/repositories";
 
 type Tab = "stock" | "settlement";
 
@@ -25,7 +25,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
   const [tabState, setTab] = useState<Tab>("stock");
   const tab: Tab = paymentsOnly ? "settlement" : tabState;
   const [stock, setStock] = useState(() => stockRepository.list());
-  const [settlements, setSettlements] = useState(initialSettlements);
+  const [settlements, setSettlements] = useState(() => settlementRepository.list());
   const [dialog, setDialog] = useState<{ open: boolean; codes: string[]; n: number }>({
     open: false,
     codes: [stockRepository.list()[0].code],
@@ -45,7 +45,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
 
   const tabCls = (active: boolean) =>
     cn(
-      "flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+      "flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-initial sm:px-4",
       active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-card",
     );
 
@@ -53,12 +53,12 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
     <>
       <PageHero
         icon={paymentsOnly ? Wallet : Package}
-        eyebrow={paymentsOnly ? "Vận hành chi nhánh" : "Vận hành chi nhánh"}
+        eyebrow="Vận hành chi nhánh"
         title={paymentsOnly ? "Thanh toán & Giao nhận" : "Kho vật tư & Thanh toán, Giao nhận"}
       >
       </PageHero>
-        {!paymentsOnly && (
-        <div role="tablist" aria-label="Phân hệ" className="flex gap-1 rounded-xl bg-primary/5 p-1.5">
+      {!paymentsOnly && (
+        <div role="tablist" aria-label="Phân hệ" className="flex flex-wrap gap-1 rounded-xl bg-primary/5 p-1.5">
           <button
             role="tab"
             type="button"
@@ -66,7 +66,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
             onClick={() => setTab("stock")}
             className={tabCls(tab === "stock")}
           >
-            <Package className="size-4" />
+            <Package className="size-4 shrink-0" />
             Kho vật tư tiêu hao
           </button>
           <button
@@ -76,24 +76,24 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
             onClick={() => setTab("settlement")}
             className={tabCls(tab === "settlement")}
           >
-            <Banknote className="size-4" />
+            <Banknote className="size-4 shrink-0" />
             Thanh toán & Giao nhận
             {pending > 0 && (
-              <span className="grid size-5 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-red-600 text-xs font-bold text-white">
                 {pending}
               </span>
             )}
           </button>
         </div>
-        )}
+      )}
 
       {message && (
         <div
           role="status"
           className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800"
         >
-          <CheckCircle2 className="size-5" />
-          {message}
+          <CheckCircle2 className="size-5 shrink-0" />
+          <span>{message}</span>
         </div>
       )}
 
@@ -109,15 +109,15 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
         </>
       ) : (
         <>
-        <DepositQueue onDone={setMessage} />
-        <SettlementTable
-          rows={settlements}
-          onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
-          onHandover={(code) => {
-            setSettlements((rs) => rs.map((r) => (r.code === code ? { ...r, handover: "done" } : r)));
-            setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu.`);
-          }}
-        />
+          <DepositQueue onDone={setMessage} />
+          <SettlementTable
+            rows={settlements}
+            onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
+            onHandover={(code) => {
+              setSettlements((rs) => rs.map((r) => (r.code === code ? { ...r, handover: "done" } : r)));
+              setMessage(`${code}: khách đã xác nhận nhận đủ tài liệu.`);
+            }}
+          />
         </>
       )}
 
@@ -170,7 +170,11 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
 
 /** Tiền cọc khách báo đã chuyển: nhân viên đối chiếu tài khoản ngân hàng, nhập mã giao dịch rồi xác nhận để đơn vào hàng đợi in */
 function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
-  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const saved = useSyncExternalStore(
+    orderRepository.subscribe,
+    orderRepository.getSavedSnapshot,
+    orderRepository.getServerSavedSnapshot,
+  );
   const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed");
   const [txn, setTxn] = useState<Record<string, string>>({});
   if (!rows.length) return null;
@@ -181,12 +185,12 @@ function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
         {rows.map((o) => {
           const v = txn[o.code] ?? "";
           return (
-            <li key={o.code} className="flex flex-wrap items-center gap-3 py-3 text-sm">
-              <div className="min-w-48 flex-1">
+            <li key={o.code} className="flex flex-col items-stretch gap-3 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="min-w-0 flex-1">
                 <p className="font-mono font-semibold text-primary">{o.code}</p>
                 <p className="text-muted-foreground">{o.customer} • {o.phone}</p>
               </div>
-              <div className="text-right">
+              <div className="flex items-center justify-between sm:block sm:text-right">
                 <p className="font-bold tabular-nums">{formatVnd(o.deposit ?? 0)}</p>
                 <p className={o.depositState === "reported" ? "text-xs font-medium text-amber-700" : "text-xs text-muted-foreground"}>
                   {o.depositState === "reported" ? `Khách báo đã chuyển ${o.depositAt ?? ""}` : "Khách chưa chuyển"}
@@ -197,16 +201,16 @@ function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
                 value={v}
                 onChange={(e) => setTxn((t) => ({ ...t, [o.code]: e.target.value.toUpperCase() }))}
                 placeholder="Mã giao dịch"
-                className="h-10 w-44 rounded-lg bg-muted px-3 font-mono text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-10 w-full rounded-lg bg-muted px-3 font-mono text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-44"
               />
               <button
                 type="button"
                 disabled={v.trim().length < 6}
                 onClick={() => {
-                  setDepositState(o.code, "confirmed", v.trim());
+                  orderRepository.updateDepositState(o.code, "confirmed", v.trim());
                   onDone(`${o.code}: đã xác nhận nhận cọc ${formatVnd(o.deposit ?? 0)}, đơn đã vào hàng đợi in.`);
                 }}
-                className="h-10 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                className="min-h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto"
               >
                 Xác nhận đã nhận cọc
               </button>
