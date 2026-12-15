@@ -1,25 +1,35 @@
 "use client";
 
 import { BookCopy, Plus, Trash2 } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
-import { EmptyState, Field, Panel, Pill, Table, btnPrimary, inputCls, rowCls } from "@/components/ui-kit";
+import { useState } from "react";
+import { EmptyState, Field, Notice, Panel, Pill, Table, btnPrimary, inputCls, rowCls } from "@/components/ui-kit";
 import {
-  getMaterials,
-  getServerMaterials,
   restrictionLabel,
-  saveMaterials,
-  subscribeMaterials,
+  validateMaterial,
+  type NewMaterial,
   type Restriction,
 } from "../services/copyright";
+import { useMaterials } from "./use-materials";
 
 const blank = { title: "", keywords: "", restriction: "need_license" as Restriction, maxRatio: 10 };
 
 /** Danh mục tài liệu hạn chế sao chép: Admin thêm, bật tắt và xóa; nhân viên chỉ xem. */
 export function RestrictedMaterials({ canEdit }: { canEdit: boolean }) {
-  const list = useSyncExternalStore(subscribeMaterials, getMaterials, getServerMaterials);
+  const { list, loading, error, add, setActive, remove } = useMaterials();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  /** Chạy một thao tác, khóa nút trong lúc chờ; trả về true nếu thành công */
+  const run = async (job: Promise<string | null>) => {
+    setBusy(true);
+    const e = await job;
+    setFailed(e);
+    setBusy(false);
+    return e === null;
+  };
   const [f, setF] = useState(blank);
   const keywords = f.keywords.split(",").map((k) => k.trim()).filter(Boolean);
-  const valid = f.title.trim().length > 2 && keywords.length > 0 && keywords.every((k) => k.length >= 3);
+  const draft: NewMaterial = { title: f.title.trim(), keywords, restriction: f.restriction, ...(f.restriction === "limited_ratio" ? { maxRatio: f.maxRatio } : {}) };
+  const invalid = validateMaterial(draft);
 
   return (
     <div className={canEdit ? "grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : undefined}>
@@ -27,14 +37,10 @@ export function RestrictedMaterials({ canEdit }: { canEdit: boolean }) {
         <Panel title="Thêm tài liệu">
           <form
             className="space-y-4"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (!valid) return;
-              saveMaterials([
-                { id: `rm${Date.now()}`, title: f.title.trim(), keywords, restriction: f.restriction, active: true, ...(f.restriction === "limited_ratio" ? { maxRatio: f.maxRatio } : {}) },
-                ...list,
-              ]);
-              setF(blank);
+              if (invalid || busy) return;
+              if (await run(add(draft))) setF(blank);
             }}
           >
             <Field label="Tên tài liệu" htmlFor="rm-title"><input id="rm-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={inputCls} /></Field>
@@ -51,13 +57,14 @@ export function RestrictedMaterials({ canEdit }: { canEdit: boolean }) {
                 <input id="rm-max" type="number" min={1} max={100} value={f.maxRatio} onChange={(e) => setF({ ...f, maxRatio: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })} className={inputCls} />
               </Field>
             )}
-            <button type="submit" disabled={!valid} className={btnPrimary}><Plus className="size-4" />Thêm vào danh mục</button>
+            <button type="submit" disabled={!!invalid || busy} className={btnPrimary}><Plus className="size-4" />Thêm vào danh mục</button>
           </form>
         </Panel>
       )}
 
       <Panel title={`Danh mục hạn chế (${list.length})`}>
-        {list.length === 0 ? <EmptyState icon={BookCopy}>Chưa có tài liệu nào.</EmptyState> : (
+        {(error || failed) && <div className="mb-3"><Notice tone="error">{failed ?? error}</Notice></div>}
+        {loading ? <p className="text-sm text-muted-foreground">Đang tải danh mục…</p> : list.length === 0 ? <EmptyState icon={BookCopy}>Chưa có tài liệu nào.</EmptyState> : (
           <Table head={[{ label: "Tài liệu" }, { label: "Mức hạn chế" }, { label: "Áp dụng" }, ...(canEdit ? [{ label: "Xóa", right: true }] : [])]} min={520}>
             {list.map((m) => (
               <tr key={m.id} className={rowCls}>
@@ -68,12 +75,12 @@ export function RestrictedMaterials({ canEdit }: { canEdit: boolean }) {
                   </Pill>
                 </td>
                 <td className="px-3 py-3">
-                  <input type="checkbox" aria-label={`Áp dụng ${m.title}`} checked={m.active} disabled={!canEdit}
-                    onChange={(e) => saveMaterials(list.map((x) => (x.id === m.id ? { ...x, active: e.target.checked } : x)))} className="size-4 accent-[var(--primary)]" />
+                  <input type="checkbox" aria-label={`Áp dụng ${m.title}`} checked={m.active} disabled={!canEdit || busy}
+                    onChange={(e) => run(setActive(m.id, e.target.checked))} className="size-4 accent-[var(--primary)]" />
                 </td>
                 {canEdit && (
                   <td className="px-3 py-3 text-right">
-                    <button type="button" aria-label={`Xóa ${m.title}`} onClick={() => saveMaterials(list.filter((x) => x.id !== m.id))} className="inline-grid size-8 place-items-center rounded-md text-red-600 hover:bg-red-100">
+                    <button type="button" aria-label={`Xóa ${m.title}`} disabled={busy} onClick={() => run(remove(m.id))} className="inline-grid size-8 place-items-center rounded-md text-red-600 hover:bg-red-100">
                       <Trash2 className="size-4" />
                     </button>
                   </td>

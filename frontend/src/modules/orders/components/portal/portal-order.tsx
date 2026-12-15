@@ -2,11 +2,11 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
-import { getMaterials, getServerMaterials, matchMaterial, subscribeMaterials } from "@/modules/reports/services/copyright";
+import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import {
   computePortalQuote,
@@ -94,8 +94,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     quote.finishLines.filter((l) => l.key.startsWith(`${id}-`)).reduce((s, l) => s + l.amount, 0);
 
   // So tên tệp với danh mục hạn chế sao chép: tài liệu cấm thì không nhận, còn lại chờ nhân viên kiểm tra
-  const materials = useSyncExternalStore(subscribeMaterials, getMaterials, getServerMaterials);
-  const matches = files.map((f) => ({ file: f, material: matchMaterial(f.name, materials) }));
+  const { matches: found, checking } = useMaterialMatches(files.map((f) => f.name));
+  const matches = files.map((f, i) => ({ file: f, material: found[i] }));
   const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
   const needReview = matches.filter((m) => m.material && m.material.restriction !== "forbidden");
 
@@ -114,7 +114,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !forbidden;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
   const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
@@ -122,7 +122,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
         ? `Tiệm không nhận in "${forbidden.file.name}"`
         : !agreed
           ? "Vui lòng xác nhận cam kết bản quyền"
-          : null;
+          : checking
+            ? "Đang kiểm tra tài liệu…"
+            : null;
 
   const trackingLink = (
     <Link href="/order/tracking" className="underline">

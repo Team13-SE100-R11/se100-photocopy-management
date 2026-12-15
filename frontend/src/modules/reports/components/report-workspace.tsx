@@ -6,13 +6,15 @@ import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Notice, Panel, Table, Tabs, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { reportRepository, type DayStat } from "../repositories/report-repository";
+import type { DayStat } from "../dto/report";
+import { reportRepository } from "../repositories/report-repository";
 import { exportExcel, exportPdf, reportSheets } from "../services/report-export";
 import { buildReport, type GroupBy } from "../services/report-service";
 
 type Tab = "revenue" | "hours" | "printers" | "materials";
 
 const { from: MIN, to: MAX } = reportRepository.bounds();
+const scope = reportRepository.scope;
 const vn = (d: string) => d.split("-").reverse().join("/");
 const num = (n: number) => n.toLocaleString("vi-VN");
 
@@ -58,19 +60,28 @@ export function ReportWorkspace() {
     let live = true;
     reportRepository
       .days(range.from, range.to)
-      .then((d) => live && setDays(d))
-      .catch(() => live && setError("Không tải được số liệu. Vui lòng thử lại."));
+      .then((d) => {
+        if (!live) return;
+        setDays(d);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (!live) return;
+        // Bỏ số liệu cũ để không hiện nhầm số của khoảng ngày khác
+        setDays([]);
+        setError(e instanceof Error ? e.message : "Không tải được số liệu. Vui lòng thử lại.");
+      });
     return () => {
       live = false;
     };
   }, [range.from, range.to, invalid]);
 
   const r = useMemo(() => buildReport(days ?? [], group), [days, group]);
-  const empty = days !== null && days.length === 0;
+  const empty = days !== null && r.totals.orders === 0;
   const peak = r.hours.reduce((a, b) => (b.orders > a.orders ? b : a), r.hours[0]);
   const title = `Báo cáo từ ${vn(range.from)} đến ${vn(range.to)}`;
-  const sheets = () => reportSheets(r, group === "month" ? "Tháng" : "Ngày");
-  const disabled = invalid || !days?.length;
+  const sheets = () => reportSheets(r, group === "month" ? "Tháng" : "Ngày", scope);
+  const disabled = invalid || empty || !days;
 
   return (
     <>
@@ -117,8 +128,12 @@ export function ReportWorkspace() {
 
       <dl className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[
-          ["Doanh thu thuần", formatVnd(r.totals.net)],
-          [group === "month" ? "Trung bình/tháng" : "Trung bình/ngày", formatVnd(r.totals.average)],
+          ...(scope.revenue
+            ? [
+                ["Doanh thu thuần", formatVnd(r.totals.net)],
+                [group === "month" ? "Trung bình/tháng" : "Trung bình/ngày", formatVnd(r.totals.average)],
+              ]
+            : [[group === "month" ? "Số đơn trung bình/tháng" : "Số đơn trung bình/ngày", num(r.totals.averageOrders)]]),
           ["Số đơn", num(r.totals.orders)],
           ["Đơn online", r.totals.orders ? `${Math.round((r.totals.remote / r.totals.orders) * 100)}%` : "0%"],
         ].map(([k, v]) => (
@@ -130,28 +145,38 @@ export function ReportWorkspace() {
       </dl>
 
       <Tabs<Tab> label="Loại báo cáo" value={tab} onChange={setTab} tabs={[
-        { id: "revenue", label: "Doanh thu & đơn", icon: Wallet },
-        { id: "hours", label: "Giờ cao điểm", icon: Clock },
-        { id: "printers", label: "Công suất máy", icon: Printer },
-        { id: "materials", label: "Vật tư tiêu hao", icon: Package },
+        { id: "revenue" as const, label: scope.revenue ? "Doanh thu & đơn" : "Số đơn", icon: Wallet },
+        { id: "hours" as const, label: "Giờ cao điểm", icon: Clock },
+        ...(scope.printers ? [{ id: "printers" as const, label: "Công suất máy", icon: Printer }] : []),
+        ...(scope.materials ? [{ id: "materials" as const, label: "Vật tư tiêu hao", icon: Package }] : []),
       ]} />
 
       {empty || invalid ? (
         <EmptyState icon={BarChart3}>Không có số liệu trong khoảng ngày này.</EmptyState>
       ) : tab === "revenue" ? (
-        <Panel title="Doanh thu thuần">
+        <Panel title={scope.revenue ? "Doanh thu thuần" : "Số đơn"}>
+          {scope.revenue ? (
           <Bars label="Doanh thu thuần theo thời gian" data={r.rows.map((x) => ({ label: x.label, value: x.net }))} format={formatVnd} />
+          ) : (
+            <Bars label="Số đơn theo thời gian" data={r.rows.map((x) => ({ label: x.label, value: x.counter + x.remote }))} format={(n) => `${num(n)} đơn`} />
+          )}
           <div className="mt-5">
-            <Table key={`${range.from}${range.to}${group}`} min={760} head={[{ label: group === "month" ? "Tháng" : "Ngày" }, { label: "Tại quầy", right: true }, { label: "Online", right: true }, { label: "Tiền mặt", right: true }, { label: "Chuyển khoản", right: true }, { label: "Hoàn tiền", right: true }, { label: "Doanh thu thuần", right: true }]}>
+            <Table key={`${range.from}${range.to}${group}`} min={760} head={[{ label: group === "month" ? "Tháng" : "Ngày" }, { label: "Tại quầy", right: true }, { label: "Online", right: true }, ...(scope.revenue ? ["Tiền mặt", "Chuyển khoản", "Hoàn tiền", "Doanh thu thuần"] : ["Tổng"]).map((label) => ({ label, right: true }))]}>
               {[...r.rows].reverse().map((x) => (
                 <tr key={x.key} className={rowCls}>
                   <td className="px-3 py-2.5 font-medium">{x.label}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{num(x.counter)}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{num(x.remote)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatVnd(x.cash)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{formatVnd(x.transfer)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{x.refund ? `−${formatVnd(x.refund)}` : "0đ"}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatVnd(x.net)}</td>
+                  {scope.revenue ? (
+                    <>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{formatVnd(x.cash)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{formatVnd(x.transfer)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums">{x.refund ? `−${formatVnd(x.refund)}` : "0đ"}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{formatVnd(x.net)}</td>
+                    </>
+                  ) : (
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{num(x.counter + x.remote)}</td>
+                  )}
                 </tr>
               ))}
             </Table>

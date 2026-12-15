@@ -11,6 +11,8 @@ Backend chưa sẵn sàng nên giao diện chạy bằng dữ liệu giả. Quy 
 | không đặt, `true` | Dùng dữ liệu giả (mặc định) |
 | `false` | Gọi backend thật; nếu repository chưa có hàm thật thì báo lỗi rõ ràng |
 
+Nối từng phân hệ: giữ `NEXT_PUBLIC_USE_MOCK=true` và đặt `NEXT_PUBLIC_LIVE_MODULES=reports` (nhiều phân hệ cách nhau bằng dấu phẩy).
+
 Ví dụ `.env.local`:
 
 ```

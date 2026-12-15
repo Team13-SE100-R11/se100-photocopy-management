@@ -2,8 +2,8 @@
 
 import { CheckCircle2, ClipboardList, Clock, RotateCcw, FileText } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { getMaterials, getServerMaterials, matchMaterial, subscribeMaterials } from "@/modules/reports/services/copyright";
+import { useMemo, useState } from "react";
+import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { Customer, IntakeSource, OrderFile, PrintConfig } from "../dto";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
@@ -37,11 +37,11 @@ export function OrderIntake() {
     [files, customer, usePoints],
   );
   const selected = files.find((f) => f.id === selectedId) ?? null;
-  const materials = useSyncExternalStore(subscribeMaterials, getMaterials, getServerMaterials);
-  const matches = files.map((f) => ({ file: f, material: matchMaterial(f.name, materials) }));
+  const { matches: found, checking } = useMaterialMatches(files.map((f) => f.name));
+  const matches = files.map((f, i) => ({ file: f, material: found[i] }));
   const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
   const needReview = matches.some((m) => m.material && m.material.restriction !== "forbidden");
-  const canSubmit = !!customer && files.length > 0 && agreed && !forbidden;
+  const canSubmit = !!customer && files.length > 0 && agreed && !checking && !forbidden;
 
   const updateFiles = (next: OrderFile[]) => {
     const stillSelected = next.some((f) => f.id === selectedId);
