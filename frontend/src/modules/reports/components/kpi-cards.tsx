@@ -78,7 +78,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
-        href="/admin/reconcile"
+        href="/admin/reports"
         title="Doanh thu hôm nay"
         icon={<Banknote />}
         iconClass="bg-primary/10 text-primary"

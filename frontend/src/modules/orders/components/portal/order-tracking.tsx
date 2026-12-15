@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, PackageCheck, PackageSearch, Phone, Search } from "lucide-react";
+import { OrderItems } from "../order-items";
 import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useState, useSyncExternalStore } from "react";
@@ -159,6 +160,20 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           <p className="mt-1 text-sm text-muted-foreground">
             {result.receive} • Dự kiến: <b className="text-foreground">{result.eta}</b>
           </p>
+          {result.copyright === "review" && (
+            <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">Tiệm đang kiểm tra bản quyền tài liệu trước khi in.</p>
+          )}
+          {result.copyright === "rejected" && (
+            <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800">
+              Tiệm không thể in đơn này vì lý do bản quyền{result.copyrightNote ? `: ${result.copyrightNote}` : "."}
+            </p>
+          )}
+          {result.items && result.items.length > 0 && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-semibold">Tài liệu ({result.items.length})</h3>
+              <OrderItems items={result.items} showAmount />
+            </div>
+          )}
           {result.total !== undefined && (
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:max-w-sm">
               <div className="rounded-lg bg-primary/5 p-2.5"><dt className="text-xs text-muted-foreground">Tổng tiền</dt><dd className="font-bold tabular-nums">{formatVnd(result.total)}</dd></div>

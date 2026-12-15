@@ -1,7 +1,7 @@
 import { CalendarDays, Clock, LayoutDashboard, Store } from "lucide-react";
+import Link from "next/link";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import {
-  ExportReportButton,
   KpiCards,
   PrinterMonitor,
   RecentOrders,
@@ -28,7 +28,7 @@ export default function AdminDashboardPage() {
               <CalendarDays className="size-4 text-primary" />
               Hôm nay, 24/05/2025
             </span>
-            <ExportReportButton kpi={dashboardKpi} weekly={weeklyStats} />
+            <Link href="/admin/reports" className="inline-flex items-center gap-2 rounded-lg bg-card px-3 py-2 text-sm shadow-sm hover:bg-muted">Xem báo cáo</Link>
           </>
         }
       >
