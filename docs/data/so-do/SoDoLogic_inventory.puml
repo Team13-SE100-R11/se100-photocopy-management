@@ -1,0 +1,120 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #FFFDE7
+ BorderColor #2F4858
+}
+entity suppliers {
+  {field} *id : uuid <<PK>>
+  {field} supplier_code : varchar(30) 
+  {field} name : varchar(150) 
+  {field} contact_name : varchar(120) 
+  {field} phone : varchar(20) 
+  {field} email : varchar(255) 
+  {field} address : text 
+  {field} tax_code : varchar(30) 
+  {field} note : text 
+  {field} is_active : boolean 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity supplies {
+  {field} *id : uuid <<PK>>
+  {field} supply_code : varchar(30) 
+  {field} name : varchar(150) 
+  {field} category : varchar(30) 
+  {field} paper_size : varchar(20) 
+  {field} unit : varchar(20) 
+  {field} conversion_pages_per_unit : integer 
+  {field} current_qty : numeric(12, 2) 
+  {field} min_threshold : numeric(12, 2) 
+  {field} default_supplier_id : uuid <<FK>>
+  {field} unit_cost : numeric(12, 0) 
+  {field} is_active : boolean 
+  {field} version : integer 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity stock_receipts {
+  {field} *id : uuid <<PK>>
+  {field} receipt_code : varchar(30) 
+  {field} supplier_id : uuid <<FK>>
+  {field} received_by : uuid <<FK>>
+  {field} received_at : timestamptz 
+  {field} status : varchar(20) 
+  {field} total_amount : numeric(14, 0) 
+  {field} invoice_number : varchar(60) 
+  {field} note : text 
+  {field} confirmed_by : uuid <<FK>>
+  {field} confirmed_at : timestamptz 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity stock_receipt_items {
+  {field} *id : uuid <<PK>>
+  {field} receipt_id : uuid <<FK>>
+  {field} supply_id : uuid <<FK>>
+  {field} quantity : numeric(12, 2) 
+  {field} unit_cost : numeric(12, 0) 
+  {field} line_total : numeric(14, 0) 
+  {field} note : text 
+  {field} created_at : timestamptz 
+}
+entity stock_movements {
+  {field} *id : uuid <<PK>>
+  {field} movement_code : varchar(30) 
+  {field} supply_id : uuid <<FK>>
+  {field} movement_type : varchar(30) 
+  {field} quantity_delta : numeric(12, 2) 
+  {field} qty_before : numeric(12, 2) 
+  {field} qty_after : numeric(12, 2) 
+  {field} receipt_id : uuid <<FK>>
+  {field} order_id : uuid <<FK>>
+  {field} progress_id : uuid 
+  {field} incident_id : uuid 
+  {field} printer_id : uuid <<FK>>
+  {field} actor_id : uuid <<FK>>
+  {field} idempotency_key : varchar(150) 
+  {field} note : text 
+  {field} created_at : timestamptz 
+}
+entity stock_alerts {
+  {field} *id : uuid <<PK>>
+  {field} supply_id : uuid <<FK>>
+  {field} alert_level : varchar(20) 
+  {field} qty_at_alert : numeric(12, 2) 
+  {field} threshold_at_alert : numeric(12, 2) 
+  {field} status : varchar(20) 
+  {field} acknowledged_by : uuid <<FK>>
+  {field} acknowledged_at : timestamptz 
+  {field} resolved_at : timestamptz 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity accounts #FFFFFF
+entity print_incidents #FFFFFF
+entity print_orders #FFFFFF
+entity print_progresses #FFFFFF
+entity printers #FFFFFF
+suppliers ||--o{ supplies : default_supplier_id
+suppliers ||--o{ stock_receipts : supplier_id
+accounts ||--o{ stock_receipts : received_by
+accounts ||--o{ stock_receipts : confirmed_by
+stock_receipts ||--o{ stock_receipt_items : receipt_id
+supplies ||--o{ stock_receipt_items : supply_id
+supplies ||--o{ stock_movements : supply_id
+stock_receipts ||--o{ stock_movements : receipt_id
+print_orders ||--o{ stock_movements : order_id
+printers ||--o{ stock_movements : printer_id
+accounts ||--o{ stock_movements : actor_id
+print_progresses ||--o{ stock_movements : progress_id
+print_incidents ||--o{ stock_movements : incident_id
+supplies ||--o{ stock_alerts : supply_id
+accounts ||--o{ stock_alerts : acknowledged_by
+@enduml

@@ -1,0 +1,75 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #FCE4EC
+ BorderColor #2F4858
+}
+entity print_progresses {
+  {field} *id : uuid <<PK>>
+  {field} progress_code : varchar(30) 
+  {field} order_id : uuid 
+  {field} config_id : uuid 
+  {field} queue_entry_id : uuid 
+  {field} printer_id : uuid 
+  {field} transferred_from_progress_id : uuid <<FK>>
+  {field} operator_id : uuid <<FK>>
+  {field} planned_qty : integer 
+  {field} completed_qty : integer 
+  {field} wasted_qty : integer 
+  {field} finishing_completed : boolean 
+  {field} status : varchar(20) 
+  {field} note : text 
+  {field} started_at : timestamptz 
+  {field} finished_at : timestamptz 
+  {field} version : integer 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity print_incidents {
+  {field} *id : uuid <<PK>>
+  {field} incident_code : varchar(30) 
+  {field} printer_id : uuid 
+  {field} description : text 
+  {field} occurred_at : timestamptz 
+  {field} status : varchar(20) 
+  {field} reported_by : uuid <<FK>>
+  {field} handler_id : uuid <<FK>>
+  {field} handling_plan : text 
+  {field} resolution : text 
+  {field} resolved_at : timestamptz 
+  {field} version : integer 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity incident_impacts {
+  {field} incident_id : uuid <<FK>>
+  {field} progress_id : uuid <<FK>>
+  {field} interrupted_at : timestamptz 
+  {field} resumed_at : timestamptz 
+  {field} completed_qty_at_interruption : integer 
+  {field} impact_action : varchar(30) 
+  {field} note : text 
+}
+entity accounts #FFFFFF
+entity print_configs #FFFFFF
+entity print_orders #FFFFFF
+entity printers #FFFFFF
+entity queue_entries #FFFFFF
+print_progresses ||--o{ print_progresses : transferred_from_progress_id
+accounts ||--o{ print_progresses : operator_id
+print_orders ||--o{ print_progresses : order_id
+print_configs ||--o{ print_progresses : config_id
+queue_entries ||--o{ print_progresses : queue_entry_id
+printers ||--o{ print_progresses : printer_id
+accounts ||--o{ print_incidents : reported_by
+accounts ||--o{ print_incidents : handler_id
+printers ||--o{ print_incidents : printer_id
+print_incidents ||--o{ incident_impacts : incident_id
+print_progresses ||--o{ incident_impacts : progress_id
+@enduml

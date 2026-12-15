@@ -1,0 +1,94 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #F3E5F5
+ BorderColor #2F4858
+}
+entity printers {
+  {field} *id : uuid <<PK>>
+  {field} code : varchar(30) 
+  {field} name : varchar(150) 
+  {field} printer_type : varchar(30) 
+  {field} status : varchar(20) 
+  {field} location : varchar(100) 
+  {field} is_active : boolean 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity print_queues {
+  {field} *id : uuid <<PK>>
+}
+entity queue_entries {
+  {field} *id : uuid <<PK>>
+  {field} queue_id : uuid <<FK>>
+  {field} order_id : uuid <<FK>>
+  {field} config_id : uuid <<FK>>
+  {field} printer_id : uuid <<FK>>
+}
+entity dispatch_logs {
+  {field} *id : uuid <<PK>>
+  {field} entry_id : uuid <<FK>>
+  {field} from_printer_id : uuid <<FK>>
+  {field} to_printer_id : uuid <<FK>>
+  {field} incident_id : uuid <<FK>>
+  {field} actor_id : uuid <<FK>>
+}
+entity printer_status_history {
+  {field} *id : uuid <<PK>>
+  {field} printer_id : uuid <<FK>>
+  {field} changed_by : uuid <<FK>>
+}
+entity maintenance_schedules {
+  {field} *id : uuid <<PK>>
+  {field} printer_id : uuid <<FK>>
+  {field} assignee_id : uuid <<FK>>
+}
+entity cartridge_installs {
+  {field} *id : uuid <<PK>>
+  {field} printer_id : uuid <<FK>>
+  {field} supply_id : uuid <<FK>>
+  {field} installed_by : uuid <<FK>>
+}
+entity shifts {
+  {field} *id : uuid <<PK>>
+}
+entity operator_assignments {
+  {field} *id : uuid <<PK>>
+  {field} shift_id : uuid <<FK>>
+  {field} employee_id : uuid <<FK>>
+  {field} printer_id : uuid <<FK>>
+  {field} assigned_by : uuid <<FK>>
+}
+entity accounts #FFFFFF
+entity employees #FFFFFF
+entity print_configs #FFFFFF
+entity print_incidents #FFFFFF
+entity print_orders #FFFFFF
+entity supplies #FFFFFF
+print_queues ||--o{ queue_entries : queue_id
+print_orders ||--o{ queue_entries : order_id
+print_configs ||--o{ queue_entries : config_id
+printers ||--o{ queue_entries : printer_id
+queue_entries ||--o{ dispatch_logs : entry_id
+printers ||--o{ dispatch_logs : from_printer_id
+printers ||--o{ dispatch_logs : to_printer_id
+print_incidents ||--o{ dispatch_logs : incident_id
+accounts ||--o{ dispatch_logs : actor_id
+printers ||--o{ printer_status_history : printer_id
+accounts ||--o{ printer_status_history : changed_by
+printers ||--o{ maintenance_schedules : printer_id
+employees ||--o{ maintenance_schedules : assignee_id
+printers ||--o{ cartridge_installs : printer_id
+supplies ||--o{ cartridge_installs : supply_id
+accounts ||--o{ cartridge_installs : installed_by
+shifts ||--o{ operator_assignments : shift_id
+employees ||--o{ operator_assignments : employee_id
+printers ||--o{ operator_assignments : printer_id
+accounts ||--o{ operator_assignments : assigned_by
+@enduml
