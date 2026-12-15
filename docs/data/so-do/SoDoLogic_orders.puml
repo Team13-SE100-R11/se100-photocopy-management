@@ -1,0 +1,92 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #FFF3E0
+ BorderColor #2F4858
+}
+entity print_orders {
+  {field} *id : uuid <<PK>>
+  {field} order_code : varchar(30) 
+  {field} customer_id : uuid <<FK>>
+  {field} created_by : uuid <<FK>>
+  {field} channel : varchar(20) 
+  {field} status : varchar(20) 
+  {field} is_priority : boolean 
+  {field} total_amount : numeric(12, 0) 
+  {field} due_at : timestamptz 
+  {field} note : text 
+  {field} cancelled_at : timestamptz 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+  {field} cancelled_by : uuid <<FK>>
+}
+entity print_files {
+  {field} *id : uuid <<PK>>
+  {field} file_code : varchar(30) 
+  {field} order_id : uuid <<FK>>
+  {field} source_type : varchar(20) 
+  {field} original_name : varchar(255) 
+  {field} file_format : varchar(20) 
+  {field} mime_type : varchar(150) 
+  {field} file_size_bytes : bigint 
+  {field} storage_bucket : varchar(100) 
+  {field} storage_path : text 
+  {field} external_url : text 
+  {field} page_count : integer 
+  {field} page_count_source : varchar(20) 
+  {field} checksum_sha256 : char(64) 
+  {field} uploaded_by : uuid <<FK>>
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity print_configs {
+  {field} *id : uuid <<PK>>
+  {field} config_code : varchar(30) 
+  {field} order_id : uuid <<FK>>
+  {field} file_id : uuid <<FK>>
+  {field} paper_size : varchar(20) 
+  {field} print_side : varchar(20) 
+  {field} color_mode : varchar(20) 
+  {field} paper_type : varchar(30) 
+  {field} paper_gsm : smallint 
+  {field} page_range : varchar(100) 
+  {field} pages_per_sheet : smallint 
+  {field} selected_page_count : integer 
+  {field} copies : integer 
+  {field} binding_type : varchar(30) 
+  {field} cover_type : varchar(30) 
+  {field} finishing_options : jsonb 
+  {field} unit_price : numeric(12, 0) 
+  {field} line_total : numeric(12, 0) 
+  {field} note : text 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity order_status_history {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} from_status : varchar(20) 
+  {field} to_status : varchar(20) 
+  {field} changed_by : uuid <<FK>>
+  {field} change_source : varchar(20) 
+  {field} reason : text 
+  {field} created_at : timestamptz 
+}
+entity accounts #FFFFFF
+entity customers #FFFFFF
+customers ||--o{ print_orders : customer_id
+accounts ||--o{ print_orders : created_by
+accounts ||--o{ print_orders : cancelled_by
+print_orders ||--o{ print_files : order_id
+accounts ||--o{ print_files : uploaded_by
+print_orders ||--o{ print_configs : order_id
+print_files ||--o{ print_configs : file_id
+print_orders ||--o{ order_status_history : order_id
+accounts ||--o{ order_status_history : changed_by
+@enduml

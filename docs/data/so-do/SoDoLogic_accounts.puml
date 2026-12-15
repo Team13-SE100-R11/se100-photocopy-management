@@ -1,0 +1,157 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #E3F2FD
+ BorderColor #2F4858
+}
+entity roles {
+  {field} *id : uuid <<PK>>
+  {field} code : varchar(30) 
+  {field} name : varchar(100) 
+  {field} description : text 
+  {field} is_system : boolean 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity permissions {
+  {field} *id : uuid <<PK>>
+  {field} code : varchar(100) 
+  {field} name : varchar(150) 
+  {field} module : varchar(50) 
+  {field} description : text 
+  {field} created_at : timestamptz 
+}
+entity role_permissions {
+  {field} role_id : uuid <<FK>>
+  {field} permission_id : uuid <<FK>>
+  {field} granted_by : uuid <<FK>>
+  {field} granted_at : timestamptz 
+}
+entity accounts {
+  {field} *id : uuid <<PK>>
+  {field} auth_user_id : uuid <<FK>>
+  {field} username : varchar(100) 
+  {field} email : varchar(255) 
+  {field} role_id : uuid <<FK>>
+  {field} is_active : boolean 
+  {field} locked_at : timestamptz 
+  {field} locked_by : uuid <<FK>>
+  {field} lock_reason : text 
+  {field} last_login_at : timestamptz 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity employees {
+  {field} *id : uuid <<PK>>
+  {field} employee_code : varchar(30) 
+  {field} account_id : uuid <<FK>>
+  {field} full_name : varchar(150) 
+  {field} phone : varchar(20) 
+  {field} position : varchar(100) 
+  {field} is_active : boolean 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity customers {
+  {field} *id : uuid <<PK>>
+  {field} customer_code : varchar(30) 
+  {field} account_id : uuid <<FK>>
+  {field} customer_name : varchar(150) 
+  {field} phone : varchar(20) 
+  {field} email : varchar(255) 
+  {field} is_guest : boolean 
+  {field} no_show_count : integer 
+  {field} is_prepay_required : boolean 
+  {field} is_active : boolean 
+  {field} note : text 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity customer_care_requests {
+  {field} *id : uuid <<PK>>
+  {field} care_code : varchar(30) 
+  {field} customer_id : uuid <<FK>>
+  {field} order_id : uuid 
+  {field} channel : varchar(20) 
+  {field} content : text 
+  {field} status : varchar(20) 
+  {field} assigned_to : uuid <<FK>>
+  {field} created_by : uuid <<FK>>
+  {field} resolution : text 
+  {field} created_at : timestamptz 
+  {field} closed_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity customer_care_interactions {
+  {field} *id : uuid <<PK>>
+  {field} care_id : uuid <<FK>>
+  {field} actor_id : uuid <<FK>>
+  {field} direction : varchar(20) 
+  {field} channel : varchar(20) 
+  {field} content : text 
+  {field} created_at : timestamptz 
+}
+entity quality_claims {
+  {field} *id : uuid <<PK>>
+  {field} claim_code : varchar(30) 
+  {field} order_id : uuid 
+  {field} config_id : uuid 
+  {field} customer_id : uuid <<FK>>
+  {field} care_id : uuid <<FK>>
+  {field} description : text 
+  {field} defect_qty : integer 
+  {field} cause : varchar(30) 
+  {field} resolution_type : varchar(30) 
+  {field} resolution : text 
+  {field} reprint_order_id : uuid 
+  {field} refund_application_id : uuid 
+  {field} is_overdue_submission : boolean 
+  {field} status : varchar(20) 
+  {field} response_due_at : timestamptz 
+  {field} created_at : timestamptz 
+  {field} decided_by : uuid <<FK>>
+  {field} decided_at : timestamptz 
+  {field} closed_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity phone_otp_verifications {
+  {field} *id : uuid <<PK>>
+  {field} phone : varchar(20) 
+  {field} otp_hash : varchar(255) 
+  {field} purpose : varchar(30) 
+  {field} attempt_count : smallint 
+  {field} max_attempts : smallint 
+  {field} expires_at : timestamptz 
+  {field} verified_at : timestamptz 
+  {field} created_at : timestamptz 
+}
+entity policy_applications #FFFFFF
+entity print_configs #FFFFFF
+entity print_orders #FFFFFF
+roles ||--o{ role_permissions : role_id
+permissions ||--o{ role_permissions : permission_id
+accounts ||--o{ role_permissions : granted_by
+roles ||--o{ accounts : role_id
+accounts ||--o{ accounts : locked_by
+accounts ||--o{ employees : account_id
+accounts ||--o{ customers : account_id
+customers ||--o{ customer_care_requests : customer_id
+accounts ||--o{ customer_care_requests : assigned_to
+accounts ||--o{ customer_care_requests : created_by
+print_orders ||--o{ customer_care_requests : order_id
+customer_care_requests ||--o{ customer_care_interactions : care_id
+accounts ||--o{ customer_care_interactions : actor_id
+customers ||--o{ quality_claims : customer_id
+customer_care_requests ||--o{ quality_claims : care_id
+accounts ||--o{ quality_claims : decided_by
+print_orders ||--o{ quality_claims : order_id
+print_configs ||--o{ quality_claims : config_id
+print_orders ||--o{ quality_claims : reprint_order_id
+policy_applications ||--o{ quality_claims : refund_application_id
+@enduml

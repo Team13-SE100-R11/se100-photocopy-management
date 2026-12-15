@@ -1,0 +1,78 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #E8F5E9
+ BorderColor #2F4858
+}
+entity price_versions {
+  {field} *id : uuid <<PK>>
+  {field} created_by : uuid <<FK>>
+}
+entity price_rules {
+  {field} *id : uuid <<PK>>
+  {field} price_version_id : uuid <<FK>>
+}
+entity quotes {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} price_version_id : uuid <<FK>>
+  {field} created_by : uuid <<FK>>
+}
+entity quote_lines {
+  {field} *id : uuid <<PK>>
+  {field} quote_id : uuid <<FK>>
+  {field} config_id : uuid <<FK>>
+  {field} rule_id : uuid <<FK>>
+}
+entity payments {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} quote_id : uuid <<FK>>
+  {field} invoice_id : uuid <<FK>>
+  {field} received_by : uuid <<FK>>
+}
+entity invoices {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} adjusts_invoice_id : uuid <<FK>>
+  {field} issued_by : uuid <<FK>>
+}
+entity refund_requests {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} policy_application_id : uuid <<FK>>
+  {field} payment_id : uuid <<FK>>
+  {field} requested_by : uuid <<FK>>
+  {field} approved_by : uuid <<FK>>
+}
+entity accounts #FFFFFF
+entity policy_applications #FFFFFF
+entity print_configs #FFFFFF
+entity print_orders #FFFFFF
+accounts ||--o{ price_versions : created_by
+price_versions ||--o{ price_rules : price_version_id
+print_orders ||--o{ quotes : order_id
+price_versions ||--o{ quotes : price_version_id
+accounts ||--o{ quotes : created_by
+quotes ||--o{ quote_lines : quote_id
+print_configs ||--o{ quote_lines : config_id
+price_rules ||--o{ quote_lines : rule_id
+print_orders ||--o{ payments : order_id
+quotes ||--o{ payments : quote_id
+invoices ||--o{ payments : invoice_id
+accounts ||--o{ payments : received_by
+print_orders ||--o{ invoices : order_id
+invoices ||--o{ invoices : adjusts_invoice_id
+accounts ||--o{ invoices : issued_by
+print_orders ||--o{ refund_requests : order_id
+policy_applications ||--o{ refund_requests : policy_application_id
+payments ||--o{ refund_requests : payment_id
+accounts ||--o{ refund_requests : requested_by
+accounts ||--o{ refund_requests : approved_by
+@enduml
