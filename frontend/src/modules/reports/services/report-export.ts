@@ -1,3 +1,4 @@
+import type { ReportScope } from "../dto/report";
 import type { ReportData } from "./report-service";
 
 interface Sheet {
@@ -7,20 +8,26 @@ interface Sheet {
 }
 
 /** Các bảng của báo cáo, dùng chung cho Excel và PDF để hai tệp luôn cùng số liệu */
-export function reportSheets(r: ReportData, unit: "Ngày" | "Tháng"): Sheet[] {
+export function reportSheets(r: ReportData, unit: "Ngày" | "Tháng", scope: ReportScope): Sheet[] {
   const t = r.totals;
-  return [
-    {
+  const revenue: Sheet = {
       name: "Doanh thu",
       head: [unit, "Đơn tại quầy", "Đơn online", "Tiền mặt (đ)", "Chuyển khoản (đ)", "Hoàn tiền (đ)", "Doanh thu thuần (đ)"],
       rows: [
         ...r.rows.map((x) => [x.label, x.counter, x.remote, x.cash, x.transfer, x.refund, x.net]),
         ["Tổng", t.counter, t.remote, t.cash, t.transfer, t.refund, t.net],
       ],
-    },
+  };
+  const orders: Sheet = {
+    name: "Số đơn",
+    head: [unit, "Đơn tại quầy", "Đơn online", "Tổng số đơn"],
+    rows: [...r.rows.map((x) => [x.label, x.counter, x.remote, x.counter + x.remote]), ["Tổng", t.counter, t.remote, t.orders]],
+  };
+  return [
+    scope.revenue ? revenue : orders,
     { name: "Giờ cao điểm", head: ["Khung giờ", "Số đơn"], rows: r.hours.map((h) => [`${h.hour}:00 – ${h.hour + 1}:00`, h.orders]) },
-    { name: "Máy in", head: ["Máy", "Số trang", "Phút chạy", "Công suất (%)", "Sự cố"], rows: r.printers.map((p) => [p.name, p.pages, p.busyMinutes, p.usagePct, p.incidents]) },
-    { name: "Vật tư", head: ["Vật tư", "Đơn vị", "Đã dùng", "Hỏng", "Tỷ lệ hỏng (%)"], rows: r.materials.map((m) => [m.name, m.unit, m.used, m.damaged, m.damagedPct]) },
+    ...(scope.printers ? [{ name: "Máy in", head: ["Máy", "Số trang", "Phút chạy", "Công suất (%)", "Sự cố"], rows: r.printers.map((p) => [p.name, p.pages, p.busyMinutes, p.usagePct, p.incidents]) }] : []),
+    ...(scope.materials ? [{ name: "Vật tư", head: ["Vật tư", "Đơn vị", "Đã dùng", "Hỏng", "Tỷ lệ hỏng (%)"], rows: r.materials.map((m) => [m.name, m.unit, m.used, m.damaged, m.damagedPct]) }] : []),
   ];
 }
 

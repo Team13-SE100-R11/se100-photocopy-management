@@ -1,5 +1,5 @@
 // Danh mục tài liệu hạn chế sao chép (#121, bảng restricted_materials trong docs/data/reports.md).
-// Lưu tạm trong trình duyệt cho đến khi nối Supabase.
+// Phần so khớp dùng chung; kho trong trình duyệt bên dưới chỉ dùng khi phân hệ reports chưa nối Supabase.
 
 /** Cấm sao chép, cần giấy phép, giới hạn tỷ lệ trang */
 export type Restriction = "forbidden" | "need_license" | "limited_ratio";
@@ -14,6 +14,11 @@ export interface RestrictedMaterial {
   maxRatio?: number;
   active: boolean;
 }
+
+/** Thông tin trả về cho trang đặt in: không lộ từ khóa trong danh mục cho khách */
+export type MaterialMatch = Pick<RestrictedMaterial, "title" | "restriction">;
+
+export type NewMaterial = Omit<RestrictedMaterial, "id" | "active">;
 
 export const restrictionLabel: Record<Restriction, string> = {
   forbidden: "Cấm sao chép",
@@ -70,6 +75,17 @@ export function subscribeMaterials(cb: () => void) {
 /** Bỏ dấu, viết thường, đổi ký tự lạ thành khoảng trắng để "Giao_trinh_CTDL.pdf" khớp từ khóa "ctdl" */
 export const normalizeName = (s: string) =>
   ` ${s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+
+/** Lỗi nhập liệu của một tài liệu hạn chế, hoặc null nếu hợp lệ. Dùng ở cả giao diện và server. */
+export function validateMaterial(m: NewMaterial): string | null {
+  if (m.title.trim().length < 3 || m.title.length > 255) return "Tên tài liệu phải từ 3 đến 255 ký tự.";
+  if (!m.keywords.length || m.keywords.length > 20) return "Cần 1 đến 20 từ khóa.";
+  // Từ khóa quá ngắn sẽ khớp nhầm gần như mọi tệp
+  if (m.keywords.some((k) => normalizeName(k).trim().length < 3 || k.length > 100)) return "Mỗi từ khóa phải có ít nhất 3 chữ hoặc số.";
+  if (!(m.restriction in restrictionLabel)) return "Mức hạn chế không hợp lệ.";
+  if (m.restriction === "limited_ratio" && !(m.maxRatio && m.maxRatio > 0 && m.maxRatio <= 100)) return "Tỷ lệ trang phải từ 1 đến 100%.";
+  return null;
+}
 
 /** Tài liệu hạn chế đầu tiên khớp tên tệp; mục cấm được ưu tiên */
 export function matchMaterial(fileName: string, list: RestrictedMaterial[]): RestrictedMaterial | null {

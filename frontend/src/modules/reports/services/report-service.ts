@@ -1,4 +1,4 @@
-import type { DayStat } from "../repositories/report-repository";
+import type { DayStat } from "../dto/report";
 
 export type GroupBy = "day" | "month";
 
@@ -17,7 +17,7 @@ export interface RevenueRow {
 
 export interface ReportData {
   rows: RevenueRow[];
-  totals: Omit<RevenueRow, "key" | "label"> & { orders: number; average: number };
+  totals: Omit<RevenueRow, "key" | "label"> & { orders: number; average: number; averageOrders: number };
   hours: { hour: number; orders: number }[];
   printers: { id: string; name: string; pages: number; busyMinutes: number; incidents: number; usagePct: number }[];
   materials: { id: string; name: string; unit: string; used: number; damaged: number; damagedPct: number }[];
@@ -70,8 +70,8 @@ export function buildReport(days: DayStat[], groupBy: GroupBy): ReportData {
   const totals = { counter: sum((r) => r.counter), remote: sum((r) => r.remote), cash: sum((r) => r.cash), transfer: sum((r) => r.transfer), refund: sum((r) => r.refund), net: sum((r) => r.net) };
   return {
     rows: list,
-    totals: { ...totals, orders: totals.counter + totals.remote, average: list.length ? Math.round(totals.net / list.length) : 0 },
-    hours: [...hours].map(([hour, orders]) => ({ hour, orders })),
+    totals: { ...totals, orders: totals.counter + totals.remote, average: list.length ? Math.round(totals.net / list.length) : 0, averageOrders: list.length ? Math.round(((totals.counter + totals.remote) / list.length) * 10) / 10 : 0 },
+    hours: [...hours].map(([hour, orders]) => ({ hour, orders })).sort((a, b) => a.hour - b.hour),
     printers: [...printers.values()],
     materials: [...materials.values()],
   };
