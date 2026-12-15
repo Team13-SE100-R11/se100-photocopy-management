@@ -2,11 +2,11 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
-import { initialPrinters } from "@/modules/printers/services";
+import { getMaterials, getServerMaterials, matchMaterial, subscribeMaterials } from "@/modules/reports/services/copyright";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import {
   computePortalQuote,
@@ -16,12 +16,12 @@ import {
   saveOrder,
   setDepositState,
 } from "../../services";
+import { countRange } from "../../services/page-count";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
-import { FinishingSection } from "./finishing-section";
 import { QuotePanel } from "./quote-panel";
-import { SpecSection } from "./spec-section";
+import { finishLabels, SpecSection, specLabel } from "./spec-section";
 import { UploadSection } from "./upload-section";
 
 /** Thông tin khách đang đăng nhập (lấy từ phiên ở server) */
@@ -49,7 +49,7 @@ function newOrderCode(now = new Date()) {
 export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [sync, setSync] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [slot, setSlot] = useState<DeliverySlot>("today");
   const [pickupTime, setPickupTime] = useState("16:00");
   // Giờ hiện tại chỉ đọc ở trình duyệt để không lệch giữa server và client
@@ -78,7 +78,6 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [message, setMessage] = useState<React.ReactNode>(null);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
 
-  const active = files.find((f) => f.id === activeId) ?? null;
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
   const guestNoShow = guestDigits.length >= 9 ? (initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0) : 0;
@@ -89,30 +88,41 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }),
     [files, usePoints, buyer.points, buyer.noShowCount],
   );
-  const printersReady = initialPrinters.filter((p) => p.state === "idle" || p.state === "running").length;
+  // Tiền in và gia công của từng tài liệu (khóa dòng báo giá bắt đầu bằng mã tệp)
+  const amountOf = (id: string) =>
+    quote.printLines.filter((l) => l.key === id).reduce((s, l) => s + l.amount, 0) +
+    quote.finishLines.filter((l) => l.key.startsWith(`${id}-`)).reduce((s, l) => s + l.amount, 0);
+
+  // So tên tệp với danh mục hạn chế sao chép: tài liệu cấm thì không nhận, còn lại chờ nhân viên kiểm tra
+  const materials = useSyncExternalStore(subscribeMaterials, getMaterials, getServerMaterials);
+  const matches = files.map((f) => ({ file: f, material: matchMaterial(f.name, materials) }));
+  const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
+  const needReview = matches.filter((m) => m.material && m.material.restriction !== "forbidden");
 
   const updateFiles = (next: PortalFile[]) => {
     setFiles(next);
     if (!next.some((f) => f.id === activeId)) setActiveId(next[0]?.id ?? null);
   };
 
-  const patch = (p: Partial<PortalConfig>) =>
-    setFiles((fs) =>
-      fs.map((f) => (sync || f.id === activeId ? { ...f, config: { ...f.config, ...p } } : f)),
-    );
+  const patch = (id: string, p: Partial<PortalConfig>) =>
+    setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, config: { ...f.config, ...p } } : f)));
 
-  const toggleSync = (v: boolean) => {
-    setSync(v);
-    if (v && active) {
-      // Đồng bộ: lấy cấu hình của tệp đang chọn áp cho mọi tệp
-      setFiles((fs) => fs.map((f) => ({ ...f, config: { ...active.config } })));
-    }
-  };
+  const copyToAll = (id: string) =>
+    setFiles((fs) => {
+      const from = fs.find((f) => f.id === id);
+      return from ? fs.map((f) => ({ ...f, config: { ...from.config, finishing: [...from.config.finishing] } })) : fs;
+    });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !forbidden;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
-  const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0 ? "Vui lòng tải lên ít nhất 1 tệp" : null;
+  const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
+      ? "Vui lòng tải lên ít nhất 1 tệp"
+      : forbidden
+        ? `Tiệm không nhận in "${forbidden.file.name}"`
+        : !agreed
+          ? "Vui lòng xác nhận cam kết bản quyền"
+          : null;
 
   const trackingLink = (
     <Link href="/order/tracking" className="underline">
@@ -140,16 +150,24 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPhone={setGuestPhone}
           />
           <UploadSection files={files} onChange={updateFiles} onAdded={setActiveId} />
-          <SpecSection
-            files={files}
-            activeId={activeId}
-            onActive={setActiveId}
-            sync={sync}
-            onSync={toggleSync}
-            onPatch={patch}
-          />
-          <FinishingSection config={active?.config ?? null} fileName={sync ? "tất cả tệp" : active?.name} onPatch={patch} />
+          <SpecSection files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
           <DeliverySection slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
+          <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
+            {forbidden && (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                “{forbidden.file.name}” thuộc danh mục cấm sao chép ({forbidden.material?.title}). Hãy xóa tệp này để tiếp tục.
+              </p>
+            )}
+            {needReview.length > 0 && (
+              <p className="text-sm font-medium text-amber-800">
+                Tiệm cần kiểm tra bản quyền trước khi in: {needReview.map((m) => m.file.name).join(", ")}.
+              </p>
+            )}
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" />
+              Tôi cam kết có quyền sao chép các tài liệu này và chịu trách nhiệm về bản quyền.
+            </label>
+          </section>
         </div>
         <QuotePanel
           quote={quote}
@@ -194,9 +212,23 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               phone: buyer.phone,
               title: files.map((f) => f.name.replace(/\.[^.]+$/, "")).join(", "),
               customer: buyer.name || "Khách vãng lai",
-              quantityLabel: `${files.reduce((n, f) => n + f.pages * f.config.copies, 0)} trang × 1 lượt`,
+              quantityLabel: `${files.reduce((n, f) => n + f.pages * f.config.copies, 0)} trang in`,
               paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
               finishing: quote.finishLines.map((l) => l.title),
+              items: matches.map(({ file: f, material }) => ({
+                name: f.name,
+                pages: f.pages,
+                range: f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : undefined,
+                copies: f.config.copies,
+                size: f.config.size,
+                color: f.config.color === "color",
+                spec: specLabel(f.config),
+                finishing: finishLabels(f.config),
+                amount: amountOf(f.id),
+                restricted: material?.title,
+              })),
+              copyrightAgreedAt: nowStamp(),
+              ...(needReview.length ? { copyright: "review" as const } : {}),
               step: 0,
               total: quote.total,
               eta: `${effectiveSlot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${effectiveTime}`,
@@ -208,6 +240,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             setFiles([]);
             setActiveId(null);
             setNote("");
+            setAgreed(false);
             window.scrollTo({ top: 0, behavior: "smooth" });
             if (needDeposit) {
               setDeposit({ code, amount: quote.deposit });

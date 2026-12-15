@@ -15,7 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { cannotPrint } from "../services/queue-mock";
 import { dueInfo } from "../services";
+import { OrderItems } from "@/modules/orders/components/order-items";
 import { cn } from "@/lib/utils";
 import type { FinishingKind, PrinterUnit, QueueJob } from "../dto";
 
@@ -96,14 +98,21 @@ export function JobCard({
           <div className="mt-3 flex items-start justify-between gap-2">
             <details className="group min-w-0 flex-1 text-sm">
               <summary className="cursor-pointer list-none py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
-                <span className="group-open:hidden">Chi tiết ▾</span>
+                <span className="group-open:hidden">{job.items && job.items.length > 1 ? `${job.items.length} tài liệu` : "Chi tiết"} ▾</span>
                 <span className="hidden group-open:inline">Thu gọn ▴</span>
               </summary>
+              {job.items?.length ? (
+                <div className="space-y-2">
+                  <OrderItems items={job.items} />
+                  <p className="text-xs text-muted-foreground">Khách: {job.customer}</p>
+                </div>
+              ) : (
               <ul className="space-y-1 text-muted-foreground">
                 <li className="flex items-center gap-2"><FileText className="size-4 shrink-0" />{job.quantityLabel}</li>
                 <li className="flex items-center gap-2"><ImageIcon className="size-4 shrink-0" />{job.paperLabel}</li>
                 <li className="text-xs">Khách: {job.customer}</li>
               </ul>
+              )}
             </details>
             <button
               type="button"
@@ -120,15 +129,16 @@ export function JobCard({
                 <li key={p.id}>
                   <button
                     type="button"
+                    disabled={!!cannotPrint(job, p)}
                     onClick={() => {
                       setPicking(false);
                       onPush(p.id);
                     }}
-                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-card"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-card disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span>{p.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {p.state === "idle" ? "Rảnh" : "Đang chạy"}
+                      {cannotPrint(job, p) ?? (p.state === "idle" ? "Rảnh" : "Đang chạy")}
                     </span>
                   </button>
                 </li>
@@ -145,6 +155,7 @@ export function JobCard({
 
       {job.status === "printing" && (
         <>
+          {job.items && job.items.length > 0 && <div className="mt-3"><OrderItems items={job.items} /></div>}
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm">
             <Printer className="size-4 text-primary" />
             {printerName}

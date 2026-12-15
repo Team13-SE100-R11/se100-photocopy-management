@@ -11,6 +11,26 @@ export const trackingSteps = [
 
 export type DepositState = "unpaid" | "reported" | "confirmed";
 
+/** Một tài liệu trong đơn với cấu hình in riêng (bảng print_files + print_configs) */
+export interface OrderItem {
+  name: string;
+  pages: number;
+  /** Khoảng trang cần in; bỏ trống là in cả tệp */
+  range?: string;
+  copies: number;
+  size: string;
+  color: boolean;
+  /** Ví dụ "A4 • Giấy thường 70gsm • Trắng đen • 2 mặt" */
+  spec: string;
+  finishing: string[];
+  amount?: number;
+  /** Tên tài liệu trùng trong danh mục hạn chế sao chép */
+  restricted?: string;
+}
+
+/** review: chờ nhân viên kiểm tra bản quyền; chỉ "allowed" mới được in */
+export type CopyrightState = "review" | "allowed" | "rejected";
+
 export interface TrackedOrder {
   code: string;
   /** Tài khoản khách sở hữu đơn: mỗi khách chỉ tra cứu được đơn của mình */
@@ -40,6 +60,11 @@ export interface TrackedOrder {
   quantityLabel?: string;
   paperLabel?: string;
   finishing?: string[];
+  items?: OrderItem[];
+  /** Thời điểm khách cam kết bản quyền */
+  copyrightAgreedAt?: string;
+  copyright?: CopyrightState;
+  copyrightNote?: string;
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

@@ -171,7 +171,7 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
 /** Tiền cọc khách báo đã chuyển: nhân viên đối chiếu tài khoản ngân hàng, nhập mã giao dịch rồi xác nhận để đơn vào hàng đợi in */
 function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
-  const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed");
+  const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed" && o.copyright !== "rejected");
   const [txn, setTxn] = useState<Record<string, string>>({});
   if (!rows.length) return null;
   return (

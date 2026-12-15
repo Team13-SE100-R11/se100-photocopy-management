@@ -1,7 +1,9 @@
 "use client";
 
 import { AlertTriangle, BookCopy, CheckCircle2, FileCheck2, MessageSquareWarning, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { getSavedOrders, getServerSavedOrders, setCopyright, subscribeOrders } from "@/modules/orders/services";
+import { RestrictedMaterials } from "@/modules/reports/components/restricted-materials";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Table, Tabs, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
@@ -44,7 +46,7 @@ const resultMeta: Record<ReviewResult, { label: string; tone: "green" | "amber" 
   pendingAdmin: { label: "Chờ Admin duyệt", tone: "sky" },
 };
 
-const pendingOrders = [
+const sampleOrders = [
   { code: "DH-250524-012", title: "Hồ sơ năng lực công ty (10 cuốn)" },
   { code: "DH-250524-017", title: "Giáo trình Kinh tế vi mô (bản photo)" },
   { code: "DH-250524-018", title: "Tuyển tập đề thi đại học (in 30 bản)" },
@@ -88,16 +90,26 @@ const initialClaims: Claim[] = [
 const hoursSince = (d: Date) => Math.max(0, Math.round((NOW - d.getTime()) / 3_600_000));
 
 export function ComplianceWorkspace({ role }: { role: Role }) {
-  const [tab, setTab] = useState<"copyright" | "claims">("copyright");
+  const [tab, setTab] = useState<"copyright" | "materials" | "claims">("copyright");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
   const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
 
   // --- bản quyền ---
+  // Đơn khách vừa đặt có tài liệu trùng danh mục hạn chế, rồi tới đơn mẫu
+  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const [reviews, setReviews] = useState<Review[]>([
     { id: "r1", order: "DH-250523-011", docType: "book", ratio: 6.4, result: "accepted", note: "Trong ngưỡng cho phép", reviewer: "Ngô Thu Hà", time: "23/05 15:10" },
     { id: "r2", order: "DH-250523-016", docType: "book", ratio: 42, result: "pendingAdmin", note: "Nhân viên chưa chắc chắn về nguồn tài liệu", reviewer: "Ngô Thu Hà", time: "23/05 16:30" },
   ]);
-  const [cr, setCr] = useState({ order: pendingOrders[1].code, docType: "book" as DocType, pledged: true, requested: 40, total: 320, license: "" });
+  const [cr, setCr] = useState({ order: "", docType: "book" as DocType, pledged: true, requested: 40, total: 320, license: "" });
+
+  const done = (code: string) => reviews.some((r) => r.order === code);
+  const pendingOrders = [
+    ...saved.filter((o) => o.copyright === "review").map((o) => ({ code: o.code, title: o.items?.filter((i) => i.restricted).map((i) => i.name).join(", ") || o.title })),
+    ...sampleOrders.filter((o) => !done(o.code)),
+  ];
+  const orderCode = pendingOrders.some((o) => o.code === cr.order) ? cr.order : (pendingOrders[0]?.code ?? "");
+  const flagged = saved.find((o) => o.code === orderCode)?.items?.filter((i) => i.restricted) ?? [];
 
   const ratio = cr.docType === "book" && cr.total > 0 ? Math.round((cr.requested / cr.total) * 1000) / 10 : undefined;
   const evaluation = useMemo((): { result: ReviewResult; note: string } | null => {
@@ -111,7 +123,11 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   }, [cr, ratio]);
 
   const saveReview = (result: ReviewResult, note: string) => {
-    const order = cr.order;
+    const order = orderCode;
+    if (!order) return;
+    // Đơn thật: chấp nhận thì vào hàng đợi, từ chối thì khách thấy lý do; còn lại vẫn chờ
+    if (result === "accepted") setCopyright(order, "allowed", note);
+    if (result === "rejected") setCopyright(order, "rejected", note);
     setReviews((rs) => [{ id: `r${Date.now()}`, order, docType: cr.docType, ratio, result, note, reviewer: actor, time: "24/05 14:20" }, ...rs]);
     setMessage({
       text: result === "pendingAdmin" ? `Đã chuyển đơn ${order} cho Admin duyệt.` : `Đã lưu kết quả đánh giá bản quyền cho đơn ${order}: ${resultMeta[result].label}.`,
@@ -120,6 +136,8 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   };
 
   const decide = (id: string, approve: boolean) => {
+    const target = reviews.find((r) => r.id === id);
+    if (target) setCopyright(target.order, approve ? "allowed" : "rejected", target.note);
     setReviews((rs) => rs.map((r) => (r.id === id ? { ...r, result: approve ? "accepted" : "rejected", note: `${approve ? "Admin duyệt" : "Admin từ chối"} (${r.note})`, reviewer: actor } : r)));
     setMessage({ text: approve ? "Đã duyệt, đơn được tiếp nhận." : "Đã từ chối, đơn không được đưa vào hàng đợi.", tone: approve ? "success" : "warn" });
   };
@@ -180,22 +198,30 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "copyright", label: "Kiểm tra bản quyền", icon: BookCopy, badge: role === "admin" ? pendingAdmin : 0 },
+          { id: "copyright", label: "Kiểm tra bản quyền", icon: BookCopy, badge: pendingOrders.length + (role === "admin" ? pendingAdmin : 0) },
+          { id: "materials", label: "Danh mục hạn chế", icon: ShieldAlert },
           { id: "claims", label: "Khiếu nại in sai", icon: MessageSquareWarning, badge: openCount },
         ]}
       />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
-      {tab === "copyright" ? (
+      {tab === "materials" ? (
+        <RestrictedMaterials canEdit={role === "admin"} />
+      ) : tab === "copyright" ? (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <Panel icon={ShieldCheck} title="Đánh giá bản quyền" description="Áp dụng cho đơn ở trạng thái Chờ kiểm tra. Căn cứ Điều 25 Luật Sở hữu trí tuệ.">
             <div className="space-y-4">
               <Field label="Đơn cần kiểm tra" htmlFor="cr-order">
-                <select id="cr-order" value={cr.order} onChange={(e) => setCr({ ...cr, order: e.target.value })} className={inputCls}>
+                <select id="cr-order" value={orderCode} onChange={(e) => setCr({ ...cr, order: e.target.value })} className={inputCls}>
                   {pendingOrders.map((o) => <option key={o.code} value={o.code}>{o.code} – {o.title}</option>)}
                 </select>
               </Field>
+              {flagged.map((i) => (
+                <p key={i.name} className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                  <b>{i.name}</b> ({i.pages} trang) trùng “{i.restricted}”
+                </p>
+              ))}
               <Field label="Loại tài liệu" htmlFor="cr-type">
                 <select id="cr-type" value={cr.docType} onChange={(e) => setCr({ ...cr, docType: e.target.value as DocType })} className={inputCls}>
                   {(Object.keys(docLabel) as DocType[]).map((d) => <option key={d} value={d}>{docLabel[d]}</option>)}
@@ -232,9 +258,12 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={!evaluation} onClick={() => evaluation && saveReview(evaluation.result, evaluation.note)} className={btnPrimary}>Lưu kết quả</button>
+                <button type="button" disabled={!evaluation || !orderCode} onClick={() => evaluation && saveReview(evaluation.result, evaluation.note)} className={btnPrimary}>Lưu kết quả</button>
+                {evaluation?.result === "needLicense" && (
+                  <button type="button" disabled={!orderCode} onClick={() => saveReview("rejected", evaluation.note)} className={btnSoft}>Từ chối in</button>
+                )}
                 {role === "staff" && (
-                  <button type="button" disabled={!cr.pledged} onClick={() => saveReview("pendingAdmin", "Nhân viên không chắc chắn, chuyển Admin duyệt")} className={btnSoft}>Không chắc, chuyển Admin duyệt</button>
+                  <button type="button" disabled={!cr.pledged || !orderCode} onClick={() => saveReview("pendingAdmin", "Nhân viên không chắc chắn, chuyển Admin duyệt")} className={btnSoft}>Không chắc, chuyển Admin duyệt</button>
                 )}
               </div>
             </div>

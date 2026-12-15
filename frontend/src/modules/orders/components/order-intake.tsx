@@ -2,11 +2,12 @@
 
 import { CheckCircle2, ClipboardList, Clock, RotateCcw, FileText } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { getMaterials, getServerMaterials, matchMaterial, subscribeMaterials } from "@/modules/reports/services/copyright";
 import type { Customer, IntakeSource, OrderFile, PrintConfig } from "../dto";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
-import { computeQuote, finishings, nowStamp, saveOrder } from "../services";
+import { computeQuote, configLabel, finishings, nowStamp, saveOrder } from "../services";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
 import { FileSection } from "./file-section";
@@ -20,12 +21,13 @@ const initial = () => ({
   deposit: 0,
   usePoints: false,
   note: "",
+  agreed: false,
 });
 
 export function OrderIntake() {
   const [state, setState] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
-  const { source, customer, files, selectedId, deposit, note, usePoints } = state;
+  const { source, customer, files, selectedId, deposit, note, usePoints, agreed } = state;
 
   const patch = (p: Partial<ReturnType<typeof initial>>) =>
     setState((s) => ({ ...s, ...p }));
@@ -35,7 +37,11 @@ export function OrderIntake() {
     [files, customer, usePoints],
   );
   const selected = files.find((f) => f.id === selectedId) ?? null;
-  const canSubmit = !!customer && files.length > 0;
+  const materials = useSyncExternalStore(subscribeMaterials, getMaterials, getServerMaterials);
+  const matches = files.map((f) => ({ file: f, material: matchMaterial(f.name, materials) }));
+  const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
+  const needReview = matches.some((m) => m.material && m.material.restriction !== "forbidden");
+  const canSubmit = !!customer && files.length > 0 && agreed && !forbidden;
 
   const updateFiles = (next: OrderFile[]) => {
     const stillSelected = next.some((f) => f.id === selectedId);
@@ -96,7 +102,20 @@ export function OrderIntake() {
             onSelect={(id) => patch({ selectedId: id })}
             onChange={updateFiles}
           />
-          <ConfigSection file={selected} onChange={updateConfig} />
+          <ConfigSection
+            file={selected}
+            others={files.length - 1}
+            onChange={updateConfig}
+            onCopyToAll={() => selected && patch({ files: files.map((f) => ({ ...f, config: { ...selected.config, finishing: [...selected.config.finishing] } })) })}
+          />
+          <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
+            {forbidden && <p role="alert" className="text-sm font-medium text-red-700">“{forbidden.file.name}” thuộc danh mục cấm sao chép. Xóa tệp này để tiếp tục.</p>}
+            {needReview && <p className="text-sm font-medium text-amber-800">Đơn có tài liệu cần kiểm tra bản quyền, tạo xong sẽ chuyển sang mục Bản quyền.</p>}
+            <label className="flex cursor-pointer items-center gap-3 text-sm">
+              <input type="checkbox" checked={agreed} onChange={(e) => patch({ agreed: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+              Khách đã cam kết bản quyền
+            </label>
+          </section>
         </div>
         <QuoteSummary
           quote={quote}
@@ -148,6 +167,19 @@ export function OrderIntake() {
               quantityLabel: `${files.reduce((s, f) => s + f.pages * f.config.copies, 0)} trang`,
               paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
               finishing: files.flatMap((f) => f.config.finishing.map((id) => finishings.find((x) => x.id === id)?.label ?? id)),
+              items: matches.map(({ file: f, material }, i) => ({
+                name: f.name,
+                pages: f.pages,
+                copies: f.config.copies,
+                size: f.config.size,
+                color: f.config.color === "color",
+                spec: configLabel(f.config),
+                finishing: f.config.finishing.map((id) => finishings.find((x) => x.id === id)?.label ?? id),
+                amount: quote.lines[i] ? quote.lines[i].amount + quote.lines[i].finishing.reduce((s, x) => s + x.amount, 0) : undefined,
+                restricted: material?.title,
+              })),
+              copyrightAgreedAt: t,
+              ...(needReview ? { copyright: "review" as const } : {}),
               total: quote.total,
               step: 2,
               eta: `Hôm nay lúc ${p2(Math.min(18, n.getHours() + 2))}:00`,
@@ -155,7 +187,7 @@ export function OrderIntake() {
               times: [t, t, t],
             });
             setState(initial());
-            setMessage(`Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`);
+            setMessage(needReview ? `Đã tạo đơn ${code} cho ${customer?.name}. Đơn chờ kiểm tra bản quyền trước khi in.` : `Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`);
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}
         />

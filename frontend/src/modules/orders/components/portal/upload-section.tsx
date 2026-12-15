@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Minus, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PortalFile } from "../../dto/portal";
@@ -151,9 +151,6 @@ export function UploadSection({
     onChange(files.filter((x) => x.id !== id));
   };
 
-  const setCopies = (id: string, n: number) =>
-    onChange(files.map((x) => (x.id === id ? { ...x, config: { ...x.config, copies: Math.max(1, Math.floor(n) || 1) } } : x)));
-
   const totalPages = files.reduce((s, f) => s + f.pages, 0);
 
   return (
@@ -235,7 +232,6 @@ export function UploadSection({
         {files.map((f) => {
           const sizeKey = /^A[0-4]\b/.exec(f.nativeSize)?.[0];
           const recognized = f.nativeSize !== "Đang chờ nhận diện";
-          const total = f.pages * f.config.copies;
           return (
             <li
               key={f.id}
@@ -295,7 +291,7 @@ export function UploadSection({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56">
+              <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56 [&>*:only-child]:col-span-2">
 {f.filePages ? (
                   <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     Số trang
@@ -317,27 +313,6 @@ export function UploadSection({
                     />
                   </label>
                 )}
-                <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  <span id={`copies-${f.id}`}>Số bản</span>
-                  <div role="group" aria-labelledby={`copies-${f.id}`} className="flex h-9 items-center rounded-lg bg-card shadow-sm">
-                    <button type="button" aria-label={`Giảm số bản ${f.name}`} onClick={() => setCopies(f.id, f.config.copies - 1)}
-                      className="grid h-full w-8 place-items-center rounded-l-lg text-foreground hover:bg-primary/10">
-                      <Minus className="size-3.5" />
-                    </button>
-                    <input
-                      type="number"
-                      min={1}
-                      aria-label={`Số bản ${f.name}`}
-                      value={f.config.copies}
-                      onChange={(e) => setCopies(f.id, Number(e.target.value))}
-                      className="h-full min-w-0 flex-1 bg-transparent text-center text-sm font-semibold text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-                    />
-                    <button type="button" aria-label={`Tăng số bản ${f.name}`} onClick={() => setCopies(f.id, f.config.copies + 1)}
-                      className="grid h-full w-8 place-items-center rounded-r-lg text-foreground hover:bg-primary/10">
-                      <Plus className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
                 {f.filePages && f.filePages > 1 && (
                   <label className="col-span-2 flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     In trang
@@ -354,9 +329,6 @@ export function UploadSection({
                     />
                   </label>
                 )}
-                <p className="col-span-2 text-center text-xs font-medium text-muted-foreground">
-                  = <b className="text-primary">{total.toLocaleString("vi-VN")}</b> lượt in
-                </p>
               </div>
             </li>
           );
