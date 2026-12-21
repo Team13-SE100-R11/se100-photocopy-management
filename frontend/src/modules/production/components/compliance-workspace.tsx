@@ -1,13 +1,17 @@
 "use client";
 
 import { AlertTriangle, BookCopy, CheckCircle2, FileCheck2, MessageSquareWarning, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSavedOrders, getServerSavedOrders, setCopyright, subscribeOrders } from "@/modules/orders/services";
 import { RestrictedMaterials } from "@/modules/reports/components/restricted-materials";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Table, Tabs, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { getClaims, getServerClaims, subscribeClaims, createQualityClaim, updateQualityClaim, type ClaimCause, type ClaimResolution, type QualityClaim } from "@/modules/accounts/services/claims-store";
+import { trackedOrders, createReprintOrder, type TrackedOrder } from "@/modules/orders/services";
+import { isLive } from "@/lib/mock-config";
+import { createStaffQualityClaim, decideQualityClaim, listDeliveredOrdersForStaff, listQualityClaimsForStaff, setQualityClaimCause } from "@/modules/accounts/claim-actions";
 
 type Role = "admin" | "staff";
 
@@ -15,7 +19,6 @@ type Role = "admin" | "staff";
 const COPYRIGHT_MAX_RATIO = 10;
 const COMPLAINT_WINDOW_HOURS = 48;
 const STAFF_REFUND_LIMIT = 50_000;
-const NOW = new Date(2025, 4, 24, 14, 20).getTime();
 
 // ---------- Bản quyền ----------
 type DocType = "normal" | "book" | "licensed" | "banned";
@@ -53,21 +56,8 @@ const sampleOrders = [
 ];
 
 // ---------- Khiếu nại ----------
-type Cause = "shop" | "customer" | "none";
-type Resolution = "reprintFree" | "refund" | "reprintPaid" | "reject";
-
-interface Claim {
-  id: string;
-  order: string;
-  description: string;
-  defectQty: number;
-  cause: Cause;
-  resolution?: Resolution;
-  refundAmount?: number;
-  status: "open" | "escalated" | "closed";
-  handler: string;
-  time: string;
-}
+type Cause = ClaimCause;
+type Resolution = ClaimResolution;
 
 const causeLabel: Record<Cause, string> = { shop: "Lỗi cửa hàng", customer: "Lỗi tệp của khách", none: "Không lỗi" };
 const resolutionLabel: Record<Resolution, string> = {
@@ -77,19 +67,22 @@ const resolutionLabel: Record<Resolution, string> = {
   reject: "Không xử lý",
 };
 
-const deliveredOrders = [
-  { code: "DH-250524-004", title: "Bộ tài liệu đào tạo (25 cuốn)", deliveredAt: new Date(2025, 4, 24, 8, 30), unitPrice: 3_000, paid: 1_850_000 },
-  { code: "DH-250523-020", title: "Standee cuốn nhôm TechDay", deliveredAt: new Date(2025, 4, 24, 9, 5), unitPrice: 150_000, paid: 600_000 },
-  { code: "DH-250520-009", title: "Catalogue sản phẩm A4 (150 cuốn)", deliveredAt: new Date(2025, 4, 21, 16, 30), unitPrice: 25_000, paid: 3_750_000 },
-];
+const deliveredAtOf = (order: TrackedOrder) => {
+  if (!order.deliveredAt) return null;
+  const date = new Date(order.deliveredAt);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
 
-const initialClaims: Claim[] = [
-  { id: "KN-2405-003", order: "DH-250520-009", description: "5 cuốn bị lệch màu bìa so với bản duyệt", defectQty: 5, cause: "shop", resolution: "reprintFree", status: "closed", handler: "Phạm Minh Quân", time: "22/05 10:15" },
-];
+const orderedQuantity = (order: TrackedOrder) => {
+  const label = `${order.quantityLabel ?? ""} ${order.title}`;
+  const match = /[×x(]\s*(\d+)\s*(?:bản|bộ|cuốn)/i.exec(label);
+  return match ? Math.max(1, Number(match[1])) : 1;
+};
 
-const hoursSince = (d: Date) => Math.max(0, Math.round((NOW - d.getTime()) / 3_600_000));
+const hoursSince = (date: Date) => Math.max(0, Math.round((Date.now() - date.getTime()) / 3_600_000));
 
 export function ComplianceWorkspace({ role }: { role: Role }) {
+  const liveClaimsEnabled = isLive("accounts");
   const [tab, setTab] = useState<"copyright" | "materials" | "claims">("copyright");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
   const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
@@ -143,42 +136,122 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   };
 
   // --- khiếu nại ---
-  const [claims, setClaims] = useState(initialClaims);
-  const [form, setForm] = useState({ order: deliveredOrders[0].code, description: "", defectQty: 1, cause: "shop" as Cause });
+  const mockClaims = useSyncExternalStore(subscribeClaims, getClaims, getServerClaims);
+  const [liveClaims, setLiveClaims] = useState<QualityClaim[]>([]);
+  const [liveClaimOrders, setLiveClaimOrders] = useState<TrackedOrder[]>([]);
+  const [claimsError, setClaimsError] = useState("");
+  const claims = liveClaimsEnabled ? liveClaims : mockClaims;
+  const refreshClaims = async () => {
+    const next = await listQualityClaimsForStaff();
+    setLiveClaims(next);
+    setClaimsError("");
+  };
+  useEffect(() => {
+    if (!liveClaimsEnabled) return;
+    let active = true;
+    void Promise.all([listQualityClaimsForStaff(), listDeliveredOrdersForStaff()]).then(([nextClaims, orders]) => {
+      if (active) {
+        setLiveClaims(nextClaims);
+        setLiveClaimOrders(orders);
+        setClaimsError("");
+      }
+    }).catch((cause: unknown) => {
+      if (active) setClaimsError(cause instanceof Error ? cause.message : "Không tải được khiếu nại.");
+    });
+    return () => { active = false; };
+  }, [liveClaimsEnabled]);
+  const savedOrders = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const allOrders = useMemo(
+    () => liveClaimsEnabled ? liveClaimOrders : [...savedOrders, ...trackedOrders.filter((order) => !savedOrders.some((saved) => saved.code === order.code))],
+    [liveClaimOrders, liveClaimsEnabled, savedOrders],
+  );
+  const deliveredOrders = allOrders.filter((order) => order.step === 5);
+  const [form, setForm] = useState({ order: trackedOrders.find((order) => order.step === 5)?.code ?? "", description: "", defectQty: 1, cause: "shop" as Cause });
+  const selectedOrderCode = liveClaimsEnabled && liveClaimOrders.length && !liveClaimOrders.some((order) => order.code === form.order)
+    ? liveClaimOrders[0].code
+    : form.order;
   const [pickRes, setPickRes] = useState<Record<string, Resolution>>({});
-  const order = deliveredOrders.find((o) => o.code === form.order)!;
-  const hours = hoursSince(order.deliveredAt);
-  const expired = hours > COMPLAINT_WINDOW_HOURS;
+  const order = deliveredOrders.find((candidate) => candidate.code === selectedOrderCode);
+  const deliveredAt = order ? deliveredAtOf(order) : null;
+  const hours = deliveredAt ? hoursSince(deliveredAt) : Number.POSITIVE_INFINITY;
+  const expired = !deliveredAt || hours > COMPLAINT_WINDOW_HOURS;
   const blocked = expired && role !== "admin";
 
-  const openClaim = () => {
-    if (!form.description.trim() || form.defectQty < 1) {
+  const openClaim = async () => {
+    if (!order || order.step !== 5 || !form.description.trim() || form.defectQty < 1) {
       setMessage({ text: "Cần mô tả lỗi và số lượng lỗi lớn hơn 0.", tone: "error" });
       return;
     }
     if (blocked) return;
-    const c: Claim = { id: `KN-2405-${String(claims.length + 4).padStart(3, "0")}`, order: form.order, description: form.description.trim(), defectQty: form.defectQty, cause: form.cause, status: "open", handler: actor, time: "24/05 14:20" };
-    setClaims((cs) => [c, ...cs]);
+    if (liveClaimsEnabled) {
+      try {
+        const claimCode = await createStaffQualityClaim({ orderCode: order.code, description: form.description, defectQty: form.defectQty, cause: form.cause });
+        await refreshClaims();
+        setForm((f) => ({ ...f, description: "", defectQty: 1 }));
+        setMessage({ text: `Đã ghi nhận khiếu nại ${claimCode}. Phản hồi khách trong 1 ngày làm việc.`, tone: "success" });
+      } catch (cause: unknown) {
+        setMessage({ text: cause instanceof Error ? cause.message : "Không ghi được khiếu nại.", tone: "error" });
+      }
+      return;
+    }
+    const c = createQualityClaim({
+      order: order.code,
+      ownerId: order.ownerId,
+      customer: order.customer ?? "Khách hàng",
+      phone: order.phone ?? "",
+      description: form.description.trim(),
+      defectQty: form.defectQty,
+      cause: form.cause,
+      paidAmount: order.amountPaid ?? order.total ?? 0,
+      unitPrice: order.total ? order.total / orderedQuantity(order) : undefined,
+      deliveredAt: deliveredAt?.toISOString() ?? "",
+      isOverdue: expired,
+    });
     setForm((f) => ({ ...f, description: "", defectQty: 1 }));
     setMessage({ text: `Đã ghi nhận khiếu nại ${c.id}. Phản hồi khách trong 1 ngày làm việc.`, tone: "success" });
   };
 
-  const suggested = (c: Cause): Resolution[] => (c === "shop" ? ["reprintFree", "refund"] : c === "customer" ? ["reprintPaid"] : ["reject"]);
-  const refundFor = (c: Claim) => {
-    const o = deliveredOrders.find((x) => x.code === c.order)!;
-    return Math.min(o.paid, c.defectQty * o.unitPrice);
+  const suggested = (cause?: Cause): Resolution[] => (cause === "shop" ? ["reprintFree", "refund"] : cause === "customer" ? ["reprintPaid"] : cause === "none" ? ["reject"] : []);
+  const refundFor = (claim: QualityClaim) => {
+    const orderForClaim = allOrders.find((candidate) => candidate.code === claim.order);
+    const paid = claim.paidAmount ?? orderForClaim?.amountPaid ?? orderForClaim?.total ?? 0;
+    const unitPrice = claim.unitPrice ?? (orderForClaim?.total ? orderForClaim.total / orderedQuantity(orderForClaim) : 0);
+    return Math.min(paid, claim.defectQty * unitPrice);
   };
 
-  const closeClaim = (c: Claim) => {
-    const res = pickRes[c.id] ?? suggested(c.cause)[0];
-    const amount = res === "refund" ? refundFor(c) : undefined;
+  const closeClaim = async (claim: QualityClaim) => {
+    const options = suggested(claim.cause);
+    const res = pickRes[claim.id] ?? options[0];
+    if (!res) return;
+    const amount = res === "refund" ? refundFor(claim) : undefined;
+    if (liveClaimsEnabled) {
+      try {
+        const result = await decideQualityClaim({ claimCode: claim.id, cause: claim.cause!, resolution: res, refundAmount: amount });
+        await refreshClaims();
+        setMessage({ text: result.escalated ? `Đã chuyển ${claim.id} cho Admin duyệt.` : `Đã xử lý khiếu nại ${claim.id}.`, tone: result.escalated ? "warn" : "success" });
+      } catch (cause: unknown) {
+        setMessage({ text: cause instanceof Error ? cause.message : "Không xử lý được khiếu nại.", tone: "error" });
+      }
+      return;
+    }
     if (res === "refund" && amount! > STAFF_REFUND_LIMIT && role !== "admin") {
-      setClaims((cs) => cs.map((x) => (x.id === c.id ? { ...x, status: "escalated", resolution: res, refundAmount: amount } : x)));
+      updateQualityClaim(claim.id, { status: "escalated", resolution: res, refundAmount: amount, cause: claim.cause, handler: actor });
       setMessage({ text: `Số tiền hoàn ${formatVnd(amount!)} vượt hạn mức nhân viên (${formatVnd(STAFF_REFUND_LIMIT)}), đã chuyển Admin duyệt.`, tone: "warn" });
       return;
     }
-    setClaims((cs) => cs.map((x) => (x.id === c.id ? { ...x, status: "closed", resolution: res, refundAmount: amount, handler: actor } : x)));
-    setMessage({ text: res === "reprintFree" ? `Đã đóng ${c.id}: tạo đơn in lại miễn phí, xếp đầu hàng đợi.` : `Đã đóng khiếu nại ${c.id}: ${resolutionLabel[res]}.`, tone: "success" });
+    const source = allOrders.find((orderForClaim) => orderForClaim.code === claim.order);
+    const reprint = res === "reprintFree" && source
+      ? createReprintOrder(source, claim.description, claim.defectQty, claim.id)
+      : undefined;
+    updateQualityClaim(claim.id, {
+      status: "closed",
+      resolution: res,
+      refundAmount: amount,
+      handler: actor,
+      cause: claim.cause,
+      reprintOrder: reprint?.code,
+    });
+    setMessage({ text: res === "reprintFree" ? `Đã đóng ${claim.id}: tạo đơn in lại ${reprint?.code ?? ""}, xếp đầu hàng đợi.` : `Đã đóng khiếu nại ${claim.id}: ${resolutionLabel[res]}.`, tone: "success" });
   };
 
   const openCount = claims.filter((c) => c.status !== "closed").length;
@@ -205,6 +278,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
       />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {claimsError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{claimsError}</p>}
 
       {tab === "materials" ? (
         <RestrictedMaterials canEdit={role === "admin"} />
@@ -299,14 +373,16 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
           <Panel icon={Plus} title="Ghi nhận khiếu nại" description="Tiếp nhận trong 48 giờ sau khi khách nhận hàng, phản hồi trong 1 ngày làm việc.">
             <div className="space-y-4">
               <Field label="Đơn bị khiếu nại" htmlFor="kn-order">
-                <select id="kn-order" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
+                <select id="kn-order" value={selectedOrderCode} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
                   {deliveredOrders.map((o) => <option key={o.code} value={o.code}>{o.code} – {o.title}</option>)}
                 </select>
               </Field>
               <p className={cn("flex items-start gap-2 rounded-lg p-3 text-sm", expired ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900")}>
                 {expired ? <AlertTriangle className="mt-0.5 size-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 size-4 shrink-0" />}
                 {expired
-                  ? `Khách nhận hàng cách đây ${hours} giờ, quá thời hạn ${COMPLAINT_WINDOW_HOURS} giờ. ${role === "admin" ? "Bạn là Admin nên được nhận xử lý." : "Chỉ Admin được nhận xử lý."}`
+                  ? deliveredAt
+                    ? `Khách nhận hàng cách đây ${hours} giờ, quá thời hạn ${COMPLAINT_WINDOW_HOURS} giờ. ${role === "admin" ? "Bạn là Admin nên được nhận xử lý." : "Chỉ Admin được nhận xử lý."}`
+                    : `Đơn chưa có mốc thời gian giao hàng. ${role === "admin" ? "Admin có thể tiếp nhận sau khi xác minh." : "Cần xác minh thời điểm giao trước khi tiếp nhận."}`
                   : `Khách nhận hàng cách đây ${hours} giờ, còn trong thời hạn khiếu nại.`}
               </p>
               <Field label="Mô tả lỗi" htmlFor="kn-desc"><textarea id="kn-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={cn(inputCls, "h-auto resize-none py-2")} /></Field>
@@ -331,13 +407,15 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                   const options = suggested(c.cause);
                   const isOpen = c.status !== "closed";
                   const canClose = c.status === "open" || role === "admin";
+                  const claimOrder = allOrders.find((candidate) => candidate.code === c.order);
                   return (
                     <li key={c.id} className="rounded-xl bg-muted/50 p-4 text-sm ring-1 ring-foreground/8">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold"><span className="font-mono text-xs text-primary">{c.id}</span> • {c.order}</p>
                           <p className="mt-0.5">{c.description}</p>
-                          <p className="text-xs text-muted-foreground">{c.defectQty} sản phẩm lỗi • {causeLabel[c.cause]} • {c.handler} • {c.time}</p>
+                          <p className="text-xs text-muted-foreground">{c.defectQty} sản phẩm lỗi • {c.cause ? causeLabel[c.cause] : "Chưa xác định nguyên nhân"} • {c.handler} • {c.time}</p>
+                          {claimOrder?.customer && <p className="mt-1 text-xs text-muted-foreground">{claimOrder.customer}{claimOrder.phone ? ` · ${claimOrder.phone}` : ""}</p>}
                         </div>
                         <Pill tone={c.status === "closed" ? "green" : c.status === "escalated" ? "sky" : "amber"}>
                           {c.status === "closed" ? "Đã đóng" : c.status === "escalated" ? "Chờ Admin duyệt" : "Đang xử lý"}
@@ -346,14 +424,30 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                       {isOpen && canClose && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <select
+                            aria-label="Nguyên nhân khiếu nại"
+                            value={c.cause ?? ""}
+                            onChange={(event) => {
+                              const cause = event.target.value as Cause;
+                              if (liveClaimsEnabled) {
+                                void setQualityClaimCause(c.id, cause).then(refreshClaims).catch((error: unknown) => setMessage({ text: error instanceof Error ? error.message : "Không cập nhật được nguyên nhân.", tone: "error" }));
+                              } else updateQualityClaim(c.id, { cause });
+                            }}
+                            className={cn(inputCls, "h-9 w-auto min-w-44")}
+                          >
+                            <option value="">Chọn nguyên nhân</option>
+                            {(Object.keys(causeLabel) as Cause[]).map((cause) => <option key={cause} value={cause}>{causeLabel[cause]}</option>)}
+                          </select>
+                          <select
                             aria-label="Hướng xử lý"
-                            value={pickRes[c.id] ?? options[0]}
+                            value={pickRes[c.id] ?? options[0] ?? ""}
                             onChange={(e) => setPickRes((p) => ({ ...p, [c.id]: e.target.value as Resolution }))}
+                            disabled={!options.length}
                             className={cn(inputCls, "h-9 w-auto min-w-56")}
                           >
+                            {!options.length && <option value="">Chọn nguyên nhân trước</option>}
                             {options.map((o) => <option key={o} value={o}>{resolutionLabel[o]}{o === "refund" ? ` (${formatVnd(refundFor(c))})` : ""}</option>)}
                           </select>
-                          <button type="button" onClick={() => closeClaim(c)} className={btnSoft}>
+                          <button type="button" disabled={!options.length} onClick={() => closeClaim(c)} className={btnSoft}>
                             <RotateCcw className="size-3.5" />
                             {role === "admin" && c.status === "escalated" ? "Duyệt và đóng" : "Chốt hướng xử lý và đóng"}
                           </button>
@@ -361,7 +455,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                       )}
                       {c.status === "closed" && c.resolution && (
                         <p className="mt-2 text-xs text-emerald-800">
-                          Kết luận: {resolutionLabel[c.resolution]}{c.refundAmount ? ` • ${formatVnd(c.refundAmount)}` : ""}
+                          Kết luận: {resolutionLabel[c.resolution]}{c.refundAmount ? ` • ${formatVnd(c.refundAmount)}` : ""}{c.reprintOrder ? ` • Đơn in lại ${c.reprintOrder}` : ""}
                         </p>
                       )}
                       {c.status === "escalated" && role !== "admin" && <p className="mt-2 text-xs text-sky-800">Đang chờ Admin duyệt số tiền hoàn {formatVnd(c.refundAmount ?? 0)}.</p>}
