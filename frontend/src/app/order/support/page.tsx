@@ -36,7 +36,7 @@ async function RequestArea() {
         <h2 className="flex items-center gap-2 text-lg font-semibold"><MessageCircle className="size-5 text-primary" />Gửi yêu cầu hỗ trợ</h2>
         <div className="mt-3"><SupportRequestForm key={user?.id ?? "guest"} defaultName={user?.name ?? ""} defaultPhone={user?.phone ?? ""} /></div>
       </section>
-      <MyRequests phone={user?.phone} />
+      <MyRequests accountId={user?.role === "customer" ? user.id : undefined} phone={user?.phone} />
     </>
   );
 }
