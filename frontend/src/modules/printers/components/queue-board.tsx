@@ -16,6 +16,7 @@ export function QueueBoard({
   printers,
   onPush,
   onFinishPrint,
+  onRecordProgress,
   onPassKcs,
   onHandoff,
 }: {
@@ -23,6 +24,7 @@ export function QueueBoard({
   printers: PrinterUnit[];
   onPush: (jobId: string, printerId: string) => void;
   onFinishPrint: (jobId: string) => void;
+  onRecordProgress: (jobId: string, completed: number, wasted: number) => void;
   onPassKcs: (jobId: string) => void;
   onHandoff: (jobId: string) => void;
 }) {
@@ -55,6 +57,7 @@ export function QueueBoard({
                   availablePrinters={usable}
                   onPush={(pid) => onPush(job.id, pid)}
                   onFinishPrint={() => onFinishPrint(job.id)}
+                  onRecordProgress={(completed, wasted) => onRecordProgress(job.id, completed, wasted)}
                   onPassKcs={() => onPassKcs(job.id)}
                   onHandoff={() => onHandoff(job.id)}
                 />
