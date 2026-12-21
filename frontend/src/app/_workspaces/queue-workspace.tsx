@@ -3,7 +3,7 @@
 import { cannotPrint } from "@/modules/printers/services/queue-mock";
 import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   DispatchPanel,
   PrinterFleet,
@@ -18,6 +18,8 @@ import { getSavedOrders, getServerSavedOrders, setOrderStep, subscribeOrders, ty
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
 import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
 import { initialIncidents, nextTicketCode } from "@/modules/production/services";
+import { isOrderAbandoned } from "@/modules/delivery/services";
+import { loadProductionSnapshot, saveProductionSnapshot } from "@/modules/production/services/production-store";
 
 /** Máy đang chạy đơn nào thì trả về máy về trạng thái rảnh khi đơn kết thúc */
 function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
@@ -31,23 +33,29 @@ function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
 /** Đơn khách đặt online thành lệnh chờ in trong hàng đợi */
 function toJob(o: TrackedOrder): QueueJob {
   const at = o.times?.[0] ?? "";
+  const reprintTotal = o.reprint && !/\d+\D+\d+/.test(o.quantityLabel ?? "")
+    ? Number(/^\s*(\d+)/.exec(o.quantityLabel ?? "")?.[1] ?? 1)
+    : undefined;
   // Hạn giao theo lựa chọn của khách: trong hôm nay thì trước giờ đóng cửa, ngày mai thì trước 12:00
   const [d, m] = at.split(" ")[0]?.split("/").map(Number) ?? [];
   const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta.startsWith("Ngày mai") ? 1 : 0));
   const pad = (n: number) => String(n).padStart(2, "0");
   const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
+  const itemTotal = o.items?.reduce((n, i) => n + i.pages * i.copies, 0);
   return {
     id: `web-${o.code}`,
     code: o.code,
     title: o.title,
     source: o.source ?? "remote",
     urgent: false,
+    reprint: o.reprint,
+    reprintReason: o.reprintReason,
+    total: reprintTotal ?? itemTotal,
     status: "waiting",
     customer: o.customer,
     quantityLabel: o.quantityLabel,
     paperLabel: o.paperLabel,
     items: o.items,
-    total: o.items?.reduce((n, i) => n + i.pages * i.copies, 0),
     printed: 0,
     finishing: (o.finishing ?? []).map((label) => ({
       kind: /lò xo|keo|gáy/i.test(label) ? "binding" : /plastic/i.test(label) ? "laminate" : "trim",
@@ -59,13 +67,14 @@ function toJob(o: TrackedOrder): QueueJob {
 }
 
 export function QueueWorkspace() {
-  const [localJobs, setLocalJobs] = useState(initialJobs);
+  const [snapshot] = useState(() => loadProductionSnapshot({ jobs: initialJobs, printers: initialPrinters, incidents: initialIncidents, dispatchLog: [] }));
+  const [localJobs, setLocalJobs] = useState(snapshot.jobs);
   const [dropped, setDropped] = useState<string[]>([]);
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const jobs: QueueJob[] = [
     // Đơn chờ kiểm tra bản quyền chưa được in (#121). Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
-    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && (!o.copyright || o.copyright === "allowed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && (!o.copyright || o.copyright === "allowed") && !isOrderAbandoned(o.code) && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
     ...localJobs,
   ];
   const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {
@@ -73,14 +82,16 @@ export function QueueWorkspace() {
     setDropped((d) => [...d, ...jobs.filter((j) => !next.some((n) => n.code === j.code)).map((j) => j.code)]);
     setLocalJobs(next);
   };
-  const [printers, setPrinters] = useState(initialPrinters);
-  const [incidents, setIncidents] = useState<Incident[]>(initialIncidents);
+  const [printers, setPrinters] = useState(snapshot.printers);
+  const [incidents, setIncidents] = useState<Incident[]>(snapshot.incidents);
   const [printerId, setPrinterId] = useState("all");
   const [priority, setPriority] = useState<PriorityFilter>("all");
   const [source, setSource] = useState<SourceFilter>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [dispatchLog, setDispatchLog] = useState<DispatchLogEntry[]>([]);
+  const [dispatchLog, setDispatchLog] = useState<DispatchLogEntry[]>(snapshot.dispatchLog);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => saveProductionSnapshot({ jobs: localJobs, printers, incidents, dispatchLog }), [localJobs, printers, incidents, dispatchLog]);
 
   const visible = useMemo(
     () =>
@@ -100,7 +111,7 @@ export function QueueWorkspace() {
   const push = (jobId: string, pid: string) => {
     const job = jobs.find((j) => j.id === jobId);
     if (!job) return;
-    const total = parsePages(job.quantityLabel);
+    const total = job.total ?? parsePages(job.quantityLabel);
     update(jobId, { status: "printing", printerId: pid, printed: 0, total });
     if (job.source === "remote") setOrderStep(job.code, 3);
     setPrinters((ps) =>
@@ -115,7 +126,7 @@ export function QueueWorkspace() {
 
   const finishPrint = (jobId: string) => {
     const job = jobs.find((j) => j.id === jobId);
-    if (!job) return;
+    if (!job || (job.printed ?? 0) < (job.total ?? 0)) return;
     setPrinters((ps) => releasePrinter(ps, job));
     if (job.source === "remote" && !job.finishing.length) setOrderStep(job.code, 4);
     update(jobId, {
@@ -124,6 +135,19 @@ export function QueueWorkspace() {
       kcsBy: job.finishing.length ? "Chưa phân công" : undefined,
       summary: job.finishing.length ? undefined : (job.quantityLabel ?? "Đã in xong"),
     });
+  };
+
+  const recordProgress = (jobId: string, completed: number, wasted: number) => {
+    const job = jobs.find((candidate) => candidate.id === jobId);
+    if (!job || job.status !== "printing" || !Number.isInteger(completed) || completed < 1 || !Number.isInteger(wasted) || wasted < 0) return;
+    const total = job.total ?? 0;
+    const currentCompleted = job.printed ?? 0;
+    if (currentCompleted + completed > total) {
+      setMessage("Số bản đạt không thể vượt quá kế hoạch " + total.toLocaleString("vi-VN") + " bản.");
+      return;
+    }
+    update(job.id, { printed: currentCompleted + completed, wasted: (job.wasted ?? 0) + wasted });
+    setMessage(job.code + ": đã ghi " + completed.toLocaleString("vi-VN") + " bản đạt và " + wasted.toLocaleString("vi-VN") + " bản hỏng.");
   };
 
   const stateLabel = (p: PrinterUnit) =>
@@ -171,6 +195,11 @@ export function QueueWorkspace() {
       },
       ...is,
     ]);
+    if (stopped && affected.length) {
+      setLocalJobs((current) => current.map((job) => affected.some((item) => item.id === job.id)
+        ? { ...job, status: "waiting", awaitingPrinter: true }
+        : job));
+    }
     setPrinters((ps) =>
       ps.map((p) => {
         if (p.id === printer.id && stopped) {
@@ -184,7 +213,7 @@ export function QueueWorkspace() {
     if (stopped && v.failover && affected.length) {
       const idle = printers.filter((p) => p.id !== printer.id && p.state === "idle");
       const used = new Set<string>();
-      const moved: string[] = [];
+      const moved: { job: QueueJob; target: PrinterUnit }[] = [];
       affected.forEach((j) => {
         const target = idle.find((p) => !used.has(p.id) && !cannotPrint(j, p));
         if (!target) return;
@@ -192,12 +221,12 @@ export function QueueWorkspace() {
         update(j.id, { printerId: target.id, awaitingPrinter: false });
         setPrinters((ps) => ps.map((p) => (p.id === target.id ? { ...p, state: "running", currentJobCode: j.code } : p)));
         logDispatch({ jobCode: j.code, action: "reassign", fromPrinter: printer.name, toPrinter: target.name, remaining: Math.max(0, (j.total ?? 0) - (j.printed ?? 0)), reason: `Máy ${printer.name} lỗi: ${v.type}` });
-        moved.push(`${j.code} → ${target.name}`);
+        moved.push({ job: j, target });
       });
       const left = affected.length - moved.length;
       setMessage(
         `Đã lập phiếu ${v.ticketCode} cho ${printer.name}` +
-          (moved.length ? `. Đã tự chuyển ${moved.join(", ")}` : "") +
+          (moved.length ? `. Đã tự chuyển ${moved.map(({ job, target }) => `${job.code} → ${target.name}`).join(", ")}` : "") +
           (left ? `. ${left} lệnh chưa có máy rảnh, xử lý ở bảng Điều phối.` : "."),
       );
       return;
@@ -313,6 +342,7 @@ export function QueueWorkspace() {
         printers={printers}
         onPush={push}
         onFinishPrint={finishPrint}
+        onRecordProgress={recordProgress}
         onPassKcs={(id) => {
           const job = jobs.find((j) => j.id === id);
           if (job?.source === "remote") setOrderStep(job.code, 4);

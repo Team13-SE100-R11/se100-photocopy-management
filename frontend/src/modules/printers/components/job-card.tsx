@@ -35,6 +35,7 @@ export function JobCard({
   availablePrinters,
   onPush,
   onFinishPrint,
+  onRecordProgress,
   onPassKcs,
   onHandoff,
 }: {
@@ -43,10 +44,13 @@ export function JobCard({
   availablePrinters: PrinterUnit[];
   onPush: (printerId: string) => void;
   onFinishPrint: () => void;
+  onRecordProgress: (completed: number, wasted: number) => void;
   onPassKcs: () => void;
   onHandoff: () => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const [completedBatch, setCompletedBatch] = useState("");
+  const [wastedBatch, setWastedBatch] = useState("0");
   const pct = job.total ? Math.round(((job.printed ?? 0) / job.total) * 100) : 0;
 
   return (
@@ -91,6 +95,7 @@ export function JobCard({
           );
         })()}
       </p>
+      {job.reprintReason && <p className="mt-1 text-xs text-muted-foreground">Lý do in lại: {job.reprintReason}</p>}
 
       {job.status === "waiting" && (
         <>
@@ -177,12 +182,34 @@ export function JobCard({
           >
             <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="text-xs font-medium text-muted-foreground">Bản đạt vừa in
+              <input type="number" min={1} step={1} inputMode="numeric" value={completedBatch} onChange={(event) => setCompletedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+            <label className="text-xs font-medium text-muted-foreground">Bản hỏng
+              <input type="number" min={0} step={1} inputMode="numeric" value={wastedBatch} onChange={(event) => setWastedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Tổng bản hỏng: {(job.wasted ?? 0).toLocaleString("vi-VN")}</p>
           <button
             type="button"
-            onClick={onFinishPrint}
-            className="mt-3 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            disabled={!Number.isInteger(Number(completedBatch)) || Number(completedBatch) < 1 || !Number.isInteger(Number(wastedBatch)) || Number(wastedBatch) < 0 || (job.printed ?? 0) + Number(completedBatch) > (job.total ?? 0)}
+            onClick={() => {
+              onRecordProgress(Number(completedBatch), Number(wastedBatch));
+              setCompletedBatch("");
+              setWastedBatch("0");
+            }}
+            className="mt-2 h-9 w-full rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
           >
-            Hoàn tất in →
+            Lưu sản lượng
+          </button>
+          <button
+            type="button"
+            disabled={(job.printed ?? 0) < (job.total ?? 0)}
+            onClick={onFinishPrint}
+            className="mt-3 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+          >
+            {(job.printed ?? 0) < (job.total ?? 0) ? `Còn ${((job.total ?? 0) - (job.printed ?? 0)).toLocaleString("vi-VN")} bản cần in` : "Hoàn tất in →"}
           </button>
         </>
       )}

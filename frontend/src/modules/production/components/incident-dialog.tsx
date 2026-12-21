@@ -235,12 +235,12 @@ function IncidentForm({
                       onChange={(e) => setFailover(e.target.checked)}
                       className="mt-0.5 size-4 accent-[var(--primary)]"
                     />
-                    Mở bảng điều phối để chọn máy thay thế cho các lệnh này ({printer.alternatives} máy khả dụng)
+                    Tự chuyển phần còn lại sang máy đang rảnh; lý do sẽ được điền sẵn ({printer.alternatives} máy khả dụng)
                   </label>
                 ) : (
                   <p role="alert" className="mt-3 flex items-start gap-2 text-sm font-medium text-red-700">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    Không còn máy rảnh, đơn phải chờ máy này sửa xong.
+                    Không còn máy rảnh. Các lệnh bị gián đoạn sẽ hiện trong bảng Điều phối để chờ máy hoặc phân công khi có máy.
                   </p>
                 )}
               </>
