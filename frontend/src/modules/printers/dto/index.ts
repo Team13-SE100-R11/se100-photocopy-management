@@ -66,3 +66,5 @@ export interface DispatchLogEntry {
   reason: string;
   actor: string;
 }
+
+export type * from "./contracts";

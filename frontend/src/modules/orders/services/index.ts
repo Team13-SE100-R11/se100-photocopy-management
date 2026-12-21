@@ -25,3 +25,5 @@ export {
 export { minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
 export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
 export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setCopyright, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";
+
+export type * from "./contracts";

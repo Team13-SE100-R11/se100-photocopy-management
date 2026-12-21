@@ -49,3 +49,5 @@ export interface ReceiptInput {
   settings: Record<string, StockSettings>;
   attachments: string[];
 }
+
+export type * from "./contracts";
