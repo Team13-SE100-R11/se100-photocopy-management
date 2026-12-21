@@ -108,3 +108,73 @@ values
   ('55555555-5555-4555-8555-000000000008', 'DH0008', '33333333-3333-4333-8333-000000000004', null,
    'online',  'cancelled', false,  70000, now() + interval '1 day',   'Khách hủy đơn', now() - interval '1 hour', null, null, now() - interval '1 day')
 on conflict (id) do nothing;
+
+-- =============================================================================
+-- 6. Bảng giá, báo giá, thanh toán (#14)
+-- =============================================================================
+insert into public.price_versions (id, version_no, status, effective_from, note, created_by) values
+  ('66666666-6666-4666-8666-000000000001', 1, 'draft', current_date - 30, 'Bảng giá khởi tạo', '22222222-2222-4222-8222-000000000001')
+on conflict (id) do nothing;
+
+-- Quy tắc chỉ thêm được khi phiên bản còn draft; thêm xong mới chuyển active.
+insert into public.price_rules (price_version_id, rule_type, rule_key, value, unit, qty_min, qty_max, description)
+select '66666666-6666-4666-8666-000000000001', v.t, v.k, v.val, v.u, v.qmin, v.qmax, v.d
+from (values
+  ('base',      'A4:color',           2000::numeric, 'đ/trang',  null::int, null::int, 'A4 in màu, giấy thường'),
+  ('base',      'A4:bw',               300,          'đ/trang',  null, null, 'A4 trắng đen, giấy thường'),
+  ('base',      'A3:color',           4000,          'đ/trang',  null, null, 'A3 in màu, giấy thường'),
+  ('base',      'A3:bw',               600,          'đ/trang',  null, null, 'A3 trắng đen, giấy thường'),
+  ('paper',     'ford80',                1,          'hệ số',    null, null, 'Giấy thường 70gsm'),
+  ('paper',     'couche150',           1.5,          'hệ số',    null, null, 'Giấy dày 100gsm'),
+  ('paper',     'couche300',           2.5,          'hệ số',    null, null, 'Giấy bìa 160gsm'),
+  ('finishing', 'spiral',            10000,          'đ/cuốn',   null, null, 'Đóng gáy lò xo'),
+  ('finishing', 'glue',              15000,          'đ/cuốn',   null, null, 'Đóng gáy keo'),
+  ('finishing', 'plastic',            4000,          'đ/tờ',     null, null, 'Ép plastic'),
+  ('finishing', 'trim',                  0,          'đ/bản',    null, null, 'Cắt viền (miễn phí)'),
+  ('qty_tier',  'tier1',                 1,          'hệ số',    1,    99,   'Dưới 100 trang'),
+  ('qty_tier',  'tier2',              0.95,          'hệ số',    100,  499,  '100–499 trang'),
+  ('qty_tier',  'tier3',               0.9,          'hệ số',    500,  null, 'Từ 500 trang'),
+  ('surcharge', 'urgent_pct',           20,          '%',        null, null, 'Phụ phí đơn gấp'),
+  ('surcharge', 'file_edit_fee',     20000,          'đ/tệp',    null, null, 'Phí chỉnh định dạng tệp'),
+  ('setting',   'rounding_unit',       100,          'đ',        null, null, 'Làm tròn đơn giá'),
+  ('setting',   'quote_hold_minutes',   30,          'phút',     null, null, 'Hiệu lực báo giá')
+) as v(t, k, val, u, qmin, qmax, d)
+where not exists (select 1 from public.price_rules r where r.price_version_id = '66666666-6666-4666-8666-000000000001');
+
+update public.price_versions set status = 'active'
+where id = '66666666-6666-4666-8666-000000000001' and status = 'draft';
+
+-- Báo giá: DH0002 đang chờ khách (còn hạn), DH0003 đã chấp nhận và cọc 50%
+insert into public.quotes (id, quote_code, order_id, price_version_id, status, subtotal, total_amount, deposit_required, valid_until, accepted_at, created_by) values
+  ('77777777-7777-4777-8777-000000000001', 'BG0002', '55555555-5555-4555-8555-000000000002', '66666666-6666-4666-8666-000000000001',
+   'sent', 120000, 120000, 0, now() + interval '20 minutes', null, '22222222-2222-4222-8222-000000000002'),
+  ('77777777-7777-4777-8777-000000000002', 'BG0003', '55555555-5555-4555-8555-000000000003', '66666666-6666-4666-8666-000000000001',
+   'accepted', 250000, 250000, 125000, now() + interval '1 hour', now() - interval '4 hours', '22222222-2222-4222-8222-000000000002')
+on conflict (id) do nothing;
+
+insert into public.quote_lines (quote_id, line_type, description, quantity, unit_price, amount, sort_order)
+select * from (values
+  ('77777777-7777-4777-8777-000000000001'::uuid, 'print',     'In A4 trắng đen 2 mặt, giấy thường', 400::numeric, 300::numeric, 120000::numeric, 1),
+  ('77777777-7777-4777-8777-000000000002'::uuid, 'print',     'In A4 màu, giấy dày 100gsm',          75,  3000, 225000, 1),
+  ('77777777-7777-4777-8777-000000000002'::uuid, 'finishing', 'Đóng gáy lò xo',                       2.5, 10000, 25000, 2)
+) as v(quote_id, line_type, description, quantity, unit_price, amount, sort_order)
+where not exists (select 1 from public.quote_lines);
+
+insert into public.payments (id, payment_code, order_id, quote_id, kind, method, amount, external_txn_id, received_by) values
+  ('88888888-8888-4888-8888-000000000001', 'TT0003', '55555555-5555-4555-8555-000000000003', '77777777-7777-4777-8777-000000000002',
+   'deposit', 'bank_transfer', 125000, 'FT26120000001', '22222222-2222-4222-8222-000000000002'),
+  ('88888888-8888-4888-8888-000000000002', 'TT0007', '55555555-5555-4555-8555-000000000007', null,
+   'full', 'cash', 95000, null, '22222222-2222-4222-8222-000000000002')
+on conflict (id) do nothing;
+
+insert into public.invoices (id, invoice_code, order_id, status, buyer_name, total_amount, issued_by) values
+  ('99999999-9999-4999-8999-000000000001', 'HD0007', '55555555-5555-4555-8555-000000000007', 'issued', 'Phạm Minh Khách', 95000, '22222222-2222-4222-8222-000000000002')
+on conflict (id) do nothing;
+
+update public.payments set invoice_id = '99999999-9999-4999-8999-000000000001'
+where id = '88888888-8888-4888-8888-000000000002' and invoice_id is null;
+
+insert into public.refund_requests (id, refund_code, order_id, payment_id, amount, reason, status, requested_by) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'HT0008', '55555555-5555-4555-8555-000000000008', null,
+   30000, 'Khách hủy đơn trước khi in, hoàn tiền cọc', 'pending', '22222222-2222-4222-8222-000000000002')
+on conflict (id) do nothing;
