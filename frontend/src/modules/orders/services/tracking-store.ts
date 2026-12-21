@@ -1,4 +1,6 @@
-import { nowStamp, type CopyrightState, type DepositState, type TrackedOrder } from "./tracking-mock";
+import { nowStamp, trackedOrders, type DepositState, type TrackedOrder } from "./tracking-mock";
+import { createNotificationOnce } from "@/modules/delivery/services";
+import type { CopyrightState } from "./tracking-mock";
 
 const KEY = "printflow.tracked-orders";
 const EVENT = "printflow:orders";
@@ -65,7 +67,18 @@ export const getServerSavedOrders = () => EMPTY;
 
 // ---- Ghi ----
 export function saveOrder(order: TrackedOrder) {
-  write([{ times: [nowStamp()], ...order }, ...loadSavedOrders().filter((o) => o.code !== order.code)]);
+  const saved = { times: [nowStamp()], ...order };
+  write([saved, ...loadSavedOrders().filter((o) => o.code !== order.code)]);
+  createNotificationOnce({
+    eventKey: `order:${saved.code}:created`,
+    ownerId: saved.ownerId,
+    phone: saved.phone,
+    orderCode: saved.code,
+    type: "order_status",
+    title: "Đã tiếp nhận đơn",
+    content: `PrintFlow đã tiếp nhận đơn ${saved.code}.`,
+    step: saved.step,
+  });
 }
 
 export function setDepositState(code: string, depositState: DepositState, txnId?: string) {
@@ -77,11 +90,33 @@ export function setDepositState(code: string, depositState: DepositState, txnId?
       if (depositState === "confirmed") {
         const times = [...(o.times ?? [])];
         while (times.length < 3) times.push(nowStamp());
-        return { ...o, depositState, depositTxn: txnId, step: Math.max(o.step, 2), times };
+        return {
+          ...o,
+          depositState,
+          depositTxn: txnId,
+          amountPaid: Math.max(o.amountPaid ?? 0, o.deposit ?? 0),
+          step: Math.max(o.step, 2),
+          times,
+        };
       }
       return { ...o, depositState };
     }),
   );
+  if (depositState === "confirmed") {
+    const order = loadSavedOrders().find((item) => item.code === code);
+    if (order && order.step >= 2) {
+      createNotificationOnce({
+        eventKey: `order:${code}:status:2`,
+        ownerId: order.ownerId,
+        phone: order.phone,
+        orderCode: code,
+        type: "order_status",
+        title: "Đơn đã sẵn sàng đưa vào in",
+        content: `Cửa hàng đã xác nhận tiền cọc cho đơn ${code}.`,
+        step: 2,
+      });
+    }
+  }
 }
 
 /** Kết quả kiểm tra bản quyền: "allowed" mới được vào hàng đợi in */
@@ -91,13 +126,90 @@ export function setCopyright(code: string, copyright: CopyrightState, note?: str
 
 /** Nhân viên chuyển đơn sang bước mới trong trackingSteps; khách thấy ngay ở trang theo dõi */
 export function setOrderStep(code: string, step: number) {
-  write(
-    loadSavedOrders().map((o) => {
-      if (o.code !== code || o.step >= step) return o;
-      const times = [...(o.times ?? [])];
-      while (times.length < step) times.push(times[times.length - 1] ?? nowStamp());
-      times[step] = nowStamp();
-      return { ...o, step, times };
-    }),
-  );
+  const currentOrders = loadSavedOrders();
+  const before = currentOrders.find((order) => order.code === code) ?? trackedOrders.find((order) => order.code === code);
+  if (!before || before.step >= step) return;
+  const times = [...(before.times ?? [])];
+  while (times.length < step) times.push(times[times.length - 1] ?? nowStamp());
+  times[step] = nowStamp();
+  const now = new Date().toISOString();
+  const next: TrackedOrder = {
+    ...before,
+    step,
+    times,
+    ...(step >= 4 && !before.readyAt ? { readyAt: now } : {}),
+    ...(step >= 5 ? { deliveredAt: now } : {}),
+  };
+  const updated = [next, ...currentOrders.filter((order) => order.code !== code)];
+  write(updated);
+  createNotificationOnce({
+    eventKey: `order:${code}:status:${step}`,
+    ownerId: before.ownerId,
+    phone: before.phone,
+    orderCode: code,
+    type: "order_status",
+    title: `Đơn chuyển sang ${["Chờ kiểm tra", "Chờ thanh toán", "Chờ in", "Đang in", "Hoàn thành", "Đã giao"][step] ?? "trạng thái mới"}`,
+    content: `Đơn ${code} đã chuyển sang trạng thái mới.`,
+    step,
+  });
+}
+
+export function setOrderPayment(code: string, amount: number) {
+  const currentOrders = loadSavedOrders();
+  const current = currentOrders.find((order) => order.code === code) ?? trackedOrders.find((order) => order.code === code);
+  if (!current) return;
+  write([{ ...current, amountPaid: Math.max(0, amount) }, ...currentOrders.filter((order) => order.code !== code)]);
+}
+
+export function setOrderAbandoned(code: string) {
+  const currentOrders = loadSavedOrders();
+  const current = currentOrders.find((order) => order.code === code) ?? trackedOrders.find((order) => order.code === code);
+  if (!current) return;
+  write([{ ...current, abandonedAt: new Date().toISOString() }, ...currentOrders.filter((order) => order.code !== code)]);
+}
+
+export function createReprintOrder(source: TrackedOrder, reason: string, defectQty?: number, sourceClaimId?: string) {
+  const existing = sourceClaimId && loadSavedOrders().find((order) => order.sourceClaimId === sourceClaimId);
+  if (existing) return existing;
+
+  const now = new Date();
+  const p = (value: number) => String(value).padStart(2, "0");
+  const prefix = `DH-${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}-`;
+  const used = new Set(loadSavedOrders().map((order) => order.code));
+  let sequence = now.getTime() % 1000;
+  let code = `${prefix}${String(sequence).padStart(3, "0")}`;
+  while (used.has(code)) {
+    sequence = (sequence + 1) % 1000;
+    code = `${prefix}${String(sequence).padStart(3, "0")}`;
+  }
+
+  const copiesPattern = /([×x]\s*)\d+(\s*(?:bản|bộ|cuốn))/i;
+  const quantityLabel = defectQty
+    ? source.quantityLabel && copiesPattern.test(source.quantityLabel)
+      ? source.quantityLabel.replace(copiesPattern, `$1${defectQty}$2`)
+      : `${defectQty} sản phẩm`
+    : source.quantityLabel;
+
+  const order: TrackedOrder = {
+    code,
+    ownerId: source.ownerId,
+    source: source.source ?? "remote",
+    phone: source.phone,
+    customer: source.customer,
+    title: `In lại: ${source.title}`,
+    quantityLabel,
+    paperLabel: source.paperLabel,
+    finishing: source.finishing,
+    step: 2,
+    eta: "Ưu tiên xử lý",
+    receive: source.receive,
+    times: [nowStamp(now), nowStamp(now), nowStamp(now)],
+    total: 0,
+    amountPaid: 0,
+    reprint: true,
+    reprintReason: reason.trim(),
+    sourceClaimId,
+  };
+  saveOrder(order);
+  return order;
 }

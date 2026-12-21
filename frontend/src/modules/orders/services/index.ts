@@ -24,4 +24,16 @@ export {
 } from "./portal-pricing";
 export { minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
 export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
-export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setCopyright, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";
+export {
+  createReprintOrder,
+  getSavedOrders,
+  getServerSavedOrders,
+  loadSavedOrders,
+  saveOrder,
+  setDepositState,
+  setOrderAbandoned,
+  setOrderPayment,
+  setOrderStep,
+  subscribeOrders,
+} from "./tracking-store";
+export { setCopyright } from "./tracking-store";

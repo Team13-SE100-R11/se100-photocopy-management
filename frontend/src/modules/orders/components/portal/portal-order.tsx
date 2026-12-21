@@ -2,10 +2,11 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
+import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import {
@@ -17,6 +18,7 @@ import {
   setDepositState,
 } from "../../services";
 import { countRange } from "../../services/page-count";
+import { isLive } from "@/lib/mock-config";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
@@ -47,6 +49,8 @@ function newOrderCode(now = new Date()) {
 }
 
 export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
+  const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
+  const liveOrderCreation = isLive("orders");
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -80,7 +84,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
 
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
-  const guestNoShow = guestDigits.length >= 9 ? (initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0) : 0;
+  const guestNoShow = guestDigits.length >= 9
+    ? Math.max(initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0, delivery.noShowCounts[guestDigits] ?? 0)
+    : 0;
   const buyer = asGuest || !customer
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
@@ -114,9 +120,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !liveOrderCreation;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
-  const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
+  const blocker = liveOrderCreation ? "Chưa có dịch vụ lưu tệp và tạo đơn trực tuyến cho chế độ Supabase. Đơn chưa được gửi; hãy dùng dữ liệu giả hoặc chờ tích hợp #13/#65–67." : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
       : forbidden
         ? `Tiệm không nhận in "${forbidden.file.name}"`

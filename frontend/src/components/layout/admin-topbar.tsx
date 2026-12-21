@@ -8,7 +8,7 @@ import { BrandMark } from "./admin-sidebar";
 import type { StaffRole } from "./nav-config";
 import { UserMenu, type MenuUser } from "./user-menu";
 
-export function AdminTopbar({ role, user, authEnabled }: { role: StaffRole; user: MenuUser; authEnabled: boolean }) {
+export function AdminTopbar({ role, user, userId, authEnabled }: { role: StaffRole; user: MenuUser; userId?: string; authEnabled: boolean }) {
   const [query, setQuery] = useState("");
   const router = useRouter();
   return (
@@ -35,7 +35,7 @@ export function AdminTopbar({ role, user, authEnabled }: { role: StaffRole; user
           />
         </form>
         <div className="ml-auto flex items-center gap-3">
-          <AdminNotifications role={role} />
+          <AdminNotifications role={role} userId={userId} />
           <UserMenu user={user} current={role} authEnabled={authEnabled} />
         </div>
       </header>
