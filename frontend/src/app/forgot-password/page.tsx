@@ -2,13 +2,44 @@
 
 import { ArrowLeft, MailCheck, Printer } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-/** Quên mật khẩu (khách hàng): nhập email, hệ thống gửi link đặt lại. Chưa nối backend nên chỉ mô phỏng. */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!valid || submitting) return;
+    setSubmitting(true);
+    setError("");
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setError("Chưa cấu hình Supabase. Vui lòng báo nhóm quản trị hệ thống.");
+      setSubmitting(false);
+      return;
+    }
+
+    try {
+      const { error: requestError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (requestError) {
+        setError("Chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.");
+        setSubmitting(false);
+        return;
+      }
+      setSent(true);
+    } catch {
+      setError("Chưa gửi được email đặt lại mật khẩu. Vui lòng thử lại sau.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
@@ -27,29 +58,26 @@ export default function ForgotPasswordPage() {
             <p className="text-muted-foreground">Không thấy email? Kiểm tra thư rác hoặc gọi tiệm 0909 000 000.</p>
           </div>
         ) : (
-          <form
-            className="mt-4 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (valid) setSent(true);
-            }}
-          >
-            <p className="text-sm text-muted-foreground">Nhập email đã dùng khi đăng ký, PrintFlow sẽ gửi link đặt lại mật khẩu.</p>
+          <form className="mt-4 space-y-4" onSubmit={submit}>
+            <p className="text-sm text-muted-foreground">Nhập email đã dùng khi đăng ký. PrintFlow sẽ gửi link đặt lại mật khẩu.</p>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
+                required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
                 placeholder="email@example.com"
                 className="h-11 w-full rounded-lg bg-muted px-4 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>
-            <button type="submit" disabled={!valid} className="h-11 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              Gửi link đặt lại
+            {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+            <button type="submit" disabled={!valid || submitting} className="h-11 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">
+              {submitting ? "Đang gửi…" : "Gửi link đặt lại"}
             </button>
-            <p className="text-xs text-muted-foreground">Nhân viên quên mật khẩu vui lòng báo Admin để cấp lại.</p>
+            <p className="text-xs text-muted-foreground">Nhân viên quên mật khẩu vui lòng báo Admin để được cấp lại.</p>
           </form>
         )}
         <Link href="/login" className="mt-5 flex items-center justify-center gap-1.5 text-sm font-medium text-primary hover:underline">
