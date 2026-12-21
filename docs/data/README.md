@@ -7,7 +7,7 @@ Ghép từ tài liệu thiết kế dữ liệu của 8 phân hệ. Mỗi phân 
 | Tài khoản, khách hàng, khiếu nại (`accounts`) | [accounts.md](accounts.md) | #12 | 10 | Đã thiết kế |
 | Đơn in, tệp, cấu hình (`orders`) | [orders.md](orders.md) | #13 | 4 | Đã thiết kế |
 | Bảng giá, báo giá, thanh toán (`pricing`) | [pricing.md](pricing.md) | #14 | 7 | Đã thiết kế, có migration |
-| Hàng đợi, máy in, bảo trì (`printers`) | [printers.md](printers.md) | #15 | 9 | Dự kiến (trừ `printers` dùng chung), chờ tài liệu chính thức |
+| Hàng đợi, máy in, bảo trì (`printers`) | [printers.md](printers.md) | #15 | 9 | Đã thiết kế, có migration |
 | Tiến trình in, sự cố (`production`) | [production.md](production.md) | #16 | 3 | Đã thiết kế |
 | Giao nhận, thông báo (`delivery`) | [delivery.md](delivery.md) | #17 | 5 | Đã thiết kế |
 | Vật tư, nhập kho (`inventory`) | [inventory.md](inventory.md) | #18 | 6 | Đã thiết kế |
@@ -222,5 +222,5 @@ erDiagram
 ## 4. Việc còn lại
 
 - [x] #14 (`pricing`): tài liệu chính thức cho 7 bảng; hiện lấy theo lớp `PriceVersion`, `PriceRule`, `Quote`, `QuoteLine`, `Payment`, `Invoice`, `RefundRequest`. `payments.external_txn_id` là mã giao dịch ngân hàng do nhân viên nhập (không có cổng thanh toán).
-- [ ] #15 (`printers`): tài liệu chính thức cho hàng đợi, nhật ký điều phối, lịch sử trạng thái máy, bảo trì, hộp mực., ca làm việc và phân công máy theo ca.
+- [x] #15 (`printers`): tài liệu chính thức cho hàng đợi, nhật ký điều phối, lịch sử trạng thái máy, bảo trì, hộp mực., ca làm việc và phân công máy theo ca.
 - [ ] Migration `*_cross_module_fks.sql` sau khi các phân hệ có migration.

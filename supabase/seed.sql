@@ -178,3 +178,56 @@ insert into public.refund_requests (id, refund_code, order_id, payment_id, amoun
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'HT0008', '55555555-5555-4555-8555-000000000008', null,
    30000, 'Khách hủy đơn trước khi in, hoàn tiền cọc', 'pending', '22222222-2222-4222-8222-000000000002')
 on conflict (id) do nothing;
+
+-- =============================================================================
+-- 7. Máy in mở rộng, hàng đợi, bảo trì, ca làm việc (#15)
+-- =============================================================================
+update public.printers set asset_code = 'TS-' || code, supports_color = (printer_type in ('color_laser', 'inkjet', 'large_format')),
+  supports_a3 = (printer_type in ('color_laser', 'inkjet', 'large_format', 'photocopier'))
+where asset_code is null;
+
+-- Một máy tạm dừng để đủ 6 trạng thái
+insert into public.printers (id, code, name, printer_type, status, location, asset_code, supports_color, supports_a3) values
+  ('44444444-4444-4444-8444-000000000006', 'MAY06', 'Brother HL-L2366 (dự phòng)', 'mono_laser', 'paused', 'Quầy 2', 'TS-MAY06', false, false)
+on conflict (id) do nothing;
+
+insert into public.queue_entries (id, queue_id, order_id, printer_id, status, is_reprint, is_urgent, awaiting_printer, due_at, estimated_minutes, started_at)
+select v.id, q.id, v.order_id, v.printer_id, v.status, v.is_reprint, v.is_urgent, v.awaiting, v.due_at, v.est, v.started
+from public.print_queues q
+cross join (values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000001'::uuid, '55555555-5555-4555-8555-000000000004'::uuid, null::uuid,
+   'waiting', false, false, false, now() + interval '6 hours', 25, null::timestamptz),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', '55555555-5555-4555-8555-000000000005', '44444444-4444-4444-8444-000000000002',
+   'printing', true, true, false, now() + interval '3 hours', 40, now() - interval '20 minutes'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', '55555555-5555-4555-8555-000000000003', null,
+   'waiting', false, false, true,  now() + interval '2 days', 90, null)
+) as v(id, order_id, printer_id, status, is_reprint, is_urgent, awaiting, due_at, est, started)
+where q.is_default
+on conflict (id) do nothing;
+
+insert into public.dispatch_logs (entry_id, action, from_printer_id, to_printer_id, remaining_qty, reason, actor_id)
+select 'bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'wait', '44444444-4444-4444-8444-000000000003', null, 150,
+       'Máy MAY03 gặp sự cố kẹt giấy, chờ máy thay thế', '22222222-2222-4222-8222-000000000003'
+where not exists (select 1 from public.dispatch_logs);
+
+insert into public.maintenance_schedules (printer_id, assignee_id, kind, status, starts_at, ends_at, note, created_by)
+select '44444444-4444-4444-8444-000000000004', e.id, 'routine', 'in_progress', now() - interval '1 hour', now() + interval '3 hours',
+       'Vệ sinh đầu in, thay hộp mực', '22222222-2222-4222-8222-000000000001'
+from public.employees e where e.employee_code = 'NV003'
+and not exists (select 1 from public.maintenance_schedules);
+
+insert into public.maintenance_schedules (printer_id, kind, status, starts_at, ends_at, note, created_by)
+select '44444444-4444-4444-8444-000000000001', 'routine', 'scheduled', now() + interval '2 days', now() + interval '2 days 2 hours',
+       'Bảo dưỡng định kỳ', '22222222-2222-4222-8222-000000000001'
+where (select count(*) from public.maintenance_schedules) = 1;
+
+insert into public.shifts (id, shift_date, name, starts_at, ends_at) values
+  ('cccccccc-cccc-4ccc-8ccc-000000000001', current_date, 'Ca sáng',  current_date + time '07:30', current_date + time '12:00'),
+  ('cccccccc-cccc-4ccc-8ccc-000000000002', current_date, 'Ca chiều', current_date + time '13:00', current_date + time '18:00')
+on conflict (id) do nothing;
+
+insert into public.operator_assignments (shift_id, employee_id, printer_id, assigned_by)
+select 'cccccccc-cccc-4ccc-8ccc-000000000001', e.id, p.id, '22222222-2222-4222-8222-000000000001'
+from public.employees e, public.printers p
+where (e.employee_code, p.code) in (('NV002', 'MAY01'), ('NV003', 'MAY02'))
+on conflict do nothing;
