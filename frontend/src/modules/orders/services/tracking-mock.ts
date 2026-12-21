@@ -48,7 +48,15 @@ export interface TrackedOrder {
   /** Tổng tiền đơn */
   total?: number;
   deposit?: number;
+  /** Tổng tiền đã thu, gồm cả tiền cọc đã xác nhận */
+  amountPaid?: number;
   depositState?: DepositState;
+  readyAt?: string;
+  deliveredAt?: string;
+  abandonedAt?: string;
+  reprint?: boolean;
+  reprintReason?: string;
+  sourceClaimId?: string;
   /** Thời điểm bắt đầu từng giai đoạn, định dạng "dd/MM HH:mm"; phần tử i ứng với trackingSteps[i], dài step + 1 */
   times?: string[];
   /** Thời điểm khách báo chuyển khoản đặt cọc */
@@ -93,7 +101,7 @@ export const trackedOrders: TrackedOrder[] = [
   { code: "DH-250524-012", ownerId: "u-customer", phone: PHONE, title: "Đề cương ôn tập cho lớp (50 bản)", step: 0, eta: "Ngày mai 10:00", receive: POINT, deposit: 150_000, depositState: "unpaid", times: ["24/05 09:40"] },
   { code: "DH-250524-008", ownerId: "u-customer", phone: PHONE, title: "Báo cáo đồ án in màu (2 cuốn)", step: 1, eta: "Thứ Sáu 17:00", receive: POINT, times: ["24/05 08:15", "24/05 09:30"], depositAt: "24/05 09:50" },
   { code: "DH-250522-011", ownerId: "u-customer", phone: PHONE, title: "Slide bài giảng OOP (in 2 mặt)", step: 3, eta: "Hôm nay 17:30", receive: POINT, times: ["22/05 13:00", "22/05 13:20", "22/05 13:50", "24/05 09:00"], depositAt: "22/05 13:35" },
-  { code: "DH-250522-006", ownerId: "u-customer", phone: PHONE, title: "Bản vẽ đồ án A3 (12 tờ)", step: 4, eta: "Sẵn sàng nhận từ 14:00", receive: POINT, times: ["22/05 10:00", "22/05 10:15", "22/05 10:50", "23/05 10:40", "24/05 11:30"], depositAt: "22/05 10:30" },
+  { code: "DH-250522-006", ownerId: "u-customer", phone: PHONE, title: "Bản vẽ đồ án A3 (12 tờ)", step: 4, eta: "Sẵn sàng nhận từ 14:00", receive: POINT, readyAt: "2025-05-24T11:30:00+07:00", times: ["22/05 10:00", "22/05 10:15", "22/05 10:50", "23/05 10:40", "24/05 11:30"], depositAt: "22/05 10:30" },
   { code: "DH-250515-003", ownerId: "u-customer", phone: PHONE, title: "Luận văn tốt nghiệp (3 cuốn, gáy keo)", step: 5, eta: "Đã hoàn tất", receive: POINT, times: ["15/05 08:30", "15/05 08:45", "15/05 09:20", "16/05 09:00", "16/05 14:20", "16/05 16:05"], depositAt: "15/05 09:00" },
   // Khách vãng lai (không có tài khoản): tra cứu bằng mã đơn và số điện thoại. Đơn nhỏ không cần đặt cọc.
   { code: "DH-250524-015", ownerId: "guest", phone: "0977 888 999", title: "Hồ sơ xin việc (3 bộ)", step: 2, eta: "Hôm nay 16:00", receive: POINT, times: ["24/05 10:05", "24/05 10:20", "24/05 10:25"] },
