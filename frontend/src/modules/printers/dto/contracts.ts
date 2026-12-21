@@ -16,6 +16,7 @@ export interface PrinterView {
 export interface QueueEntryView {
   id: string;
   orderId: string;
+  orderCode: string;
   printerId: string | null;
   status: QueueEntryStatus;
   isReprint: boolean;
