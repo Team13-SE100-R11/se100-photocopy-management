@@ -7,6 +7,7 @@ import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { Customer, OrderFile, PrintConfig } from "../dto";
 import type { DeliverySlot } from "../dto/portal";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { orderRepository } from "../repositories";
 import {
@@ -20,6 +21,7 @@ import {
   mergeImagesToPdf,
   nowStamp,
 } from "../services";
+import { uploadPrintFile } from "../services/upload-client";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
 import { FileSection, type AddFilesResult } from "./file-section";
@@ -51,6 +53,8 @@ const revokeBlob = (url?: string) => {
 export function OrderIntake() {
   const [state, setState] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
   const [nowHour, setNowHour] = useState(0);
 
@@ -306,7 +310,7 @@ export function OrderIntake() {
   const matches = files.map((f, i) => ({ file: f, material: found[i] }));
   const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
   const needReview = matches.some((m) => m.material && m.material.restriction !== "forbidden");
-  const canSubmit = !!customer && files.length > 0 && agreed && !checking && !forbidden;
+  const canSubmit = !!customer && files.length > 0 && agreed && !checking && !forbidden && !submitting;
   // Dùng cùng một số tiền thu trước (giới hạn từ 0 đến tổng đơn) cho tóm tắt, báo giá và lưu đơn
   const paidDeposit = Math.max(0, Math.min(deposit, quote.total));
 
@@ -329,6 +333,11 @@ export function OrderIntake() {
       >
       </PageHero>
 
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
       {message && (
         <div
           role="status"
@@ -415,12 +424,106 @@ export function OrderIntake() {
                 : "Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên rồi thử lại.",
             );
           }}
-          onSubmit={() => {
+          onSubmit={async () => {
+            setErrorMsg(null);
             const n = new Date();
+            const t = nowStamp(n);
+            const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime, n);
+            const finishingCatalog = orderRepository.listFinishings();
+
+            if (isLive("orders")) {
+              if (!customer) return;
+              setSubmitting(true);
+              try {
+                const payloadFiles = [];
+                for (let i = 0; i < files.length; i++) {
+                  const f = files[i];
+                  const validRange =
+                    f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : "all";
+                  const finLabels = f.config.finishing.map(
+                    (id) => finishingCatalog.find((x) => x.id === id)?.label ?? id,
+                  );
+                  const lineTotal = quote.lines[i]
+                    ? quote.lines[i].amount + quote.lines[i].finishing.reduce((s, x) => s + x.amount, 0)
+                    : 0;
+                  if (!f.rawFile) {
+                    throw new Error(
+                      `Tệp "${f.name}" là tệp mẫu không có nội dung thật. Khi nối Supabase, vui lòng chọn tệp thật từ máy tính.`,
+                    );
+                  }
+                  const uploaded = await uploadPrintFile(f.rawFile, i);
+                  payloadFiles.push({
+                    sourceType: "storage",
+                    originalName: f.name,
+                    mimeType: f.rawFile.type || undefined,
+                    fileSizeBytes: f.rawFile.size,
+                    storageBucket: uploaded.bucket,
+                    storagePath: uploaded.path,
+                    pageCount: f.filePages ?? f.pages,
+                    pageCountSource: manualPageIdsRef.current.has(f.id) ? "manual_staff" : "auto",
+                    config: {
+                      paperSize: f.config.size === "Decal" ? "custom" : f.config.size,
+                      printSide: f.config.sides === 1 ? "single" : "double",
+                      colorMode: f.config.color,
+                      paperType: f.config.size === "Decal" ? "decal" : "normal",
+                      paperGsm: 70,
+                      pageRange: validRange,
+                      selectedPageCount: f.pages,
+                      copies: f.config.copies,
+                      bindingType: f.config.finishing.includes("glue")
+                        ? "thermal"
+                        : f.config.finishing.includes("spiral")
+                          ? "spiral"
+                          : "none",
+                      coverType: f.config.finishing.includes("laminate") ? "laminated" : "none",
+                      finishingOptions: { ids: f.config.finishing, labels: finLabels },
+                      unitPrice: Math.round(lineTotal / Math.max(1, f.pages * f.config.copies)),
+                      lineTotal,
+                    },
+                  });
+                }
+
+                const res = await fetch("/api/orders", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    channel: "counter",
+                    customerName: customer.name,
+                    phone: customer.phone,
+                    email: customer.email || undefined,
+                    note: note || undefined,
+                    dueAt,
+                    totalAmount: quote.total,
+                    depositAmount: paidDeposit,
+                    files: payloadFiles,
+                  }),
+                });
+                const body = (await res.json().catch(() => null)) as {
+                  order?: { order_code: string };
+                  error?: string;
+                } | null;
+                if (!res.ok || !body?.order?.order_code) {
+                  throw new Error(body?.error ?? "Không tạo được đơn hàng.");
+                }
+                const serverCode = body.order.order_code;
+                resetOrder(true);
+                setMessage(
+                  paidDeposit > 0
+                    ? `Đã tạo đơn ${serverCode} cho ${customer.name} (đã thu trước ${formatVnd(paidDeposit)}), đơn đã vào hàng đợi in.`
+                    : `Đã tạo đơn ${serverCode} cho ${customer.name}, đơn đã vào hàng đợi in.`,
+                );
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } catch (e) {
+                setErrorMsg(e instanceof Error ? e.message : "Không tạo được đơn hàng.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } finally {
+                setSubmitting(false);
+              }
+              return;
+            }
+
             const p2 = (x: number) => String(x).padStart(2, "0");
             const code = `DH-${p2(n.getFullYear() % 100)}${p2(n.getMonth() + 1)}${p2(n.getDate())}-${String(n.getTime() % 1000).padStart(3, "0")}`;
-            const t = nowStamp();
-            const finishingCatalog = orderRepository.listFinishings();
             orderRepository.save({
               code,
               source: "counter",
@@ -453,7 +556,7 @@ export function OrderIntake() {
                 : {}),
               step: 2,
               eta: formatPickupEta(effectiveSlot, effectiveTime),
-              dueAt: buildPickupDueAt(effectiveSlot, effectiveTime, n),
+              dueAt,
               pickupSlot: effectiveSlot,
               pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",

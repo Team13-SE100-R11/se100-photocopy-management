@@ -1,0 +1,267 @@
+import type { DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
+
+export const MAX_ORDER_FILES = 10;
+export const MAX_FILE_SIZE_BYTES = 52_428_800; // 50 MB
+
+export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+  ".pdf",
+  ".docx",
+  ".pptx",
+  ".jpg",
+  ".jpeg",
+  ".png",
+]);
+
+export const ALLOWED_UPLOAD_MIMES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/jpeg",
+  "image/png",
+]);
+
+export type OrderDbStatus =
+  | "pending"
+  | "quoted"
+  | "confirmed"
+  | "queued"
+  | "printing"
+  | "completed"
+  | "delivered"
+  | "cancelled";
+
+export function validateUploadRequest(input: {
+  fileName: string;
+  mimeType?: string;
+  sizeBytes: number;
+  existingFileCount?: number;
+}): string | null {
+  const name = input.fileName.trim();
+  if (!name) return "Tên tệp không hợp lệ.";
+
+  const dot = name.lastIndexOf(".");
+  const ext = dot >= 0 ? name.slice(dot).toLowerCase() : "";
+  if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+    return "Định dạng tệp không được hỗ trợ. Chỉ nhận PDF, DOCX, PPTX, JPG, PNG.";
+  }
+
+  if (input.mimeType && !ALLOWED_UPLOAD_MIMES.has(input.mimeType)) {
+    return "Loại MIME của tệp không được hỗ trợ.";
+  }
+
+  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0) {
+    return "Dung lượng tệp không hợp lệ.";
+  }
+  if (input.sizeBytes > MAX_FILE_SIZE_BYTES) {
+    return "Dung lượng tệp vượt quá giới hạn 50 MB.";
+  }
+
+  if (
+    input.existingFileCount !== undefined &&
+    input.existingFileCount >= MAX_ORDER_FILES
+  ) {
+    return `Mỗi đơn in chỉ được đính kèm tối đa ${MAX_ORDER_FILES} tệp.`;
+  }
+
+  return null;
+}
+
+export function inferFileFormat(fileName: string): "pdf" | "docx" | "pptx" | "image" | "other" {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".pdf")) return "pdf";
+  if (lower.endsWith(".docx")) return "docx";
+  if (lower.endsWith(".pptx")) return "pptx";
+  if (/\.(jpe?g|png)$/.test(lower)) return "image";
+  return "other";
+}
+
+export function sanitizeStorageFileName(fileName: string): string {
+  const base = fileName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replace(/_+/g, "_")
+    .replace(/^_|_$/g, "");
+  return (base || "file.bin").slice(0, 120);
+}
+
+export function mapOrderStatusToStep(status: string): number {
+  switch (status) {
+    case "pending":
+      return 0;
+    case "quoted":
+      return 1;
+    case "confirmed":
+    case "queued":
+      return 2;
+    case "printing":
+      return 3;
+    case "completed":
+      return 4;
+    case "delivered":
+      return 5;
+    default:
+      return 0;
+  }
+}
+
+export function canUpdateOrderConfig(status: string): boolean {
+  return status === "pending" || status === "quoted";
+}
+
+export function canPauseOrder(status: string, isPaused: boolean): boolean {
+  if (isPaused) return false;
+  return status === "pending" || status === "quoted" || status === "confirmed" || status === "queued";
+}
+
+export function canCancelOrder(status: string, role: "customer" | "staff" | "admin"): boolean {
+  if (status === "completed" || status === "delivered" || status === "cancelled") {
+    return false;
+  }
+  if (role === "customer") {
+    return status === "pending" || status === "quoted";
+  }
+  return true;
+}
+
+export interface DbOrderRow {
+  id: string;
+  order_code: string;
+  channel: "online" | "counter";
+  status: OrderDbStatus;
+  total_amount: number | string;
+  due_at: string | null;
+  note: string | null;
+  version: number;
+  is_paused: boolean;
+  pause_reason: string | null;
+  cancel_reason: string | null;
+  deposit_required: number | string;
+  deposit_state: "none" | DepositState;
+  deposit_reported_at: string | null;
+  deposit_txn_id: string | null;
+  created_at: string;
+  customers?: {
+    id?: string;
+    account_id?: string | null;
+    customer_name?: string;
+    phone?: string;
+  } | null;
+  print_files?: {
+    id: string;
+    original_name: string;
+    page_count: number | null;
+    print_configs?: {
+      id: string;
+      paper_size: string;
+      print_side: string;
+      color_mode: string;
+      paper_type: string;
+      paper_gsm: number;
+      page_range: string;
+      selected_page_count: number;
+      copies: number;
+      binding_type: string;
+      cover_type: string;
+      finishing_options: Record<string, unknown> | null;
+      line_total: number | string;
+    }[];
+  }[];
+  order_status_history?: {
+    to_status: string;
+    created_at: string;
+  }[];
+}
+
+function formatShortStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("day")}/${get("month")} ${get("hour")}:${get("minute")}`;
+}
+
+export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
+  const files = row.print_files ?? [];
+  const items: OrderItem[] = files.map((f) => {
+    const cfg = f.print_configs?.[0];
+    const sideLabel = cfg?.print_side === "single" ? "1 mặt" : "2 mặt";
+    const colorLabel = cfg?.color_mode === "color" ? "In màu" : "Trắng đen";
+    const paperSize = cfg?.paper_size ?? "A4";
+    const finishingList = Array.isArray(cfg?.finishing_options?.labels)
+      ? (cfg!.finishing_options!.labels as string[])
+      : cfg?.binding_type && cfg.binding_type !== "none"
+        ? [cfg.binding_type]
+        : [];
+    return {
+      name: f.original_name,
+      pages: cfg?.selected_page_count ?? f.page_count ?? 1,
+      range: cfg?.page_range && cfg.page_range !== "all" ? cfg.page_range : undefined,
+      copies: cfg?.copies ?? 1,
+      size: paperSize,
+      color: cfg?.color_mode === "color",
+      spec: `${paperSize} • ${cfg?.paper_gsm ?? 70}gsm • ${colorLabel} • ${sideLabel}`,
+      finishing: finishingList,
+      amount: cfg ? Number(cfg.line_total) : undefined,
+    };
+  });
+
+  const step = mapOrderStatusToStep(row.status);
+  const sortedHistory = [...(row.order_status_history ?? [])].sort((a, b) =>
+    a.created_at.localeCompare(b.created_at),
+  );
+  const times: string[] = [];
+  for (let i = 0; i <= step; i++) {
+    const match = sortedHistory.find((h) => mapOrderStatusToStep(h.to_status) === i);
+    times.push(formatShortStamp(match?.created_at ?? row.created_at));
+  }
+
+  const deposit = Number(row.deposit_required ?? 0);
+  const paperLabel = [...new Set(items.map((i) => `${i.size} ${i.spec.includes("1 mặt") ? "1 mặt" : "2 mặt"}`))].join(", ");
+  const totalPages = items.reduce((s, i) => s + i.pages * i.copies, 0);
+
+  return {
+    id: row.id,
+    code: row.order_code,
+    ownerId: row.customers?.account_id ?? "guest",
+    source: row.channel === "counter" ? "counter" : "remote",
+    phone: row.customers?.phone,
+    customer: row.customers?.customer_name,
+    title:
+      items.length > 0
+        ? items.map((i) => i.name.replace(/\.[^.]+$/, "")).join(", ")
+        : `Đơn in ${row.order_code}`,
+    quantityLabel: `${totalPages} trang in`,
+    paperLabel: paperLabel || "A4 2 mặt",
+    finishing: items.flatMap((i) => i.finishing),
+    items,
+    step,
+    dbStatus: row.status,
+    version: row.version,
+    isPaused: row.is_paused,
+    pauseReason: row.pause_reason ?? undefined,
+    cancelReason: row.cancel_reason ?? undefined,
+    eta: row.due_at ? formatShortStamp(row.due_at) : "Đang cập nhật",
+    dueAt: row.due_at ?? undefined,
+    receive: "Nhận tại quầy Chi nhánh Trung tâm",
+    total: Number(row.total_amount ?? 0),
+    ...(deposit > 0 && row.deposit_state !== "none"
+      ? {
+          deposit,
+          depositState: row.deposit_state,
+          depositAt: row.deposit_reported_at ? formatShortStamp(row.deposit_reported_at) : undefined,
+          depositTxn: row.deposit_txn_id ?? undefined,
+        }
+      : {}),
+    times,
+  };
+}

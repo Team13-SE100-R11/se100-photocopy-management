@@ -27,4 +27,19 @@ export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tr
 export { countFilePages, countPdfPages, countRange } from "./page-count";
 export type { PageCountResult } from "./page-count";
 export { mergeImagesToPdf } from "./pdf-merge";
+export {
+  ALLOWED_UPLOAD_EXTENSIONS,
+  ALLOWED_UPLOAD_MIMES,
+  MAX_FILE_SIZE_BYTES,
+  MAX_ORDER_FILES,
+  canCancelOrder,
+  canPauseOrder,
+  canUpdateOrderConfig,
+  inferFileFormat,
+  mapDbOrderToTracked,
+  mapOrderStatusToStep,
+  sanitizeStorageFileName,
+  validateUploadRequest,
+} from "./order-rules";
+export type { DbOrderRow, OrderDbStatus } from "./order-rules";
 export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setCopyright, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";

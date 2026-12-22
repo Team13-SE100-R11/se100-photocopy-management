@@ -1,14 +1,16 @@
 "use client";
 
-import { Clock, PackageCheck, PackageSearch, Phone, Search } from "lucide-react";
+import { Ban, Clock, PackageCheck, PackageSearch, PauseCircle, Phone, Search } from "lucide-react";
 import { OrderItems } from "../order-items";
 import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { orderRepository } from "../../repositories";
 import {
+  canCancelOrder,
   normalizeOrderCode,
   normalizePhone,
   trackingSteps,
@@ -24,22 +26,134 @@ const depositMeta: Record<DepositState, { label: string; cls: string }> = {
 
 /** Tra cứu bằng mã đơn và số điện thoại đặt đơn; khách có tài khoản còn thấy danh sách đơn của mình. */
 export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; defaultPhone?: string }) {
+  const live = isLive("orders");
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(defaultPhone);
   const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
-  // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ; tự cập nhật khi khách đặt đơn mới hoặc nhân viên đổi trạng thái
+  const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const [actionErr, setActionErr] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancel, setShowCancel] = useState(false);
+
+  // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ khi ở chế độ mock
   const saved = useSyncExternalStore(
     orderRepository.subscribe,
     orderRepository.getSavedSnapshot,
     orderRepository.getServerSavedSnapshot,
   );
-  const trackedOrders = orderRepository.listTracked();
-  const all = [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
+  const trackedOrders = live ? [] : orderRepository.listTracked();
+  const all = live
+    ? liveOrders
+    : [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
+
+  useEffect(() => {
+    if (!live || !userId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/orders");
+        if (!res.ok) return;
+        const body = (await res.json().catch(() => null)) as { orders?: TrackedOrder[] } | null;
+        if (!cancelled && Array.isArray(body?.orders)) {
+          setLiveOrders(body.orders);
+        }
+      } catch {
+        /* giữ danh sách rỗng nếu lỗi mạng */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [live, userId]);
+
   // Đơn của tài khoản, kể cả đơn đặt trước khi đăng ký bằng cùng số điện thoại
   const digits = (v?: string) => (v ?? "").replace(/\D/g, "");
-  const mine = userId ? all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone))) : [];
+  const mine = userId
+    ? live
+      ? all
+      : all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone)))
+    : [];
   // Luôn hiện bản mới nhất của đơn đang xem
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionErr(null);
+    setActionMsg(null);
+    setShowCancel(false);
+    const code = normalizeOrderCode(query);
+    if (!live) {
+      // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
+      setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(phone)) ?? "none");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch("/api/orders/lookup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code, phone }),
+      });
+      if (res.status === 404) {
+        setResult("none");
+        return;
+      }
+      const body = (await res.json().catch(() => null)) as { order?: TrackedOrder; error?: string } | null;
+      if (!res.ok || !body?.order) {
+        setActionErr(body?.error ?? "Không tra cứu được đơn hàng.");
+        return;
+      }
+      setResult(body.order);
+    } catch {
+      setActionErr("Lỗi kết nối khi tra cứu đơn hàng.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    if (!live || !result || result === "none" || cancelReason.trim().length < 3) return;
+    setActionErr(null);
+    setActionMsg(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(result.code)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "cancel",
+          expectedVersion: result.version,
+          reason: cancelReason.trim(),
+          phone: phone || result.phone,
+        }),
+      });
+      const body = (await res.json().catch(() => null)) as {
+        order?: { version: number; status: string; cancel_reason?: string };
+        error?: string;
+      } | null;
+      if (!res.ok || !body?.order) {
+        setActionErr(body?.error ?? "Không hủy được đơn hàng.");
+        return;
+      }
+      const updated: TrackedOrder = {
+        ...result,
+        dbStatus: "cancelled",
+        version: body.order.version,
+        cancelReason: body.order.cancel_reason ?? cancelReason.trim(),
+      };
+      setResult(updated);
+      setLiveOrders((prev) => prev.map((o) => (o.code === updated.code ? updated : o)));
+      setShowCancel(false);
+      setCancelReason("");
+      setActionMsg(`Đã hủy đơn #${updated.code}.`);
+    } catch {
+      setActionErr("Lỗi kết nối khi hủy đơn hàng.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -54,12 +168,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       </PageHero>
 
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const code = normalizeOrderCode(query);
-          // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
-          setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(phone)) ?? "none");
-        }}
+        onSubmit={handleLookup}
         className="flex flex-wrap gap-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8"
       >
         <div className="relative min-w-52 flex-1">
@@ -83,8 +192,8 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
             className="h-11 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
-        <button type="submit" disabled={!query.trim() || !phone.trim()} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none">
-          Tra cứu
+        <button type="submit" disabled={!query.trim() || !phone.trim() || loading} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none">
+          {loading ? "Đang tra cứu…" : "Tra cứu"}
         </button>
       </form>
 
@@ -162,6 +271,24 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           <p className="mt-1 text-sm text-muted-foreground">
             {result.receive} • Dự kiến: <b className="text-foreground">{result.eta}</b>
           </p>
+          {actionMsg && (
+            <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800">{actionMsg}</p>
+          )}
+          {actionErr && (
+            <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-700">{actionErr}</p>
+          )}
+          {result.isPaused && (
+            <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">
+              <PauseCircle className="size-4 shrink-0" />
+              Đơn đang tạm dừng{result.pauseReason ? `: ${result.pauseReason}` : "."}
+            </p>
+          )}
+          {result.dbStatus === "cancelled" && (
+            <p role="alert" className="mt-3 flex items-center gap-2 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800">
+              <Ban className="size-4 shrink-0" />
+              Đơn đã hủy{result.cancelReason ? `: ${result.cancelReason}` : "."}
+            </p>
+          )}
           {result.copyright === "review" && (
             <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900">Tiệm đang kiểm tra bản quyền tài liệu trước khi in.</p>
           )}
@@ -192,6 +319,49 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
                 {depositMeta[result.depositState].label}
               </span>
             </p>
+          )}
+          {live && result.dbStatus && canCancelOrder(result.dbStatus, "customer") && (
+            <div className="mt-4 border-t border-border pt-4">
+              {!showCancel ? (
+                <button
+                  type="button"
+                  onClick={() => setShowCancel(true)}
+                  className="h-9 rounded-lg bg-red-50 px-3.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                >
+                  Hủy đơn hàng
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-lg bg-red-50/60 p-3">
+                  <label htmlFor="cancel-order-reason" className="block text-xs font-medium text-red-900">
+                    Lý do hủy đơn (tối thiểu 3 ký tự)
+                  </label>
+                  <input
+                    id="cancel-order-reason"
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    placeholder="Ví dụ: Đổi kế hoạch in ấn..."
+                    className="h-9 w-full rounded-md bg-card px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={loading || cancelReason.trim().length < 3}
+                      onClick={handleCancelOrder}
+                      className="h-9 rounded-lg bg-red-700 px-3.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      Xác nhận hủy đơn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowCancel(false); setCancelReason(""); }}
+                      className="h-9 rounded-lg bg-card px-3.5 text-xs font-medium ring-1 ring-border"
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
           <div className="mt-6 space-y-6">
             <TrackingFlow step={result.step} times={result.times} />

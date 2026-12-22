@@ -32,9 +32,18 @@ export interface OrderItem {
 export type CopyrightState = "review" | "allowed" | "rejected";
 
 export interface TrackedOrder {
+  id?: string;
   code: string;
   /** Tài khoản khách sở hữu đơn: mỗi khách chỉ tra cứu được đơn của mình */
   ownerId: string;
+  /** Trạng thái thực tế trong print_orders (khi nối Supabase) */
+  dbStatus?: "pending" | "quoted" | "confirmed" | "queued" | "printing" | "completed" | "delivered" | "cancelled";
+  /** Phiên bản khóa lạc quan (khi nối Supabase) */
+  version?: number;
+  /** Cờ tạm dừng đơn hàng (#69) */
+  isPaused?: boolean;
+  pauseReason?: string;
+  cancelReason?: string;
   /** Nguồn đơn: tại quầy hoặc online (mặc định online) */
   source?: "counter" | "remote";
   /** Số điện thoại đặt đơn, dùng để tra cứu cùng mã đơn */
