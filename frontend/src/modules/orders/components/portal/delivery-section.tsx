@@ -37,7 +37,7 @@ export function DeliverySection({
 }) {
   return (
     <IntakeSection
-      step="5"
+      step="4"
       title="Nhận tại quầy"
       subtitle=""
     >

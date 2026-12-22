@@ -1,5 +1,6 @@
 "use client";
 
+import { cannotPrint } from "@/modules/printers/services/queue-mock";
 import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -46,6 +47,9 @@ function toJob(o: TrackedOrder): QueueJob {
     customer: o.customer,
     quantityLabel: o.quantityLabel,
     paperLabel: o.paperLabel,
+    items: o.items,
+    total: o.items?.reduce((n, i) => n + i.pages * i.copies, 0),
+    printed: 0,
     finishing: (o.finishing ?? []).map((label) => ({
       kind: /lò xo|keo|gáy/i.test(label) ? "binding" : /plastic/i.test(label) ? "laminate" : "trim",
       label,
@@ -65,8 +69,8 @@ export function QueueWorkspace() {
     orderRepository.getServerSavedSnapshot,
   );
   const jobs: QueueJob[] = [
-    // Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
-    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    // Đơn chờ kiểm tra bản quyền chưa được in (#121). Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
+    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && (!o.copyright || o.copyright === "allowed") && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
     ...localJobs,
   ];
   const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {
@@ -184,10 +188,12 @@ export function QueueWorkspace() {
     // Có chọn "Chuyển đơn sang máy khác": tự chuyển sang máy đang rảnh, lý do điền sẵn; hết máy rảnh thì để bảng Điều phối xử lý
     if (stopped && v.failover && affected.length) {
       const idle = printers.filter((p) => p.id !== printer.id && p.state === "idle");
+      const used = new Set<string>();
       const moved: string[] = [];
-      affected.forEach((j, i) => {
-        const target = idle[i];
+      affected.forEach((j) => {
+        const target = idle.find((p) => !used.has(p.id) && !cannotPrint(j, p));
         if (!target) return;
+        used.add(target.id);
         update(j.id, { printerId: target.id, awaitingPrinter: false });
         setPrinters((ps) => ps.map((p) => (p.id === target.id ? { ...p, state: "running", currentJobCode: j.code } : p)));
         logDispatch({ jobCode: j.code, action: "reassign", fromPrinter: printer.name, toPrinter: target.name, remaining: Math.max(0, (j.total ?? 0) - (j.printed ?? 0)), reason: `Máy ${printer.name} lỗi: ${v.type}` });

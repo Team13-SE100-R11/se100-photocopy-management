@@ -1,62 +1,70 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_ENABLED } from "@/lib/auth-config";
-import { SESSION_COOKIE, verifySession, type SessionRole } from "@/lib/session-token";
 
-const home: Record<SessionRole, string> = {
-  customer: "/order",
-  staff: "/staff",
-  admin: "/admin",
-};
-
+type Role = "customer" | "staff" | "admin";
+const home: Record<Role, string> = { customer: "/order", staff: "/staff", admin: "/admin" };
 const inArea = (pathname: string, area: string) => pathname === area || pathname.startsWith(`${area}/`);
 
-function requiredRole(pathname: string): SessionRole | null {
-  if (inArea(pathname, "/admin")) return "admin";
-  if (inArea(pathname, "/staff")) return "staff";
-  return null;
+function roleValue(value: unknown): Role | null {
+  return value === "customer" || value === "staff" || value === "admin" ? value : null;
 }
 
-// Lớp chặn ngoài cùng cho đỡ tải trang. Quyền thật vẫn được kiểm tra lại ở layout (lib/auth.ts).
-export function proxy(request: NextRequest) {
-  // Đăng nhập đang tắt (chưa có backend): không chặn trang nào
+/** Proxy performs fast redirects; server components and every server action still check the account and role. */
+export async function proxy(request: NextRequest) {
   if (!AUTH_ENABLED) return NextResponse.next();
-
   const { pathname, search } = request.nextUrl;
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const session = token ? verifySession(token) : null;
+  const protectedArea = inArea(pathname, "/admin") || inArea(pathname, "/staff") || inArea(pathname, "/order");
+  const authPage = pathname === "/" || pathname === "/login" || pathname === "/register";
 
-  // Layout báo phiên không còn hợp lệ (tài khoản bị xóa / đổi quyền): xóa cookie rồi cho vào trang đăng nhập
-  if (pathname === "/login" && request.nextUrl.searchParams.has("reset")) {
-    const response = NextResponse.next();
-    response.cookies.delete(SESSION_COOKIE);
-    return response;
-  }
-
-  // Đã đăng nhập thì không cần trang đầu, đăng nhập, đăng ký
-  if (pathname === "/" || pathname === "/login" || pathname === "/register") {
-    if (session) return NextResponse.redirect(new URL(home[session.role], request.url));
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    if (inArea(pathname, "/admin") || inArea(pathname, "/staff")) {
+      const url = new URL("/login?configuration=required", request.url);
+      return NextResponse.redirect(url);
+    }
     return NextResponse.next();
   }
 
-  // Khu vực đặt in cho phép khách vãng lai (chưa đăng nhập); nhân viên/quản trị viên thì về khu vực của họ
-  if (inArea(pathname, "/order") && session && session.role !== "customer") {
-    return NextResponse.redirect(new URL(home[session.role], request.url));
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet) => {
+          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+        },
+      },
+    },
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+  let role: Role | null = null;
+  if (user) {
+    const { data: account } = await supabase
+      .from("accounts")
+      .select("id, role_id, is_active")
+      .eq("auth_user_id", user.id)
+      .maybeSingle();
+    if (account?.is_active) {
+      const { data: roleRow } = await supabase.from("roles").select("code").eq("id", account.role_id).maybeSingle();
+      role = roleValue(roleRow?.code);
+    }
   }
 
-  const required = requiredRole(pathname);
-  if (required) {
-    if (!session) {
-      const url = new URL("/login", request.url);
-      url.searchParams.set("next", pathname + search);
-      return NextResponse.redirect(url);
-    }
-    if (session.role !== required) {
-      return NextResponse.redirect(new URL(home[session.role], request.url));
-    }
+  if (authPage && role) return NextResponse.redirect(new URL(home[role], request.url));
+  if (protectedArea && inArea(pathname, "/order") && role && role !== "customer") {
+    return NextResponse.redirect(new URL(home[role], request.url));
   }
-  return NextResponse.next();
+  const required: Role | null = inArea(pathname, "/admin") ? "admin" : inArea(pathname, "/staff") ? "staff" : null;
+  if (required && role !== required) {
+    const url = new URL("/login", request.url);
+    url.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(url);
+  }
+  return response;
 }
 
-export const config = {
-  matcher: ["/", "/login", "/register", "/admin/:path*", "/staff/:path*", "/order/:path*"],
-};
+export const config = { matcher: ["/", "/login", "/register", "/admin/:path*", "/staff/:path*", "/order/:path*"] };

@@ -3,6 +3,7 @@ export {
   computeQuote,
   customers,
   defaultConfig,
+  configLabel,
   finishings,
   paperSizes,
   papers,
@@ -22,5 +23,5 @@ export {
   unitPricePerPage,
 } from "./portal-pricing";
 export { minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
-export type { DepositState, TrackedOrder } from "./tracking-mock";
-export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";
+export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
+export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setCopyright, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";

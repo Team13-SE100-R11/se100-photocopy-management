@@ -8,6 +8,8 @@ import {
   verifySession,
   type SessionPayload,
 } from "./session-token";
+import { AUTH_ENABLED } from "./auth-config";
+import { createClient } from "./supabase/server";
 
 export async function createSession(user: { id: string; role: SessionPayload["role"] }) {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
@@ -21,6 +23,10 @@ export async function createSession(user: { id: string; role: SessionPayload["ro
 }
 
 export async function clearSession() {
+  if (AUTH_ENABLED && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
   (await cookies()).delete(SESSION_COOKIE);
 }
 

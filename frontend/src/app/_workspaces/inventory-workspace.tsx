@@ -175,7 +175,7 @@ function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
     orderRepository.getSavedSnapshot,
     orderRepository.getServerSavedSnapshot,
   );
-  const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed");
+  const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed" && o.copyright !== "rejected");
   const [txn, setTxn] = useState<Record<string, string>>({});
   if (!rows.length) return null;
   return (

@@ -1,4 +1,4 @@
-import { nowStamp, type DepositState, type TrackedOrder } from "./tracking-mock";
+import { nowStamp, type CopyrightState, type DepositState, type TrackedOrder } from "./tracking-mock";
 
 const KEY = "printflow.tracked-orders";
 const EVENT = "printflow:orders";
@@ -82,6 +82,11 @@ export function setDepositState(code: string, depositState: DepositState, txnId?
       return { ...o, depositState };
     }),
   );
+}
+
+/** Kết quả kiểm tra bản quyền: "allowed" mới được vào hàng đợi in */
+export function setCopyright(code: string, copyright: CopyrightState, note?: string) {
+  write(loadSavedOrders().map((o) => (o.code === code ? { ...o, copyright, copyrightNote: note } : o)));
 }
 
 /** Nhân viên chuyển đơn sang bước mới trong trackingSteps; khách thấy ngay ở trang theo dõi */

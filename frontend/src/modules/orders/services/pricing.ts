@@ -80,6 +80,10 @@ export const sampleFiles: OrderFile[] = [
 
 const colorLabel: Record<ColorMode, string> = { color: "màu", bw: "trắng đen" };
 
+/** Tóm tắt cấu hình của một tài liệu, ví dụ "A4 • Giấy thường 70gsm • Trắng đen • 2 mặt" */
+export const configLabel = (c: PrintConfig) =>
+  [c.size, papers.find((p) => p.id === c.paperId)?.label, c.color === "color" ? "In màu" : "Trắng đen", c.sides === 2 ? "2 mặt" : "1 mặt"].join(" • ");
+
 export function unitPrice(config: PrintConfig) {
   const paper = papers.find((p) => p.id === config.paperId);
   return Math.round((basePerPage[config.size][config.color] * (paper?.mult ?? 1)) / 100) * 100;

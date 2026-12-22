@@ -3,11 +3,12 @@
 import { CheckCircle2, ClipboardList, RotateCcw } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { Customer, OrderFile, PrintConfig } from "../dto";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { orderRepository } from "../repositories";
-import { computeQuote, defaultConfig, nowStamp } from "../services";
+import { computeQuote, configLabel, defaultConfig, nowStamp } from "../services";
 import { countPdfPages } from "../services/page-count";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
@@ -22,6 +23,7 @@ const initial = () => ({
   selectedId: null as string | null,
   deposit: 0,
   note: "",
+  agreed: false,
 });
 
 const revokeBlob = (url?: string) => {
@@ -39,7 +41,7 @@ export function OrderIntake() {
   const fileSeqRef = useRef(0);
   const manualPageIdsRef = useRef<Set<string>>(new Set());
 
-  const { customer, files, selectedId, deposit, note } = state;
+  const { customer, files, selectedId, deposit, note, agreed } = state;
 
   useEffect(() => {
     return () => {
@@ -152,7 +154,11 @@ export function OrderIntake() {
     [files, customer],
   );
   const selected = files.find((f) => f.id === selectedId) ?? null;
-  const canSubmit = !!customer && files.length > 0;
+  const { matches: found, checking } = useMaterialMatches(files.map((f) => f.name));
+  const matches = files.map((f, i) => ({ file: f, material: found[i] }));
+  const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
+  const needReview = matches.some((m) => m.material && m.material.restriction !== "forbidden");
+  const canSubmit = !!customer && files.length > 0 && agreed && !checking && !forbidden;
   // Dùng cùng một số tiền thu trước (giới hạn từ 0 đến tổng đơn) cho tóm tắt, báo giá và lưu đơn
   const paidDeposit = Math.max(0, Math.min(deposit, quote.total));
 
@@ -201,7 +207,28 @@ export function OrderIntake() {
             onPatchFile={handlePatchFile}
             onRemoveFile={handleRemoveFile}
           />
-          <ConfigSection file={selected} onChange={updateConfig} />
+          <ConfigSection
+            file={selected}
+            others={files.length - 1}
+            onChange={updateConfig}
+            onCopyToAll={() =>
+              selected &&
+              commitFiles(
+                latestFilesRef.current.map((f) => ({
+                  ...f,
+                  config: { ...selected.config, finishing: [...selected.config.finishing] },
+                })),
+              )
+            }
+          />
+          <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
+            {forbidden && <p role="alert" className="text-sm font-medium text-red-700">“{forbidden.file.name}” thuộc danh mục cấm sao chép. Xóa tệp này để tiếp tục.</p>}
+            {needReview && <p className="text-sm font-medium text-amber-800">Đơn có tài liệu cần kiểm tra bản quyền, tạo xong sẽ chuyển sang mục Bản quyền.</p>}
+            <label className="flex cursor-pointer items-center gap-3 text-sm">
+              <input type="checkbox" checked={agreed} onChange={(e) => patch({ agreed: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+              Khách đã cam kết bản quyền
+            </label>
+          </section>
         </div>
         <QuoteSummary
           quote={quote}
@@ -251,6 +278,19 @@ export function OrderIntake() {
               finishing: files.flatMap((f) =>
                 f.config.finishing.map((id) => finishingCatalog.find((x) => x.id === id)?.label ?? id),
               ),
+              items: matches.map(({ file: f, material }, i) => ({
+                name: f.name,
+                pages: f.pages,
+                copies: f.config.copies,
+                size: f.config.size,
+                color: f.config.color === "color",
+                spec: configLabel(f.config),
+                finishing: f.config.finishing.map((id) => finishingCatalog.find((x) => x.id === id)?.label ?? id),
+                amount: quote.lines[i] ? quote.lines[i].amount + quote.lines[i].finishing.reduce((s, x) => s + x.amount, 0) : undefined,
+                restricted: material?.title,
+              })),
+              copyrightAgreedAt: t,
+              ...(needReview ? { copyright: "review" as const } : {}),
               total: quote.total,
               ...(paidDeposit > 0
                 ? { deposit: paidDeposit, depositState: "confirmed" as const, depositAt: t }
@@ -262,9 +302,11 @@ export function OrderIntake() {
             });
             resetOrder(true);
             setMessage(
-              paidDeposit > 0
-                ? `Đã tạo đơn ${code} cho ${customer?.name} (đã thu trước ${formatVnd(paidDeposit)}), đơn đã vào hàng đợi in.`
-                : `Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`,
+              needReview
+                ? `Đã tạo đơn ${code} cho ${customer?.name}${paidDeposit > 0 ? ` (đã thu trước ${formatVnd(paidDeposit)})` : ""}. Đơn chờ kiểm tra bản quyền trước khi in.`
+                : paidDeposit > 0
+                  ? `Đã tạo đơn ${code} cho ${customer?.name} (đã thu trước ${formatVnd(paidDeposit)}), đơn đã vào hàng đợi in.`
+                  : `Đã tạo đơn ${code} cho ${customer?.name}, đơn đã vào hàng đợi in.`,
             );
             window.scrollTo({ top: 0, behavior: "smooth" });
           }}

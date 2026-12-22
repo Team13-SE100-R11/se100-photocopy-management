@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Eye, FilePlus2, FileText, FileType2, Trash
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { OrderFile } from "../dto";
+import { configLabel } from "../services";
 import { IntakeSection } from "./intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -178,7 +179,7 @@ export function FileSection({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{f.name}</span>
                   <span className="block text-sm text-muted-foreground">
-                    {f.pages} trang • Khổ gốc: {f.nativeSize} • {f.sizeMb} MB
+                    {configLabel(f.config)} • {f.config.copies} bản
                   </span>
                 </span>
               </button>

@@ -11,9 +11,14 @@ const labelCls = "mb-1.5 block text-sm text-muted-foreground";
 
 export function ConfigSection({
   file,
+  others,
   onChange,
+  onCopyToAll,
 }: {
   file: OrderFile | null;
+  /** Số tài liệu còn lại trong đơn */
+  others: number;
+  onCopyToAll: () => void;
   onChange: (config: PrintConfig) => void;
 }) {
   const finishings = useMemo(() => orderRepository.listFinishings(), []);
@@ -38,6 +43,13 @@ export function ConfigSection({
         file
           ? `Đang cấu hình: ${file.name}`
           : "Chọn một tệp ở bước 02 để thiết lập quy cách"
+      }
+      aside={
+        c && others > 0 ? (
+          <button type="button" onClick={onCopyToAll} className="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
+            Dùng cho {others} tệp còn lại
+          </button>
+        ) : undefined
       }
     >
       {!c ? (
