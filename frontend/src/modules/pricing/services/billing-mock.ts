@@ -1,4 +1,4 @@
-import type { BillingOrder, InvoiceRecord, RefundRecord } from "../dto";
+import type { BillingOrder, InvoiceListFilter, InvoiceRecord, RefundRecord } from "../dto";
 
 /** Thời gian chuẩn của bộ dữ liệu mẫu Hoàn tiền & Hóa đơn */
 export const BILLING_DEMO_TIME = "24/05 14:20";
@@ -69,3 +69,14 @@ export const initialInvoices: InvoiceRecord[] = [
   { id: "i3", no: "HD-2505-0039", order: "DH-250519-004", buyer: "Van phong Khoa CNPM", taxCode: "0312000111", total: 120_000, status: "cancelled", issuedAt: "19/05 11:00", note: "Sai tên đơn vị, đã lập hóa đơn thay thế" },
   { id: "i4", no: "HD-2505-0040", order: "DH-250519-004", buyer: "Văn phòng Khoa Công nghệ Phần mềm", taxCode: "0312000111", total: 120_000, status: "issued", issuedAt: "19/05 11:20", note: "Thay thế HD-2505-0039" },
 ];
+
+/** Lọc danh sách hóa đơn theo từ khóa (số HĐ, mã đơn, người mua, MST, ghi chú) và trạng thái (#175) */
+export function filterInvoices(rows: InvoiceRecord[], filter?: InvoiceListFilter): InvoiceRecord[] {
+  const status = filter?.status ?? "all";
+  const q = filter?.query?.trim().toLowerCase() ?? "";
+  return rows.filter((i) => {
+    if (status !== "all" && i.status !== status) return false;
+    if (!q) return true;
+    return [i.no, i.order, i.buyer, i.taxCode ?? "", i.note ?? ""].join(" ").toLowerCase().includes(q);
+  });
+}

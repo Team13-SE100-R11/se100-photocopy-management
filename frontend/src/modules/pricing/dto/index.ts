@@ -69,3 +69,8 @@ export interface InvoiceRecord {
   issuedAt: string;
   note?: string;
 }
+
+export interface InvoiceListFilter {
+  query?: string;
+  status?: "all" | InvoiceStatus;
+}

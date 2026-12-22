@@ -1,10 +1,10 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Eye, FilePlus2, FileText, FileType2, Trash2, UploadCloud, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Eye, FilePlus2, FileText, FileType2, Layers, Loader2, Trash2, UploadCloud, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { OrderFile } from "../dto";
-import { configLabel } from "../services";
+import { configLabel, countRange } from "../services";
 import { IntakeSection } from "./intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -16,12 +16,15 @@ export interface AddFilesResult {
   overflowCount: number;
 }
 
+const isRawImage = (f: OrderFile) => !!f.rawFile && /\.(jpe?g|png)$/i.test(f.rawFile.name);
+
 export function FileSection({
   files,
   selectedId,
   onSelect,
   onAddFiles,
   onLoadSamples,
+  onMergeImages,
   onPatchFile,
   onRemoveFile,
 }: {
@@ -30,11 +33,13 @@ export function FileSection({
   onSelect: (id: string) => void;
   onAddFiles: (validFiles: File[]) => AddFilesResult;
   onLoadSamples: () => AddFilesResult;
+  onMergeImages: () => Promise<string | null>;
   onPatchFile: (id: string, patch: Partial<OrderFile>) => void;
   onRemoveFile: (id: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Dùng chung cho cả kéo thả và chọn tệp; giữ các tệp hợp lệ còn chỗ và báo đủ lỗi phần bị loại
@@ -67,6 +72,15 @@ export function FileSection({
     setError(null);
   };
 
+  const handleMerge = async () => {
+    setMerging(true);
+    setError(null);
+    const err = await onMergeImages();
+    if (err) setError(err);
+    setMerging(false);
+  };
+
+  const imageCount = files.filter(isRawImage).length;
   const totalPages = files.reduce((s, f) => s + f.pages, 0);
 
   return (
@@ -97,7 +111,7 @@ export function FileSection({
         )}
       >
         <span className="grid size-14 place-items-center rounded-xl bg-primary/10 text-primary">
-          <UploadCloud className="size-7" />
+          {merging ? <Loader2 className="size-7 animate-spin" /> : <UploadCloud className="size-7" />}
         </span>
         <p className="font-medium">
           Kéo thả tệp tài liệu vào đây hoặc{" "}
@@ -109,14 +123,27 @@ export function FileSection({
             chọn từ máy tính
           </button>
         </p>
-        <button
-          type="button"
-          onClick={handleLoadSamples}
-          className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <FilePlus2 className="size-3.5" />
-          Nạp tệp mẫu
-        </button>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            onClick={handleLoadSamples}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <FilePlus2 className="size-3.5" />
+            Nạp tệp mẫu
+          </button>
+          {imageCount >= 2 && (
+            <button
+              type="button"
+              disabled={merging}
+              onClick={() => void handleMerge()}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition-colors hover:opacity-90 disabled:opacity-50"
+            >
+              <Layers className="size-3.5" />
+              Gộp {imageCount} ảnh thành 1 PDF
+            </button>
+          )}
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -153,6 +180,7 @@ export function FileSection({
         {files.map((f) => {
           const selected = f.id === selectedId;
           const Icon = f.kind === "pdf" ? FileText : FileType2;
+          const invalidRange = !!f.range?.trim() && f.filePages ? countRange(f.range, f.filePages) === null : false;
           return (
             <li
               key={f.id}
@@ -180,7 +208,11 @@ export function FileSection({
                   <span className="block truncate font-medium">{f.name}</span>
                   <span className="block text-sm text-muted-foreground">
                     {configLabel(f.config)} • {f.config.copies} bản
+                    {f.filePages && f.pages !== f.filePages ? ` • ${f.pages}/${f.filePages} trang` : ` • ${f.pages} trang`}
                   </span>
+                  {f.pageNote && (
+                    <span className="mt-0.5 block text-xs text-amber-800">{f.pageNote}</span>
+                  )}
                 </span>
               </button>
               <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
@@ -196,10 +228,33 @@ export function FileSection({
                     className="h-9 w-16 rounded-md bg-card px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                  <CheckCircle2 className="size-3.5" />
-                  Sẵn sàng in
-                </span>
+                {f.filePages && f.filePages > 1 && (
+                  <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    In trang
+                    <input
+                      value={f.range ?? ""}
+                      placeholder="vd: 2-5, 8"
+                      aria-invalid={invalidRange}
+                      onChange={(e) => {
+                        const range = e.target.value;
+                        const n = range.trim() ? countRange(range, f.filePages) : f.filePages;
+                        onPatchFile(f.id, { range, ...(n ? { pages: n } : {}) });
+                      }}
+                      className="h-9 w-24 rounded-md bg-card px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:ring-2 aria-invalid:ring-red-500"
+                    />
+                  </label>
+                )}
+                {f.counting ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Đang đếm trang...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="size-3.5" />
+                    Sẵn sàng in
+                  </span>
+                )}
                 <div className="flex items-center gap-1">
                   {f.previewUrl && (
                     <a

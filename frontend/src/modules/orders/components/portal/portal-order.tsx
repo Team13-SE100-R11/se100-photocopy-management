@@ -10,9 +10,11 @@ import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import { orderRepository } from "../../repositories";
 import {
+  buildPickupDueAt,
   computePortalQuote,
   DEPOSIT_PCT,
   DEPOSIT_THRESHOLD,
+  formatPickupEta,
   nowStamp,
 } from "../../services";
 import { countRange } from "../../services/page-count";
@@ -232,7 +234,10 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               ...(needReview.length ? { copyright: "review" as const } : {}),
               step: 0,
               total: quote.total,
-              eta: `${effectiveSlot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${effectiveTime}`,
+              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              dueAt: buildPickupDueAt(effectiveSlot, effectiveTime),
+              pickupSlot: effectiveSlot,
+              pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),

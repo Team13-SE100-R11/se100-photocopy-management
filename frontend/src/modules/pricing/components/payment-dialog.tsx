@@ -13,51 +13,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { VietQrBox } from "@/components/vietqr-box";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
+import { VIETQR_BANK } from "@/lib/vietqr";
 import type { PayMethod, SettlementRow } from "../dto";
 
 const methods: { id: PayMethod; label: string; icon: LucideIcon }[] = [
   { id: "qr", label: "QR VietQR", icon: QrCode },
   { id: "cash", label: "Tiền mặt", icon: Landmark },
 ];
-
-const BANK = {
-  name: "MB Bank (Quân Đội)",
-  account: "0688 9999 8888",
-  holder: "CTY TNHH IN AN PRINTFLOW",
-};
-
-/** QR minh họa: ô vuông sinh từ mã đơn, chưa phải mã thanh toán thật */
-function PlaceholderQr({ seed }: { seed: string }) {
-  const N = 25;
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  const next = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 2 ** 32);
-  const inFinder = (x: number, y: number) =>
-    (x < 8 && y < 8) || (x >= N - 8 && y < 8) || (x < 8 && y >= N - 8);
-  const cells: { x: number; y: number }[] = [];
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) if (!inFinder(x, y) && next() > 0.5) cells.push({ x, y });
-  const finder = (ox: number, oy: number) => (
-    <g key={`${ox}-${oy}`}>
-      <rect x={ox} y={oy} width="7" height="7" fill="currentColor" />
-      <rect x={ox + 1} y={oy + 1} width="5" height="5" fill="white" />
-      <rect x={ox + 2} y={oy + 2} width="3" height="3" fill="currentColor" />
-    </g>
-  );
-  return (
-    <svg viewBox={`0 0 ${N} ${N}`} className="size-40 text-slate-900" role="img" aria-label="Mã QR thanh toán">
-      <rect width={N} height={N} fill="white" />
-      {cells.map((c) => (
-        <rect key={`${c.x}-${c.y}`} x={c.x} y={c.y} width="1" height="1" fill="currentColor" />
-      ))}
-      {finder(0, 0)}
-      {finder(N - 7, 0)}
-      {finder(0, N - 7)}
-    </svg>
-  );
-}
 
 const field =
   "h-10 w-full rounded-lg bg-card px-3 text-sm outline-none ring-1 ring-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
@@ -78,6 +43,7 @@ export function PaymentDialog({
   const [copied, setCopied] = useState(false);
   const [invoice, setInvoice] = useState(!!row?.detail?.taxCode);
   const [txn, setTxn] = useState("");
+  const [qrExpired, setQrExpired] = useState(false);
 
   useEffect(() => {
     const d = ref.current;
@@ -94,11 +60,11 @@ export function PaymentDialog({
 
   const canConfirm =
     method === "cash" ? received >= due :
-    txn.trim().length >= 6;
+    !qrExpired && txn.trim().length >= 6;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(BANK.account.replace(/\s/g, ""));
+      await navigator.clipboard.writeText(VIETQR_BANK.account.replace(/\s/g, ""));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -180,22 +146,21 @@ export function PaymentDialog({
                         <h3 className="text-lg leading-tight font-semibold">Chuyển khoản VietQR</h3>
                       </div>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-5 rounded-xl bg-primary/5 p-4 sm:justify-start">
-                        <div className="rounded-lg bg-white p-3 shadow-sm">
-                          <div className="mb-2 flex items-center justify-between gap-3">
-                            <span className="font-bold text-primary">VietQR</span>
-                            <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">Napas 247</span>
-                          </div>
-                          <PlaceholderQr seed={row.code} />
-                        </div>
+                        <VietQrBox
+                          key={`${row.code}-${due}`}
+                          orderCode={row.code}
+                          amount={due}
+                          onExpiredChange={setQrExpired}
+                        />
                         <dl className="w-full min-w-0 space-y-3 text-sm sm:min-w-56 sm:flex-1">
                           <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">Ngân hàng thụ hưởng</dt>
-                            <dd className="text-right font-medium">{BANK.name}</dd>
+                            <dd className="text-right font-medium">{VIETQR_BANK.name}</dd>
                           </div>
                           <div className="flex items-center justify-between gap-3">
                             <dt className="text-muted-foreground">Số tài khoản chi nhánh</dt>
                             <dd className="flex items-center gap-2 font-semibold text-primary">
-                              {BANK.account}
+                              {VIETQR_BANK.account}
                               <button
                                 type="button"
                                 onClick={copy}
@@ -208,7 +173,7 @@ export function PaymentDialog({
                           </div>
                           <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">Tên tài khoản</dt>
-                            <dd className="text-right font-medium">{BANK.holder}</dd>
+                            <dd className="text-right font-medium">{VIETQR_BANK.holder}</dd>
                           </div>
                           <div className="flex justify-between gap-3">
                             <dt className="text-muted-foreground">Nội dung CK</dt>

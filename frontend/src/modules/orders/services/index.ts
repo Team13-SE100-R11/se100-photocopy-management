@@ -22,6 +22,9 @@ export {
   samplePortalFiles,
   unitPricePerPage,
 } from "./portal-pricing";
-export { minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
+export { buildPickupDueAt, formatPickupEta, minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
 export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
+export { countFilePages, countPdfPages, countRange } from "./page-count";
+export type { PageCountResult } from "./page-count";
+export { mergeImagesToPdf } from "./pdf-merge";
 export { getSavedOrders, getServerSavedOrders, loadSavedOrders, saveOrder, setCopyright, setDepositState, setOrderStep, subscribeOrders } from "./tracking-store";

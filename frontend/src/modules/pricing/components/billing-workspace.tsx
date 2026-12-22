@@ -12,7 +12,7 @@ import { AlertTriangle, Ban, CheckCircle2, FilePlus2, Printer, ReceiptText, Sear
 import { useMemo, useState } from "react";
 import type { InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
 import { billingRepository } from "../repositories";
-import { BILLING_DEMO_TIME } from "../services";
+import { BILLING_DEMO_TIME, filterInvoices } from "../services";
 
 type Role = "admin" | "staff";
 const STAFF_LIMIT = 50_000;
@@ -192,7 +192,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const [invError, setInvError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [invQuery, setInvQuery] = useState("");
-  const [invStatus, setInvStatus] = useState("all");
+  const [invStatus, setInvStatus] = useState<"all" | InvoiceStatus>("all");
   const [cancelReason, setCancelReason] = useState("");
 
   const issue = () => {
@@ -287,14 +287,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
   );
 
   const filteredInvoices = useMemo(
-    () =>
-      invoices
-        .filter((i) => invStatus === "all" || i.status === invStatus)
-        .filter(
-          (i) =>
-            !invQuery.trim() ||
-            [i.no, i.order, i.buyer, i.taxCode ?? ""].join(" ").toLowerCase().includes(invQuery.trim().toLowerCase()),
-        ),
+    () => filterInvoices(invoices, { query: invQuery, status: invStatus }),
     [invoices, invStatus, invQuery],
   );
 
@@ -596,7 +589,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
                   className={cn(inputCls, "h-9 pl-9")}
                 />
               </div>
-              <select aria-label="Lọc trạng thái" value={invStatus} onChange={(e) => setInvStatus(e.target.value)} className={cn(inputCls, "h-9 w-full sm:w-auto")}>
+              <select aria-label="Lọc trạng thái" value={invStatus} onChange={(e) => setInvStatus(e.target.value as "all" | InvoiceStatus)} className={cn(inputCls, "h-9 w-full sm:w-auto")}>
                 <option value="all">Tất cả trạng thái</option>
                 {Object.entries(invoiceMeta).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>

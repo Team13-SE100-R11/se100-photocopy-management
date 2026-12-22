@@ -5,23 +5,41 @@ import { PageHero } from "@/components/layout/page-hero";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { Customer, OrderFile, PrintConfig } from "../dto";
+import type { DeliverySlot } from "../dto/portal";
 import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { orderRepository } from "../repositories";
-import { computeQuote, configLabel, defaultConfig, nowStamp } from "../services";
-import { countPdfPages } from "../services/page-count";
+import {
+  buildPickupDueAt,
+  computeQuote,
+  configLabel,
+  countFilePages,
+  countRange,
+  defaultConfig,
+  formatPickupEta,
+  mergeImagesToPdf,
+  nowStamp,
+} from "../services";
 import { ConfigSection } from "./config-section";
 import { CustomerSection } from "./customer-section";
 import { FileSection, type AddFilesResult } from "./file-section";
+import { PICKUP_TIMES, timeValue } from "./portal/delivery-section";
 import { QuoteSummary } from "./quote-summary";
 
 const MAX_FILES = 10;
+const isImageName = (name: string) => /\.(jpe?g|png)$/i.test(name);
+const readHour = () => {
+  const d = new Date();
+  return d.getHours() + Math.floor(d.getMinutes() / 15) / 4;
+};
 
 const initial = () => ({
   customer: null as Customer | null,
   files: [] as OrderFile[],
   selectedId: null as string | null,
   deposit: 0,
+  pickupSlot: "today" as DeliverySlot,
+  pickupTime: "16:00",
   note: "",
   agreed: false,
 });
@@ -34,20 +52,38 @@ export function OrderIntake() {
   const [state, setState] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
   const [sessionKey, setSessionKey] = useState(0);
+  const [nowHour, setNowHour] = useState(0);
 
-  // Giữ danh sách tệp mới nhất & mã phiên đơn để nối các lượt chọn sát nhau và bỏ qua kết quả đếm trang của đơn đã làm mới
+  // Giữ danh sách tệp mới nhất & mã phiên đơn để nối các lượt chọn sát nhau và bỏ qua kết quả đếm/gộp của đơn đã làm mới
   const latestFilesRef = useRef<OrderFile[]>([]);
   const sessionRef = useRef(0);
   const fileSeqRef = useRef(0);
   const manualPageIdsRef = useRef<Set<string>>(new Set());
 
-  const { customer, files, selectedId, deposit, note, agreed } = state;
+  const { customer, files, selectedId, deposit, pickupSlot, pickupTime, note, agreed } = state;
+
+  useEffect(() => {
+    const tick = () => setNowHour(readHour());
+    const t = setTimeout(tick, 0);
+    const i = setInterval(tick, 60_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(i);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
       latestFilesRef.current.forEach((f) => revokeBlob(f.previewUrl));
     };
   }, []);
+
+  const todayFull = PICKUP_TIMES.every((t) => timeValue(t) < nowHour + 1);
+  const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : pickupSlot;
+  const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
+  const effectiveTime = pastTimes.includes(pickupTime)
+    ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime)
+    : pickupTime;
 
   const patch = (p: Partial<ReturnType<typeof initial>>) =>
     setState((s) => ({ ...s, ...p }));
@@ -84,34 +120,145 @@ export function OrderIntake() {
     if (!accepted.length) return { addedCount: 0, overflowCount };
 
     const capturedSession = sessionRef.current;
-    const added: OrderFile[] = accepted.map((f) => ({
-      id: `f-${capturedSession}-${++fileSeqRef.current}`,
-      name: f.name,
-      sizeMb: Math.round((f.size / 1024 / 1024) * 10) / 10,
-      pages: 1,
-      nativeSize: "Chưa nhận diện",
-      kind: /\.pdf$/i.test(f.name) ? "pdf" : "doc",
-      previewUrl: URL.createObjectURL(f),
-      config: { ...defaultConfig, finishing: [] },
-    }));
+    const imgs = accepted.filter((f) => isImageName(f.name));
+    const singleFiles = imgs.length > 1 ? accepted.filter((f) => !imgs.includes(f)) : accepted;
+
+    const added: OrderFile[] = singleFiles.map((f) => {
+      const isImg = isImageName(f.name);
+      return {
+        id: `f-${capturedSession}-${++fileSeqRef.current}`,
+        name: f.name,
+        sizeMb: Math.round((f.size / 1024 / 1024) * 10) / 10,
+        pages: 1,
+        ...(isImg ? { filePages: 1 } : {}),
+        counting: !isImg,
+        nativeSize: "Chưa nhận diện",
+        kind: /\.pdf$/i.test(f.name) ? "pdf" : "doc",
+        previewUrl: URL.createObjectURL(f),
+        rawFile: f,
+        config: { ...defaultConfig, finishing: [] },
+      };
+    });
+
+    // Giữ chỗ trước cho tệp PDF gộp từ nhiều ảnh để khóa đúng giới hạn 10 tệp ngay lập tức (#174)
+    let mergedPlaceholderId: string | null = null;
+    if (imgs.length > 1) {
+      mergedPlaceholderId = `merged-${capturedSession}-${++fileSeqRef.current}`;
+      added.unshift({
+        id: mergedPlaceholderId,
+        name: `Anh_chup_${imgs.length}_trang.pdf`,
+        sizeMb: Math.round((imgs.reduce((n, f) => n + f.size, 0) / 1024 / 1024) * 10) / 10,
+        pages: imgs.length,
+        filePages: imgs.length,
+        counting: true,
+        pageNote: `Đang gộp ${imgs.length} ảnh thành 1 tệp PDF...`,
+        nativeSize: "Chưa nhận diện",
+        kind: "pdf",
+        config: { ...defaultConfig, finishing: [] },
+      });
+    }
 
     commitFiles([...current, ...added], added[0].id);
 
-    accepted.forEach((f, idx) => {
-      if (!/\.pdf$/i.test(f.name)) return;
-      const targetId = added[idx].id;
-      void countPdfPages(f).then((n) => {
-        if (n === null) return;
+    // Gộp nhiều ảnh thành 1 tệp PDF thật bất đồng bộ (bỏ qua nếu đơn đã làm mới)
+    if (imgs.length > 1 && mergedPlaceholderId) {
+      const targetId = mergedPlaceholderId;
+      void mergeImagesToPdf(imgs, `Anh_chup_${imgs.length}_trang.pdf`)
+        .then((mergedPdf) => {
+          if (sessionRef.current !== capturedSession) return;
+          if (!latestFilesRef.current.some((x) => x.id === targetId)) return;
+          const url = URL.createObjectURL(mergedPdf);
+          commitFiles(
+            latestFilesRef.current.map((x) =>
+              x.id === targetId
+                ? {
+                    ...x,
+                    name: mergedPdf.name,
+                    sizeMb: Math.round((mergedPdf.size / 1024 / 1024) * 10) / 10,
+                    counting: false,
+                    pageNote: `Đã gộp ${imgs.length} ảnh thành 1 tài liệu PDF`,
+                    previewUrl: url,
+                    rawFile: mergedPdf,
+                  }
+                : x,
+            ),
+          );
+        })
+        .catch((e) => {
+          if (sessionRef.current !== capturedSession) return;
+          const errMsg = e instanceof Error ? e.message : "Không thể gộp ảnh thành PDF.";
+          commitFiles(
+            latestFilesRef.current.map((x) =>
+              x.id === targetId ? { ...x, counting: false, pageNote: errMsg } : x,
+            ),
+          );
+        });
+    }
+
+    // Đếm số trang tự động cho PDF (kể cả nén), DOCX, PPTX (#67)
+    singleFiles.forEach((f) => {
+      if (isImageName(f.name)) return;
+      const target = added.find((a) => a.rawFile === f);
+      if (!target) return;
+      const targetId = target.id;
+      void countFilePages(f).then((res) => {
         if (sessionRef.current !== capturedSession) return;
-        if (manualPageIdsRef.current.has(targetId)) return;
         if (!latestFilesRef.current.some((x) => x.id === targetId)) return;
+        const edited = manualPageIdsRef.current.has(targetId);
         commitFiles(
-          latestFilesRef.current.map((x) => (x.id === targetId ? { ...x, pages: n } : x)),
+          latestFilesRef.current.map((x) =>
+            x.id === targetId
+              ? {
+                  ...x,
+                  counting: false,
+                  ...(res.pages && !edited ? { pages: res.pages, filePages: res.pages } : {}),
+                  ...(res.note ? { pageNote: res.note } : {}),
+                }
+              : x,
+          ),
         );
       });
     });
 
     return { addedCount: added.length, overflowCount };
+  };
+
+  const handleMergeImages = async (): Promise<string | null> => {
+    const imgs = latestFilesRef.current.filter((f) => f.rawFile && isImageName(f.rawFile.name));
+    if (imgs.length < 2) return null;
+    const capturedSession = sessionRef.current;
+    try {
+      const mergedPdf = await mergeImagesToPdf(
+        imgs.map((x) => x.rawFile!),
+        `Anh_chup_${imgs.length}_trang.pdf`,
+      );
+      if (sessionRef.current !== capturedSession) return null;
+      const mergedIds = new Set(imgs.map((x) => x.id));
+      imgs.forEach((x) => {
+        revokeBlob(x.previewUrl);
+        manualPageIdsRef.current.delete(x.id);
+      });
+      const mergedItem: OrderFile = {
+        id: `merged-${capturedSession}-${++fileSeqRef.current}`,
+        name: mergedPdf.name,
+        sizeMb: Math.round((mergedPdf.size / 1024 / 1024) * 10) / 10,
+        pages: imgs.length,
+        filePages: imgs.length,
+        pageNote: `Đã gộp ${imgs.length} ảnh thành 1 tài liệu PDF`,
+        nativeSize: "Chưa nhận diện",
+        kind: "pdf",
+        previewUrl: URL.createObjectURL(mergedPdf),
+        rawFile: mergedPdf,
+        config: { ...imgs[0].config, finishing: [...imgs[0].config.finishing] },
+      };
+      commitFiles(
+        [mergedItem, ...latestFilesRef.current.filter((x) => !mergedIds.has(x.id))],
+        mergedItem.id,
+      );
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : "Không thể gộp ảnh thành PDF.";
+    }
   };
 
   const handleLoadSamples = (): AddFilesResult => {
@@ -126,6 +273,7 @@ export function OrderIntake() {
     const added: OrderFile[] = accepted.map((s) => ({
       ...s,
       id: `sample-${capturedSession}-${++fileSeqRef.current}`,
+      filePages: s.pages,
       config: { ...s.config, finishing: [...s.config.finishing] },
     }));
     commitFiles([...current, ...added], added[0].id);
@@ -204,6 +352,7 @@ export function OrderIntake() {
             onSelect={(id) => patch({ selectedId: id })}
             onAddFiles={handleAddFiles}
             onLoadSamples={handleLoadSamples}
+            onMergeImages={handleMergeImages}
             onPatchFile={handlePatchFile}
             onRemoveFile={handleRemoveFile}
           />
@@ -235,6 +384,12 @@ export function OrderIntake() {
           hasCustomer={!!customer}
           deposit={paidDeposit}
           onDepositChange={(v) => patch({ deposit: Math.max(0, v) })}
+          pickupSlot={effectiveSlot}
+          onPickupSlotChange={(s) => patch({ pickupSlot: s })}
+          pickupTime={effectiveTime}
+          onPickupTimeChange={(t) => patch({ pickupTime: t })}
+          disabledTimes={pastTimes}
+          todayClosed={todayFull}
           note={note}
           onNoteChange={(v) => patch({ note: v })}
           canSubmit={canSubmit}
@@ -281,6 +436,7 @@ export function OrderIntake() {
               items: matches.map(({ file: f, material }, i) => ({
                 name: f.name,
                 pages: f.pages,
+                range: f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : undefined,
                 copies: f.config.copies,
                 size: f.config.size,
                 color: f.config.color === "color",
@@ -296,7 +452,10 @@ export function OrderIntake() {
                 ? { deposit: paidDeposit, depositState: "confirmed" as const, depositAt: t }
                 : {}),
               step: 2,
-              eta: `Hôm nay lúc ${p2(Math.min(18, n.getHours() + 2))}:00`,
+              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              dueAt: buildPickupDueAt(effectiveSlot, effectiveTime, n),
+              pickupSlot: effectiveSlot,
+              pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [t, t, t],
             });

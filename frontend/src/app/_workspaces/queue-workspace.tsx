@@ -29,14 +29,33 @@ function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
   );
 }
 
+/** Định dạng ISO timestamptz thành "dd/MM HH:mm" theo giờ Việt Nam */
+function formatDueStamp(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const pickPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${pickPart("day")}/${pickPart("month")} ${pickPart("hour")}:${pickPart("minute")}`;
+}
+
 /** Đơn khách đặt online thành lệnh chờ in trong hàng đợi */
 function toJob(o: TrackedOrder): QueueJob {
   const at = o.times?.[0] ?? "";
-  // Hạn giao theo lựa chọn của khách: trong hôm nay thì trước giờ đóng cửa, ngày mai thì trước 12:00
+  // Ưu tiên dueAt chuẩn ISO (#173); fallback sang phân tích chuỗi eta với đơn cũ
+  const isoDue = formatDueStamp(o.dueAt);
   const [d, m] = at.split(" ")[0]?.split("/").map(Number) ?? [];
   const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta.startsWith("Ngày mai") ? 1 : 0));
   const pad = (n: number) => String(n).padStart(2, "0");
-  const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
+  const fallbackDue = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
+  const due = isoDue ?? (at ? fallbackDue : "");
   return {
     id: `web-${o.code}`,
     code: o.code,
@@ -55,7 +74,7 @@ function toJob(o: TrackedOrder): QueueJob {
       label,
     })),
     createdAt: at,
-    dueAt: at ? due : "",
+    dueAt: due,
   };
 }
 
