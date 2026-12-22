@@ -14,9 +14,11 @@ const lowLabel: Record<StockKind, string> = {
 export function StockAlerts({
   items,
   onReceive,
+  onAcknowledge,
 }: {
   items: StockItem[];
   onReceive: (code: string) => void;
+  onAcknowledge?: (item: StockItem) => void;
 }) {
   const low = items.filter((i) => stockLevel(i) !== "ok");
   return (
@@ -57,6 +59,11 @@ export function StockAlerts({
               >
                 {critical ? "Cần nhập gấp" : lowLabel[i.kind]}
               </span>
+              {i.alertStatus === "acknowledged" && (
+                <span className="ml-2 inline-block rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                  Đã tiếp nhận
+                </span>
+              )}
               <h3 className={cn("mt-3 pr-16 text-lg leading-tight font-bold sm:pr-20 sm:text-xl", critical && "text-red-900")}>
                 {i.name}
               </h3>
@@ -72,17 +79,28 @@ export function StockAlerts({
                       : `${i.unit.toLowerCase()} còn lại`}
                   </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onReceive(i.code)}
-                  className={cn(
-                    "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
-                    critical ? "bg-red-700 hover:bg-red-800" : "bg-primary hover:opacity-90",
+                <div className="flex flex-wrap items-center gap-2">
+                  {onAcknowledge && i.alertId && i.alertStatus === "open" && (
+                    <button
+                      type="button"
+                      onClick={() => onAcknowledge(i)}
+                      className="inline-flex min-h-10 shrink-0 items-center rounded-lg bg-card px-3 text-xs font-semibold text-foreground ring-1 ring-border hover:bg-muted"
+                    >
+                      Tiếp nhận
+                    </button>
                   )}
-                >
-                  <Plus className="size-4" />
-                  {critical ? "Nhập ngay" : "Nhập kho"}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onReceive(i.code)}
+                    className={cn(
+                      "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
+                      critical ? "bg-red-700 hover:bg-red-800" : "bg-primary hover:opacity-90",
+                    )}
+                  >
+                    <Plus className="size-4" />
+                    {critical ? "Nhập ngay" : "Nhập kho"}
+                  </button>
+                </div>
               </div>
               {i.levelPct !== undefined && (
                 <div

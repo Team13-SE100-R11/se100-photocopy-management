@@ -1,17 +1,27 @@
 "use client";
 
-import { Banknote, CheckCircle2, Package, Wallet } from "lucide-react";
+import { Banknote, CheckCircle2, Package, Plus, Wallet } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { orderRepository } from "@/modules/orders/repositories";
+import {
+  acknowledgeStockAlertAction,
+  createStockReceiptAction,
+  listInventoryStateAction,
+  upsertSupplierAction,
+  upsertSupplyAction,
+} from "@/modules/inventory/actions";
 import {
   ReceiveDialog,
   StockAlerts,
   StockOverview,
   StockTable,
+  SupplyDialog,
 } from "@/modules/inventory/components";
+import type { StockItem, SupplierRecord, SupplierUpsertInput, SupplyUpsertInput } from "@/modules/inventory/dto";
 import { stockRepository } from "@/modules/inventory/repositories";
 import { nextReceiptCode, stockLevel } from "@/modules/inventory/services";
 import { PaymentDialog, SettlementTable } from "@/modules/pricing/components";
@@ -22,25 +32,119 @@ type Tab = "stock" | "settlement";
 /** view "payments": nhân viên chỉ thấy thanh toán & giao nhận, không có kho vật tư */
 export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payments" }) {
   const paymentsOnly = view === "payments";
+  const liveInventory = isLive("inventory") && !paymentsOnly;
   const [tabState, setTab] = useState<Tab>("stock");
   const tab: Tab = paymentsOnly ? "settlement" : tabState;
-  const [stock, setStock] = useState(() => stockRepository.list());
+  const [stock, setStock] = useState<StockItem[]>(() => (liveInventory ? [] : stockRepository.list()));
+  const [liveSuppliers, setLiveSuppliers] = useState<SupplierRecord[]>([]);
   const [settlements, setSettlements] = useState(() => settlementRepository.list());
   const [dialog, setDialog] = useState<{ open: boolean; codes: string[]; n: number }>({
     open: false,
-    codes: [stockRepository.list()[0].code],
+    codes: stockRepository.list()[0] ? [stockRepository.list()[0].code] : [],
+    n: 0,
+  });
+  const [crudDialog, setCrudDialog] = useState<{ open: boolean; mode: "supply" | "supplier"; n: number }>({
+    open: false,
+    mode: "supply",
     n: 0,
   });
   const [receiptSeq, setReceiptSeq] = useState(7);
   const [message, setMessage] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pay, setPay] = useState<{ code: string | null; n: number }>({ code: null, n: 0 });
+
+  const reloadInventory = useCallback(async () => {
+    if (!liveInventory) return;
+    const res = await listInventoryStateAction();
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    setStock(res.data.supplies);
+    setLiveSuppliers(res.data.suppliers);
+  }, [liveInventory]);
+
+  useEffect(() => {
+    if (!liveInventory) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await listInventoryStateAction();
+      if (cancelled) return;
+      if (!res.ok) {
+        setErrorMsg(res.error);
+        return;
+      }
+      setStock(res.data.supplies);
+      setLiveSuppliers(res.data.suppliers);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [liveInventory]);
 
   const pending = settlements.filter((s) => s.handover !== "done").length;
   // Nút chung: gợi ý nhập các vật tư đang thấp; nút theo dòng: chỉ vật tư đó
   const openReceive = (code?: string) => {
+    if (!stock.length) {
+      setErrorMsg("Chưa có vật tư nào trong kho. Hãy thêm vật tư trước.");
+      return;
+    }
     const low = stock.filter((i) => stockLevel(i) !== "ok").map((i) => i.code);
     const codes = code ? [code] : low.length ? low : [stock[0].code];
     setDialog((d) => ({ open: true, codes, n: d.n + 1 }));
+  };
+
+  const handleAcknowledge = async (item: StockItem) => {
+    if (!liveInventory || !item.alertId) return;
+    setErrorMsg(null);
+    const res = await acknowledgeStockAlertAction(item.alertId);
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    setMessage(`Đã tiếp nhận cảnh báo tồn thấp cho ${item.name}.`);
+    await reloadInventory();
+  };
+
+  const handleSaveSupply = async (input: SupplyUpsertInput) => {
+    setErrorMsg(null);
+    if (liveInventory) {
+      const res = await upsertSupplyAction(input);
+      if (!res.ok) throw new Error(res.error);
+      setMessage(`Đã lưu vật tư ${input.code} – ${input.name}.`);
+      await reloadInventory();
+      return;
+    }
+    setStock((st) => [
+      {
+        code: input.code,
+        name: input.name,
+        unit: input.unit,
+        kind: input.kind,
+        opening: input.initialQty ?? 0,
+        received: 0,
+        issued: 0,
+        minLevel: input.minLevel,
+        maxLevel: input.maxLevel,
+        alertEnabled: input.alertEnabled,
+        receiveUnit: { label: input.receiveUnitLabel, factor: input.receiveFactor },
+        unitCost: input.unitCost,
+      },
+      ...st,
+    ]);
+    setMessage(`Đã thêm vật tư ${input.code} – ${input.name}.`);
+  };
+
+  const handleSaveSupplier = async (input: SupplierUpsertInput) => {
+    setErrorMsg(null);
+    if (liveInventory) {
+      const res = await upsertSupplierAction(input);
+      if (!res.ok) throw new Error(res.error);
+      setMessage(`Đã lưu nhà cung cấp ${res.data.name}.`);
+      await reloadInventory();
+      return;
+    }
+    setMessage(`Đã ghi nhận nhà cung cấp ${input.name} (chế độ dữ liệu mẫu).`);
   };
 
   const tabCls = (active: boolean) =>
@@ -87,6 +191,11 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
         </div>
       )}
 
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
       {message && (
         <div
           role="status"
@@ -99,8 +208,30 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
 
       {tab === "stock" ? (
         <>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setCrudDialog((d) => ({ open: true, mode: "supplier", n: d.n + 1 }))}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-card px-3.5 text-sm font-medium ring-1 ring-border hover:bg-muted"
+            >
+              <Plus className="size-4" />
+              Thêm nhà cung cấp
+            </button>
+            <button
+              type="button"
+              onClick={() => setCrudDialog((d) => ({ open: true, mode: "supply", n: d.n + 1 }))}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:opacity-90"
+            >
+              <Plus className="size-4" />
+              Thêm vật tư
+            </button>
+          </div>
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <StockAlerts items={stock} onReceive={openReceive} />
+            <StockAlerts
+              items={stock}
+              onReceive={openReceive}
+              onAcknowledge={liveInventory ? (it) => void handleAcknowledge(it) : undefined}
+            />
             <div className="xl:pt-10">
               <StockOverview items={stock} onReceive={() => openReceive()} />
             </div>
@@ -140,10 +271,34 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
         key={dialog.n}
         open={dialog.open}
         items={stock}
+        suppliers={liveInventory ? liveSuppliers.map((s) => s.name) : undefined}
         initialCodes={dialog.codes}
         receiptCode={nextReceiptCode(receiptSeq)}
         onClose={() => setDialog((d) => ({ ...d, open: false }))}
-        onSubmit={(r) => {
+        onSubmit={async (r) => {
+          setErrorMsg(null);
+          if (liveInventory) {
+            const supplier = liveSuppliers.find((s) => s.name === r.supplier);
+            if (!supplier) {
+              setErrorMsg("Chưa chọn nhà cung cấp hợp lệ trong cơ sở dữ liệu.");
+              return;
+            }
+            const supplyIdByCode: Record<string, string> = {};
+            for (const it of stock) {
+              if (it.id) supplyIdByCode[it.code] = it.id;
+            }
+            const res = await createStockReceiptAction(r, supplier.id, supplyIdByCode);
+            if (!res.ok) {
+              setErrorMsg(res.error);
+              return;
+            }
+            setReceiptSeq((n) => n + 1);
+            setDialog((d) => ({ ...d, open: false }));
+            setMessage(`Đã lưu phiếu nhập ${res.data.receiptCode} (${formatVnd(res.data.totalAmount)}) từ ${r.supplier}.`);
+            await reloadInventory();
+            return;
+          }
+
           setStock((st) =>
             st.map((i) => {
               const line = r.lines.filter((l) => l.code === i.code);
@@ -163,6 +318,15 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
             `Đã lập phiếu ${r.receiptCode}: nhập ${r.lines.length} hạng mục từ ${r.supplier}.`,
           );
         }}
+      />
+
+      <SupplyDialog
+        key={`crud-${crudDialog.n}`}
+        open={crudDialog.open}
+        mode={crudDialog.mode}
+        onClose={() => setCrudDialog((d) => ({ ...d, open: false }))}
+        onSaveSupply={handleSaveSupply}
+        onSaveSupplier={handleSaveSupplier}
       />
     </>
   );

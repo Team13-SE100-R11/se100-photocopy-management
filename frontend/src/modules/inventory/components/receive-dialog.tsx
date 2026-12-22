@@ -37,18 +37,21 @@ const num = (n: number) => n.toLocaleString("vi-VN");
 
 function ReceiptForm({
   items,
+  suppliers: suppliersProp,
   initialCodes,
   receiptCode,
   onClose,
   onSubmit,
 }: {
   items: StockItem[];
+  suppliers?: string[];
   initialCodes: string[];
   receiptCode: string;
   onClose: () => void;
   onSubmit: (v: ReceiptInput) => void;
 }) {
-  const suppliers = useMemo(() => stockRepository.listSuppliers(), []);
+  const defaultSuppliers = useMemo(() => stockRepository.listSuppliers(), []);
+  const suppliers = suppliersProp?.length ? suppliersProp : defaultSuppliers;
   const byCode = (code: string) => items.find((i) => i.code === code)!;
   const [openedAt] = useState(() => new Date());
   const [lines, setLines] = useState<Line[]>(() =>
@@ -520,6 +523,7 @@ function ReceiptForm({
 export function ReceiveDialog({
   open,
   items,
+  suppliers,
   initialCodes,
   receiptCode,
   onClose,
@@ -527,6 +531,7 @@ export function ReceiveDialog({
 }: {
   open: boolean;
   items: StockItem[];
+  suppliers?: string[];
   initialCodes: string[];
   receiptCode: string;
   onClose: () => void;
@@ -551,7 +556,7 @@ export function ReceiveDialog({
       )}
     >
       {open && (
-        <ReceiptForm items={items} initialCodes={initialCodes} receiptCode={receiptCode} onClose={onClose} onSubmit={onSubmit} />
+        <ReceiptForm items={items} suppliers={suppliers} initialCodes={initialCodes} receiptCode={receiptCode} onClose={onClose} onSubmit={onSubmit} />
       )}
     </dialog>
   );

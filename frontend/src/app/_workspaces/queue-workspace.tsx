@@ -15,6 +15,8 @@ import {
 } from "@/modules/printers/components";
 import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
+import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
+import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
 import { transitionOrderAction } from "@/modules/orders/actions";
 import { orderRepository } from "@/modules/orders/repositories";
 import { canCancelOrder, canPauseOrder, type TrackedOrder } from "@/modules/orders/services";
@@ -189,6 +191,28 @@ export function QueueWorkspace() {
       kcsBy: job.finishing.length ? "Chưa phân công" : undefined,
       summary: job.finishing.length ? undefined : (job.quantityLabel ?? "Đã in xong"),
     });
+    // Móc trừ kho tự động theo định mức giấy khi phân hệ inventory bật Supabase (#109)
+    if (isLive("inventory")) {
+      const isA3 = /A3/i.test(job.paperLabel ?? "");
+      const supplyCode = isA3 ? "VT-A3-IK70" : "VT-A4-DA80";
+      const sides: 1 | 2 = /1 mặt/i.test(job.paperLabel ?? "") ? 1 : 2;
+      const reams = pagesToReams(job.total ?? 1, sides);
+      void deductSupplyForPrintAction({
+        supplyCode,
+        quantity: reams,
+        movementType: "print_out",
+        idempotencyKey: buildPrintDeductionKey(job.code, supplyCode, "finish"),
+        note: `Trừ giấy tự động cho lệnh ${job.code}`,
+      }).then((res) => {
+        if (res.ok) {
+          setMessage(
+            `${job.code} đã in xong. Đã trừ ${reams} ram ${supplyCode} (tồn còn ${res.data.qty_after}).`,
+          );
+        } else {
+          setMessage(`${job.code} đã in xong (chưa trừ kho tự động: ${res.error}).`);
+        }
+      });
+    }
   };
 
   const stateLabel = (p: PrinterUnit) =>
