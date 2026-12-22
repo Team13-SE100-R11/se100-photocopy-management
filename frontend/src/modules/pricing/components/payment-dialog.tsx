@@ -35,7 +35,7 @@ export function PaymentDialog({
 }: {
   row: SettlementRow | null;
   onClose: () => void;
-  onConfirm: (v: { code: string; method: PayMethod; invoice: boolean }) => void;
+  onConfirm: (v: { code: string; method: PayMethod; invoice: boolean; txnId?: string }) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [method, setMethod] = useState<PayMethod>("qr");
@@ -304,7 +304,7 @@ export function PaymentDialog({
                 <button
                   type="button"
                   disabled={!canConfirm}
-                  onClick={() => onConfirm({ code: row.code, method, invoice })}
+                  onClick={() => onConfirm({ code: row.code, method, invoice, txnId: method === "qr" ? txn.trim() : undefined })}
                   className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check className="size-5" />

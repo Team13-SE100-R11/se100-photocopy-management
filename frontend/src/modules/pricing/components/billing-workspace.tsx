@@ -6,11 +6,21 @@ import { PageHero } from "@/components/layout/page-hero";
 import { ResponsiveTable } from "@/components/responsive/responsive-table";
 import { Field, Notice, Panel, Pill, Tabs, btnDanger, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, Ban, CheckCircle2, FilePlus2, Printer, ReceiptText, Search, Undo2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  approveRefundAction,
+  createRefundAction,
+  issueInvoiceAction,
+  listBillingWorkspaceAction,
+  listInvoicesAction,
+  rejectRefundAction,
+  replaceInvoiceAction,
+} from "../actions";
+import type { BillingOrder, InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
 import { billingRepository } from "../repositories";
 import { BILLING_DEMO_TIME, filterInvoices } from "../services";
 
@@ -39,7 +49,10 @@ function nextRefundCode(refunds: RefundRecord[]) {
 }
 
 export function BillingWorkspace({ role }: { role: Role }) {
-  const billingOrders = useMemo(() => billingRepository.listOrders(), []);
+  const livePricing = isLive("pricing");
+  const mockOrders = useMemo(() => (livePricing ? [] : billingRepository.listOrders()), [livePricing]);
+  const [liveOrders, setLiveOrders] = useState<BillingOrder[]>([]);
+  const billingOrders = livePricing ? liveOrders : mockOrders;
   const paidOrders = useMemo(() => billingOrders.filter((x) => x.paid >= x.total), [billingOrders]);
 
   const [tab, setTab] = useState<"refund" | "invoice">("refund");
@@ -47,11 +60,11 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
 
   // --- hoàn tiền ---
-  const [refunds, setRefunds] = useState<RefundRecord[]>(() => billingRepository.listRefunds());
+  const [refunds, setRefunds] = useState<RefundRecord[]>(() => (livePricing ? [] : billingRepository.listRefunds()));
   const [rfQuery, setRfQuery] = useState("");
   const [rfStatus, setRfStatus] = useState<"all" | RefundStatus>("all");
   const [form, setForm] = useState(() => ({
-    order: billingOrders[0]?.code ?? "",
+    order: mockOrders[0]?.code ?? "",
     situation: "cancelPrinting" as RefundSituation,
     printed: 40,
     finishing: 0,
@@ -62,6 +75,42 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const [txn, setTxn] = useState("");
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>(() => (livePricing ? [] : billingRepository.listInvoices()));
+  const [confirmNode, ask] = useConfirm();
+
+  const reloadBilling = useCallback(async () => {
+    if (!livePricing) return;
+    const res = await listBillingWorkspaceAction();
+    if (!res.ok) {
+      setMessage({ text: res.error, tone: "error" });
+      return;
+    }
+    setLiveOrders(res.data.orders);
+    setRefunds(res.data.refunds);
+    setInvoices(res.data.invoices);
+    setForm((prev) => (prev.order ? prev : { ...prev, order: res.data.orders[0]?.code ?? "" }));
+  }, [livePricing]);
+
+  useEffect(() => {
+    if (!livePricing) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await listBillingWorkspaceAction();
+      if (cancelled) return;
+      if (!res.ok) {
+        setMessage({ text: res.error, tone: "error" });
+        return;
+      }
+      setLiveOrders(res.data.orders);
+      setRefunds(res.data.refunds);
+      setInvoices(res.data.invoices);
+      setForm((prev) => (prev.order ? prev : { ...prev, order: res.data.orders[0]?.code ?? "" }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [livePricing]);
 
   const o = billingOrders.find((x) => x.code === form.order) ?? billingOrders[0];
 
@@ -87,8 +136,30 @@ export function BillingWorkspace({ role }: { role: Role }) {
     return { amount: clamped, basis, raw: amount };
   }, [form, o]);
 
-  const submitRefund = () => {
+  const submitRefund = async () => {
     if (!o || calc.amount <= 0) return;
+    if (livePricing) {
+      if (!o.id) return;
+      const res = await createRefundAction({
+        orderId: o.id,
+        amount: calc.amount,
+        reason: `${situationLabel[form.situation]}: ${calc.basis}`,
+      });
+      if (!res.ok) {
+        setMessage({ text: res.error, tone: "error" });
+        return;
+      }
+      setMessage({
+        text:
+          calc.amount > STAFF_LIMIT
+            ? `Đã tạo yêu cầu ${res.data.id} (${formatVnd(calc.amount)}). Số tiền trên ${formatVnd(STAFF_LIMIT)} nên chờ Admin duyệt.`
+            : `Đã tạo yêu cầu ${res.data.id} (${formatVnd(calc.amount)}), nhân viên duyệt được.`,
+        tone: "success",
+      });
+      await reloadBilling();
+      return;
+    }
+
     const id = nextRefundCode(refunds);
     setRefunds((rs) => [
       {
@@ -129,9 +200,6 @@ export function BillingWorkspace({ role }: { role: Role }) {
     setTxn("");
   };
 
-  const [invoices, setInvoices] = useState<InvoiceRecord[]>(() => billingRepository.listInvoices());
-  const [confirmNode, ask] = useConfirm();
-
   const approve = (r: RefundRecord) => {
     if (txn.trim().length < 5 || !canApprove(r)) return;
     ask({
@@ -143,13 +211,27 @@ export function BillingWorkspace({ role }: { role: Role }) {
         "Doanh thu của ca hiện tại giảm tương ứng.",
       ],
       confirmLabel: "Xác nhận hoàn tiền",
-      onConfirm: () => doApprove(r),
+      onConfirm: () => { void doApprove(r); },
     });
   };
 
-  const doApprove = (r: RefundRecord) => {
+  const doApprove = async (r: RefundRecord) => {
     if (!canApprove(r)) return;
     const cleanTxn = txn.trim();
+    if (livePricing) {
+      if (!r.dbId) return;
+      const res = await approveRefundAction(r.dbId, cleanTxn);
+      if (!res.ok) {
+        setMessage({ text: res.error, tone: "error" });
+        return;
+      }
+      setMessage({ text: `Đã hoàn ${formatVnd(r.amount)} cho ${r.customer} và lập hóa đơn điều chỉnh.`, tone: "success" });
+      setApproving(null);
+      setTxn("");
+      await reloadBilling();
+      return;
+    }
+
     if (refunds.some((x) => x.txnId === cleanTxn)) {
       setMessage({ text: "Mã giao dịch này đã được ghi nhận cho khoản hoàn khác.", tone: "error" });
       return;
@@ -174,8 +256,22 @@ export function BillingWorkspace({ role }: { role: Role }) {
     setTxn("");
   };
 
-  const reject = (r: RefundRecord) => {
+  const reject = async (r: RefundRecord) => {
     if (rejectReason.trim().length < 5) return;
+    if (livePricing) {
+      if (!r.dbId) return;
+      const res = await rejectRefundAction(r.dbId, rejectReason.trim());
+      if (!res.ok) {
+        setMessage({ text: res.error, tone: "error" });
+        return;
+      }
+      setMessage({ text: `Đã từ chối yêu cầu ${r.id}.`, tone: "warn" });
+      setRejecting(null);
+      setRejectReason("");
+      await reloadBilling();
+      return;
+    }
+
     setRefunds((rs) => rs.map((x) => (x.id === r.id ? { ...x, status: "rejected", handledBy: actor, note: rejectReason.trim() } : x)));
     setMessage({ text: `Đã từ chối yêu cầu ${r.id}.`, tone: "warn" });
     setRejecting(null);
@@ -195,7 +291,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
   const [invStatus, setInvStatus] = useState<"all" | InvoiceStatus>("all");
   const [cancelReason, setCancelReason] = useState("");
 
-  const issue = () => {
+  const issue = async () => {
     if (!inv.order) return;
     const tax = inv.taxCode.replace(/\s|-/g, "");
     if (!inv.buyer.trim() || !/^\d{10}(\d{3})?$/.test(tax)) {
@@ -203,6 +299,27 @@ export function BillingWorkspace({ role }: { role: Role }) {
       return;
     }
     setInvError(null);
+    if (livePricing) {
+      const targetOrder = paidOrders.find((x) => x.code === inv.order);
+      if (!targetOrder?.id) {
+        setInvError("Không tìm thấy đơn hàng đã thu đủ tiền.");
+        return;
+      }
+      const res = await issueInvoiceAction({
+        orderId: targetOrder.id,
+        buyerName: inv.buyer.trim(),
+        taxCode: tax,
+      });
+      if (!res.ok) {
+        setInvError(res.error);
+        return;
+      }
+      setMessage({ text: `Đã xuất hóa đơn công ty cho đơn ${inv.order} (${formatVnd(res.data.total)}).`, tone: "success" });
+      setInv({ ...inv, buyer: "", taxCode: "" });
+      await reloadBilling();
+      return;
+    }
+
     setInvoices((is) => [
       {
         id: `i${Date.now()}`,
@@ -225,8 +342,21 @@ export function BillingWorkspace({ role }: { role: Role }) {
     setCancelReason("");
   };
 
-  const replaceInvoice = (i: InvoiceRecord) => {
+  const replaceInvoice = async (i: InvoiceRecord) => {
     if (cancelReason.trim().length < 5) return;
+    if (livePricing) {
+      const res = await replaceInvoiceAction(i.id, cancelReason.trim());
+      if (!res.ok) {
+        setMessage({ text: res.error, tone: "error" });
+        return;
+      }
+      setMessage({ text: `Đã hủy ${i.no} và lập hóa đơn thay thế. Hóa đơn cũ được giữ lại, không xóa.`, tone: "success" });
+      setCancelling(null);
+      setCancelReason("");
+      await reloadBilling();
+      return;
+    }
+
     setInvoices((is) => [
       {
         id: `i${Date.now()}`,
@@ -286,9 +416,23 @@ export function BillingWorkspace({ role }: { role: Role }) {
     [refunds, rfStatus, rfQuery],
   );
 
+  useEffect(() => {
+    if (!livePricing) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      void listInvoicesAction({ query: invQuery, status: invStatus }).then((res) => {
+        if (!cancelled && res.ok) setInvoices(res.data);
+      });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [livePricing, invQuery, invStatus]);
+
   const filteredInvoices = useMemo(
-    () => filterInvoices(invoices, { query: invQuery, status: invStatus }),
-    [invoices, invStatus, invQuery],
+    () => (livePricing ? invoices : filterInvoices(invoices, { query: invQuery, status: invStatus })),
+    [livePricing, invoices, invStatus, invQuery],
   );
 
   return (

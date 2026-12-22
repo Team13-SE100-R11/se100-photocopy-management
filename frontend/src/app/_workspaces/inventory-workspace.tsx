@@ -24,8 +24,16 @@ import {
 import type { StockItem, SupplierRecord, SupplierUpsertInput, SupplyUpsertInput } from "@/modules/inventory/dto";
 import { stockRepository } from "@/modules/inventory/repositories";
 import { nextReceiptCode, stockLevel } from "@/modules/inventory/services";
+import {
+  confirmDepositPaymentAction,
+  issueInvoiceAction,
+  listSettlementsAction,
+  recordPaymentAction,
+} from "@/modules/pricing/actions";
 import { PaymentDialog, SettlementTable } from "@/modules/pricing/components";
+import type { SettlementRow } from "@/modules/pricing/dto";
 import { settlementRepository } from "@/modules/pricing/repositories";
+import type { PendingDepositRow } from "@/modules/pricing/repositories/supabase";
 
 type Tab = "stock" | "settlement";
 
@@ -33,11 +41,13 @@ type Tab = "stock" | "settlement";
 export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payments" }) {
   const paymentsOnly = view === "payments";
   const liveInventory = isLive("inventory") && !paymentsOnly;
+  const livePricing = isLive("pricing");
   const [tabState, setTab] = useState<Tab>("stock");
   const tab: Tab = paymentsOnly ? "settlement" : tabState;
   const [stock, setStock] = useState<StockItem[]>(() => (liveInventory ? [] : stockRepository.list()));
   const [liveSuppliers, setLiveSuppliers] = useState<SupplierRecord[]>([]);
-  const [settlements, setSettlements] = useState(() => settlementRepository.list());
+  const [settlements, setSettlements] = useState<SettlementRow[]>(() => (livePricing ? [] : settlementRepository.list()));
+  const [pendingDeposits, setPendingDeposits] = useState<PendingDepositRow[]>([]);
   const [dialog, setDialog] = useState<{ open: boolean; codes: string[]; n: number }>({
     open: false,
     codes: stockRepository.list()[0] ? [stockRepository.list()[0].code] : [],
@@ -81,6 +91,35 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
       cancelled = true;
     };
   }, [liveInventory]);
+
+  const reloadSettlements = useCallback(async () => {
+    if (!livePricing) return;
+    const res = await listSettlementsAction();
+    if (!res.ok) {
+      setErrorMsg(res.error);
+      return;
+    }
+    setSettlements(res.data.settlements);
+    setPendingDeposits(res.data.pendingDeposits);
+  }, [livePricing]);
+
+  useEffect(() => {
+    if (!livePricing) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await listSettlementsAction();
+      if (cancelled) return;
+      if (!res.ok) {
+        setErrorMsg(res.error);
+        return;
+      }
+      setSettlements(res.data.settlements);
+      setPendingDeposits(res.data.pendingDeposits);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [livePricing]);
 
   const pending = settlements.filter((s) => s.handover !== "done").length;
   // Nút chung: gợi ý nhập các vật tư đang thấp; nút theo dòng: chỉ vật tư đó
@@ -240,7 +279,28 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
         </>
       ) : (
         <>
-          <DepositQueue onDone={setMessage} />
+          <DepositQueue
+            liveDeposits={livePricing ? pendingDeposits : undefined}
+            onConfirmLive={
+              livePricing
+                ? async (d, txnId) => {
+                    setErrorMsg(null);
+                    const res = await confirmDepositPaymentAction({
+                      orderId: d.orderId,
+                      amount: d.deposit,
+                      externalTxnId: txnId,
+                    });
+                    if (!res.ok) {
+                      setErrorMsg(res.error);
+                      return;
+                    }
+                    setMessage(`${d.code}: đã xác nhận nhận cọc ${formatVnd(d.deposit)}, đơn đã vào hàng đợi in.`);
+                    await reloadSettlements();
+                  }
+                : undefined
+            }
+            onDone={setMessage}
+          />
           <SettlementTable
             rows={settlements}
             onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
@@ -256,7 +316,43 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
         key={`pay-${pay.n}`}
         row={settlements.find((r) => r.code === pay.code) ?? null}
         onClose={() => setPay((p) => ({ ...p, code: null }))}
-        onConfirm={({ code, method, invoice }) => {
+        onConfirm={async ({ code, method, invoice, txnId }) => {
+          setErrorMsg(null);
+          if (livePricing) {
+            const target = settlements.find((r) => r.code === code);
+            if (!target?.id) return;
+            const remaining = Math.max(0, target.total - target.paid);
+            const res = await recordPaymentAction({
+              orderId: target.id,
+              kind: target.paid > 0 ? "balance" : "full",
+              method: method === "cash" ? "cash" : "bank_transfer",
+              amount: remaining,
+              externalTxnId: txnId,
+              note: invoice ? "Khách yêu cầu xuất hóa đơn VAT" : undefined,
+            });
+            if (!res.ok) {
+              setErrorMsg(res.error);
+              return;
+            }
+            let invSuffix = "";
+            if (invoice && target.detail?.taxCode) {
+              const invRes = await issueInvoiceAction({
+                orderId: target.id,
+                buyerName: target.customer,
+                taxCode: target.detail.taxCode,
+              });
+              invSuffix = invRes.ok ? `, đã xuất hóa đơn ${invRes.data.no}` : `, chưa xuất hóa đơn (${invRes.error})`;
+            } else if (invoice) {
+              invSuffix = ", đã ghi nhận yêu cầu xuất hóa đơn VAT";
+            }
+            setPay((p) => ({ ...p, code: null }));
+            setMessage(
+              `${code}: đã ghi nhận thu đủ tiền (${method === "cash" ? "tiền mặt" : "chuyển khoản"})${invSuffix}.`,
+            );
+            await reloadSettlements();
+            return;
+          }
+
           setSettlements((rs) =>
             rs.map((r) => (r.code === code ? { ...r, paid: r.total } : r)),
           );
@@ -333,13 +429,41 @@ export function InventoryWorkspace({ view = "full" }: { view?: "full" | "payment
 }
 
 /** Tiền cọc khách báo đã chuyển: nhân viên đối chiếu tài khoản ngân hàng, nhập mã giao dịch rồi xác nhận để đơn vào hàng đợi in */
-function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
+function DepositQueue({
+  liveDeposits,
+  onConfirmLive,
+  onDone,
+}: {
+  liveDeposits?: PendingDepositRow[];
+  onConfirmLive?: (row: PendingDepositRow, txnId: string) => Promise<void>;
+  onDone: (m: string) => void;
+}) {
   const saved = useSyncExternalStore(
     orderRepository.subscribe,
     orderRepository.getSavedSnapshot,
     orderRepository.getServerSavedSnapshot,
   );
-  const rows = saved.filter((o) => o.deposit && o.depositState !== "confirmed" && o.copyright !== "rejected");
+  const rows = liveDeposits
+    ? liveDeposits.map((d) => ({
+        code: d.code,
+        customer: d.customer,
+        phone: d.phone,
+        deposit: d.deposit,
+        depositState: d.depositState,
+        depositAt: d.depositAt,
+        raw: d,
+      }))
+    : saved
+        .filter((o) => o.deposit && o.depositState !== "confirmed" && o.copyright !== "rejected")
+        .map((o) => ({
+          code: o.code,
+          customer: o.customer ?? "",
+          phone: o.phone ?? "",
+          deposit: o.deposit ?? 0,
+          depositState: o.depositState ?? "unpaid",
+          depositAt: o.depositAt,
+          raw: undefined as PendingDepositRow | undefined,
+        }));
   const [txn, setTxn] = useState<Record<string, string>>({});
   if (!rows.length) return null;
   return (
@@ -355,7 +479,7 @@ function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
                 <p className="text-muted-foreground">{o.customer} • {o.phone}</p>
               </div>
               <div className="flex items-center justify-between sm:block sm:text-right">
-                <p className="font-bold tabular-nums">{formatVnd(o.deposit ?? 0)}</p>
+                <p className="font-bold tabular-nums">{formatVnd(o.deposit)}</p>
                 <p className={o.depositState === "reported" ? "text-xs font-medium text-amber-700" : "text-xs text-muted-foreground"}>
                   {o.depositState === "reported" ? `Khách báo đã chuyển ${o.depositAt ?? ""}` : "Khách chưa chuyển"}
                 </p>
@@ -371,8 +495,12 @@ function DepositQueue({ onDone }: { onDone: (m: string) => void }) {
                 type="button"
                 disabled={v.trim().length < 6}
                 onClick={() => {
+                  if (o.raw && onConfirmLive) {
+                    void onConfirmLive(o.raw, v.trim());
+                    return;
+                  }
                   orderRepository.updateDepositState(o.code, "confirmed", v.trim());
-                  onDone(`${o.code}: đã xác nhận nhận cọc ${formatVnd(o.deposit ?? 0)}, đơn đã vào hàng đợi in.`);
+                  onDone(`${o.code}: đã xác nhận nhận cọc ${formatVnd(o.deposit)}, đơn đã vào hàng đợi in.`);
                 }}
                 className="min-h-10 w-full rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 sm:w-auto"
               >
