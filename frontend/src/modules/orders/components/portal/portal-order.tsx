@@ -1,5 +1,6 @@
 "use client";
 
+import { type AddressValue, emptyAddress, formatAddress } from "@/components/address/address-input";
 import { CheckCircle2, Clock, Home, Wifi } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -7,7 +8,7 @@ import { formatVnd } from "@/lib/format";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
 import { initialPrinters } from "@/modules/printers/services";
-import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
+import type { DeliverySlot, PortalConfig, PortalFile, ReceiveMethod } from "../../dto/portal";
 import {
   computePortalQuote,
   DEPOSIT_PCT,
@@ -46,6 +47,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [files, setFiles] = useState<PortalFile[]>(samplePortalFiles);
   const [activeId, setActiveId] = useState<string | null>(samplePortalFiles[0].id);
   const [sync, setSync] = useState(false);
+  const [method, setMethod] = useState<ReceiveMethod>("pickup");
+  const [address, setAddress] = useState<AddressValue>(emptyAddress);
   const [slot, setSlot] = useState<DeliverySlot>("today");
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
@@ -86,7 +89,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     }
   };
 
-  const canSubmit = files.length > 0 && (!asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9));
+  const addressOk = method === "pickup" || (address.province && address.ward && address.street.trim().length > 2);
+  const canSubmit =
+    files.length > 0 && Boolean(addressOk) && (!asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9));
 
   const trackingLink = (
     <Link href="/order/tracking" className="underline">
@@ -124,7 +129,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPatch={patch}
           />
           <FinishingSection config={active?.config ?? null} fileName={sync ? "tất cả tệp" : active?.name} onPatch={patch} />
-          <DeliverySection slot={slot} onSlot={setSlot} note={note} onNote={setNote} />
+          <DeliverySection method={method} onMethod={setMethod} address={address} onAddress={setAddress} slot={slot} onSlot={setSlot} note={note} onNote={setNote} />
         </div>
         <QuotePanel
           quote={quote}
@@ -169,7 +174,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               title: files.map((f) => f.name.replace(/\.[^.]+$/, "")).join(", "),
               step: 0,
               eta: slot === "today" ? "Trong hôm nay" : "Ngày mai",
-              receive: "Nhận tại quầy Chi nhánh Trung tâm",
+              receive: method === "pickup" ? "Nhận tại quầy Chi nhánh Trung tâm" : `Giao tới ${formatAddress(address)}`,
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),
             });
