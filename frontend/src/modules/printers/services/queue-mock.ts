@@ -1,3 +1,4 @@
+import { dueLevel, type DueLevel } from "./queue-rules";
 import type { PrinterUnit, QueueJob } from "../dto";
 
 // Dữ liệu mẫu cho BM4/BM5 – thay bằng repository khi nối Supabase.
@@ -96,7 +97,12 @@ export function compareQueue(a: QueueJob, b: QueueJob) {
 }
 
 /** Còn bao nhiêu phút đến hạn giao: "late" khi đã quá hạn, "soon" khi còn không quá 15 phút */
-export function dueInfo(job: QueueJob) {
+export function dueInfo(job: QueueJob, now = new Date()): { mins: number; level: DueLevel; time: string } {
+  if (job.dueIso === null) return { mins: 0, level: "ok", time: "chưa hẹn" };
+  if (job.dueIso) {
+    const { minutes, level } = dueLevel(job.dueIso, now);
+    return { mins: minutes, level, time: job.dueAt };
+  }
   const mins = Math.round((parseStamp(job.dueAt) - parseStamp(DEMO_NOW)) / 60_000);
   return { mins, level: mins < 0 ? ("late" as const) : mins <= 15 ? ("soon" as const) : ("ok" as const), time: job.dueAt.slice(6) };
 }

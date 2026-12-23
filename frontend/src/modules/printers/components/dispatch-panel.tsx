@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Clock, History, PauseCircle, P
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { dueInfo } from "../services";
+import { cannotPrint } from "../services/queue-mock";
 import type { DispatchAction, DispatchLogEntry, PrinterUnit, QueueJob } from "../dto";
 
 const actionMeta: Record<DispatchAction, { label: string; cls: string; icon: typeof Printer }> = {
@@ -29,7 +30,7 @@ function JobDispatchCard({
   onWait: (jobId: string, reason: string) => void;
   onResume: (jobId: string) => void;
 }) {
-  const ready = printers.filter((p) => p.state === "idle");
+  const ready = printers.filter((p) => p.state === "idle" && !cannotPrint(job, p));
   const busy = printers.filter((p) => p.state === "running" && p.id !== job.printerId);
   const [pick, setPick] = useState<string | null>(ready[0]?.id ?? null);
   const [reason, setReason] = useState(failedPrinter ? `Máy ${failedPrinter.name} lỗi: ${failedPrinter.note}` : "Chờ máy thay thế");

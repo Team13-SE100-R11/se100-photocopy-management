@@ -15,7 +15,7 @@ export function compareQueueEntries(a: QueueEntryView, b: QueueEntryView): numbe
   );
 }
 
-export const sortQueue = (entries: QueueEntryView[]): QueueEntryView[] => [...entries].sort(compareQueueEntries);
+export const sortQueue = <T extends QueueEntryView>(entries: T[]): T[] => [...entries].sort(compareQueueEntries);
 
 export interface PrintNeeds {
   color: boolean;

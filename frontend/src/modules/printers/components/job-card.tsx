@@ -46,7 +46,8 @@ export function JobCard({
   onFinishPrint: () => void;
   onRecordProgress: (completed: number, wasted: number) => void;
   onPassKcs: () => void;
-  onHandoff: () => void;
+  /** Bỏ trống khi việc bàn giao làm ở màn hình khác */
+  onHandoff?: () => void;
 }) {
   const [picking, setPicking] = useState(false);
   const [completedBatch, setCompletedBatch] = useState("");
@@ -64,6 +65,7 @@ export function JobCard({
               Gấp
             </span>
           )}
+          {job.paused && <span className={cn(tag, "bg-amber-100 text-amber-800")}>Tạm dừng</span>}
           {job.awaitingPrinter && (
             <span className={cn(tag, "bg-amber-100 text-amber-800")}>Chờ máy</span>
           )}
@@ -94,6 +96,11 @@ export function JobCard({
             </span>
           );
         })()}
+        {job.waitMinutes != null && (
+          <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground">
+            {job.waitMinutes === 0 ? "Đến lượt" : `Chờ khoảng ${job.waitMinutes} phút`}
+          </span>
+        )}
       </p>
       {job.reprintReason && <p className="mt-1 text-xs text-muted-foreground">Lý do in lại: {job.reprintReason}</p>}
 
@@ -122,8 +129,9 @@ export function JobCard({
             <button
               type="button"
               aria-expanded={picking}
+              disabled={job.paused}
               onClick={() => setPicking((v) => !v)}
-              className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
             >
               Đẩy vào máy
             </button>
@@ -134,7 +142,7 @@ export function JobCard({
                 <li key={p.id}>
                   <button
                     type="button"
-                    disabled={!!cannotPrint(job, p)}
+                    disabled={!!cannotPrint(job, p) || (!!job.suggested && !job.suggested.includes(p.id))}
                     onClick={() => {
                       setPicking(false);
                       onPush(p.id);
@@ -143,7 +151,7 @@ export function JobCard({
                   >
                     <span>{p.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {cannotPrint(job, p) ?? (p.state === "idle" ? "Rảnh" : "Đang chạy")}
+                      {cannotPrint(job, p) ?? (p.id === job.suggested?.[0] ? "Gợi ý" : p.state === "idle" ? "Rảnh" : "Đang chạy")}
                     </span>
                   </button>
                 </li>
@@ -168,7 +176,7 @@ export function JobCard({
           <div className="mt-3 flex justify-between text-xs">
             <span>
               Tiến độ: {(job.printed ?? 0).toLocaleString("vi-VN")} /{" "}
-              {(job.total ?? 0).toLocaleString("vi-VN")} trang
+              {(job.total ?? 0).toLocaleString("vi-VN")} {job.unit ?? "trang"}
             </span>
             <span className="font-semibold text-primary">{pct}%</span>
           </div>
@@ -231,7 +239,7 @@ export function JobCard({
             })}
           </ul>
           <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">KCS: {job.kcsBy}</span>
+            <span className="text-xs text-muted-foreground">{job.kcsBy && `KCS: ${job.kcsBy}`}</span>
             <button
               type="button"
               onClick={onPassKcs}
@@ -246,14 +254,14 @@ export function JobCard({
       {job.status === "ready" && (
         <>
           <p className="mt-2 text-sm text-muted-foreground">{job.summary}</p>
-          <button
+          {onHandoff && <button
             type="button"
             onClick={onHandoff}
             className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
           >
             {job.source === "remote" ? <Truck className="size-4" /> : <Receipt className="size-4" />}
             Chuyển thu ngân / Giao
-          </button>
+          </button>}
         </>
       )}
     </article>

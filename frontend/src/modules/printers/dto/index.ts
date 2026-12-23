@@ -35,6 +35,12 @@ export interface QueueJob {
   /** In lại do lỗi cửa hàng: xếp đầu hàng đợi */
   reprint?: boolean;
   reprintReason?: string;
+  /** Dữ liệu thật: hạn giao ISO (null là không hẹn), đơn vị sản lượng, máy gợi ý và số phút chờ */
+  dueIso?: string | null;
+  unit?: string;
+  paused?: boolean;
+  suggested?: string[];
+  waitMinutes?: number | null;
   /** Tóm tắt cho đơn đã xong, ví dụ "25 cuốn • Đã đóng gói tại quầy B" */
   summary?: string;
 }

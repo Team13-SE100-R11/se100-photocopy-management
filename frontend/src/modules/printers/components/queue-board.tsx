@@ -11,6 +11,12 @@ const columns: { status: JobStatus; title: string; dot: string }[] = [
   { status: "ready", title: "Hoàn tất - Sẵn sàng giao", dot: "bg-emerald-700" },
 ];
 
+/** Máy gợi ý lên đầu theo thứ tự gợi ý, các máy còn lại giữ nguyên thứ tự */
+const bySuggestion = (printers: PrinterUnit[], ids: string[]) => {
+  const rank = (p: PrinterUnit) => (ids.includes(p.id) ? ids.indexOf(p.id) : ids.length);
+  return [...printers].sort((a, b) => rank(a) - rank(b));
+};
+
 export function QueueBoard({
   jobs,
   printers,
@@ -26,7 +32,7 @@ export function QueueBoard({
   onFinishPrint: (jobId: string) => void;
   onRecordProgress: (jobId: string, completed: number, wasted: number) => void;
   onPassKcs: (jobId: string) => void;
-  onHandoff: (jobId: string) => void;
+  onHandoff?: (jobId: string) => void;
 }) {
   const usable = printers.filter((p) => p.state === "idle" || p.state === "running");
   return (
@@ -54,12 +60,12 @@ export function QueueBoard({
                   key={job.id}
                   job={job}
                   printerName={printers.find((p) => p.id === job.printerId)?.name}
-                  availablePrinters={usable}
+                  availablePrinters={job.suggested ? bySuggestion(usable, job.suggested) : usable}
                   onPush={(pid) => onPush(job.id, pid)}
                   onFinishPrint={() => onFinishPrint(job.id)}
                   onRecordProgress={(completed, wasted) => onRecordProgress(job.id, completed, wasted)}
                   onPassKcs={() => onPassKcs(job.id)}
-                  onHandoff={() => onHandoff(job.id)}
+                  onHandoff={onHandoff && (() => onHandoff(job.id))}
                 />
               ))}
               {items.length === 0 && (

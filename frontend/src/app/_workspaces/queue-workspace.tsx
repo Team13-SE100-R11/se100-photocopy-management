@@ -1,7 +1,7 @@
 "use client";
 
 import { cannotPrint } from "@/modules/printers/services/queue-mock";
-import { AlertTriangle, Ban, CheckCircle2, ListOrdered, PauseCircle, PlayCircle, Printer } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { isLive } from "@/lib/mock-config";
@@ -17,13 +17,15 @@ import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
 import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
 import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
-import { transitionOrderAction } from "@/modules/orders/actions";
+import { OrderControlList } from "@/modules/orders/components/order-control-list";
 import { PendingOrders } from "@/modules/orders/components/pending-orders";
 import { orderRepository } from "@/modules/orders/repositories";
-import { canCancelOrder, canPauseOrder, type TrackedOrder } from "@/modules/orders/services";
+import { useOrderControls } from "@/modules/orders/components/use-order-controls";
+import type { TrackedOrder } from "@/modules/orders/services";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
 import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
 import { initialIncidents, nextTicketCode } from "@/modules/production/services";
+import { LiveQueueWorkspace } from "./live-queue-workspace";
 import { isOrderAbandoned } from "@/modules/delivery/services";
 import { loadProductionSnapshot, saveProductionSnapshot } from "@/modules/production/services/production-store";
 
@@ -91,15 +93,18 @@ function toJob(o: TrackedOrder): QueueJob {
   };
 }
 
+/** Bật dữ liệu thật của phân hệ printers thì hàng đợi chạy trên Supabase */
 export function QueueWorkspace() {
+  return isLive("printers") ? <LiveQueueWorkspace /> : <MockQueueWorkspace />;
+}
+
+function MockQueueWorkspace() {
   const liveOrdersEnabled = isLive("orders");
   const [snapshot] = useState(() => loadProductionSnapshot({ jobs: initialJobs, printers: initialPrinters, incidents: initialIncidents, dispatchLog: [] }));
   const [localJobs, setLocalJobs] = useState(snapshot.jobs);
   const [dropped, setDropped] = useState<string[]>([]);
-  const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
-  const [orderAction, setOrderAction] = useState<{ code: string; type: "pause" | "cancel" } | null>(null);
-  const [actionReason, setActionReason] = useState("");
-  const [actionBusy, setActionBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const { orders: liveOrders, busy: actionBusy, submit: submitOrder } = useOrderControls((text) => setMessage(text));
 
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
   const saved = useSyncExternalStore(
@@ -107,26 +112,6 @@ export function QueueWorkspace() {
     orderRepository.getSavedSnapshot,
     orderRepository.getServerSavedSnapshot,
   );
-
-  useEffect(() => {
-    if (!liveOrdersEnabled) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await fetch("/api/orders?limit=100");
-        if (!res.ok) return;
-        const body = (await res.json().catch(() => null)) as { orders?: TrackedOrder[] } | null;
-        if (!cancelled && Array.isArray(body?.orders)) {
-          setLiveOrders(body.orders);
-        }
-      } catch {
-        /* giữ danh sách rỗng nếu không gọi được API */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [liveOrdersEnabled]);
 
   const activeSource = liveOrdersEnabled ? liveOrders : saved;
   const jobs: QueueJob[] = [
@@ -161,7 +146,6 @@ export function QueueWorkspace() {
   const [source, setSource] = useState<SourceFilter>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dispatchLog, setDispatchLog] = useState<DispatchLogEntry[]>(snapshot.dispatchLog);
-  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => saveProductionSnapshot({ jobs: localJobs, printers, incidents, dispatchLog }), [localJobs, printers, incidents, dispatchLog]);
 
@@ -393,51 +377,6 @@ export function QueueWorkspace() {
     setMessage(`${job.code} tiếp tục in trên ${printer.name}.`);
   };
 
-  const submitOrderTransition = async (code: string, action: "pause" | "resume" | "cancel" | "confirm", reason?: string) => {
-    const target = liveOrders.find((o) => o.code === code);
-    if (!target) return;
-    setActionBusy(true);
-    try {
-      const res = await transitionOrderAction({
-        orderCode: code,
-        action,
-        expectedVersion: target.version,
-        reason: reason?.trim() || undefined,
-      });
-      if (!res.ok) {
-        setMessage(res.error);
-        return;
-      }
-      setLiveOrders((prev) =>
-        prev.map((o) =>
-          o.code === code
-            ? {
-                ...o,
-                dbStatus: res.data.status as TrackedOrder["dbStatus"],
-                version: res.data.version,
-                isPaused: res.data.is_paused,
-                pauseReason: res.data.pause_reason ?? undefined,
-                cancelReason: res.data.cancel_reason ?? undefined,
-              }
-            : o,
-        ),
-      );
-      setOrderAction(null);
-      setActionReason("");
-      setMessage(
-        action === "pause"
-          ? `Đã tạm dừng đơn ${code}.`
-          : action === "resume"
-            ? `Đã tiếp tục đơn ${code}.`
-            : action === "confirm"
-              ? `Đơn ${code} đã vào hàng đợi in.`
-              : `Đã hủy đơn ${code}.`,
-      );
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
   return (
     <>
       <PageHero
@@ -474,7 +413,7 @@ export function QueueWorkspace() {
         </div>
       )}
 
-      <PendingOrders orders={liveOrders} busy={actionBusy} onConfirm={(code) => void submitOrderTransition(code, "confirm")} />
+      <PendingOrders orders={liveOrders} busy={actionBusy} onConfirm={(code) => void submitOrder(code, "confirm")} />
 
       <DispatchPanel jobs={jobs} printers={printers} log={dispatchLog} onReassign={reassign} onWait={waitForPrinter} onResume={resumeOnSame} />
 
@@ -501,99 +440,7 @@ export function QueueWorkspace() {
         }}
       />
 
-      {liveOrdersEnabled && liveOrders.length > 0 && (
-        <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
-          <h2 className="text-lg font-semibold">Điều phối đơn trực tuyến & tại quầy ({liveOrders.length})</h2>
-          <ul className="mt-3 divide-y divide-border text-sm">
-            {liveOrders.slice(0, 15).map((o) => (
-              <li key={o.code} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="font-mono font-semibold text-primary">
-                    {o.code}
-                    {o.isPaused && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-xs text-amber-800">
-                        Tạm dừng
-                      </span>
-                    )}
-                    {o.dbStatus === "cancelled" && (
-                      <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-sans text-xs text-red-700">
-                        Đã hủy
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-muted-foreground">{o.customer} • {o.title}</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {o.dbStatus && canPauseOrder(o.dbStatus, !!o.isPaused) && (
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => { setOrderAction({ code: o.code, type: "pause" }); setActionReason(""); }}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                    >
-                      <PauseCircle className="size-3.5" />
-                      Tạm dừng
-                    </button>
-                  )}
-                  {o.isPaused && (
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => void submitOrderTransition(o.code, "resume")}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                    >
-                      <PlayCircle className="size-3.5" />
-                      Tiếp tục
-                    </button>
-                  )}
-                  {o.dbStatus && canCancelOrder(o.dbStatus, "staff") && (
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => { setOrderAction({ code: o.code, type: "cancel" }); setActionReason(""); }}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-red-50 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                    >
-                      <Ban className="size-3.5" />
-                      Hủy đơn
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {orderAction && (
-            <div className="mt-3 space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
-              <p className="font-medium">
-                {orderAction.type === "pause" ? `Tạm dừng đơn ${orderAction.code}` : `Hủy đơn ${orderAction.code}`}
-              </p>
-              <input
-                aria-label="Lý do thao tác đơn"
-                value={actionReason}
-                onChange={(e) => setActionReason(e.target.value)}
-                placeholder="Nhập lý do (tối thiểu 3 ký tự)..."
-                className="h-9 w-full rounded-md bg-card px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              />
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={actionBusy || actionReason.trim().length < 3}
-                  onClick={() => void submitOrderTransition(orderAction.code, orderAction.type, actionReason)}
-                  className="h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
-                >
-                  Xác nhận
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setOrderAction(null); setActionReason(""); }}
-                  className="h-9 rounded-lg bg-card px-3.5 text-xs font-medium ring-1 ring-border"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+      <OrderControlList orders={liveOrders} busy={actionBusy} onSubmit={submitOrder} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <PrinterFleet printers={printers} />

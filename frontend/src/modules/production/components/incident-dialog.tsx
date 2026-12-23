@@ -43,6 +43,13 @@ function Select({ children, ...props }: React.ComponentProps<"select">) {
   );
 }
 
+interface LiveOptions {
+  /** Người lập phiếu; bỏ trống khi chạy dữ liệu mẫu */
+  reporter?: string;
+  people?: readonly string[];
+  severities?: typeof severityOptions;
+}
+
 /** Nội dung chỉ được mount khi hộp thoại mở: form luôn mới và giờ lập phiếu là giờ mở */
 function IncidentForm({
   printers,
@@ -50,18 +57,21 @@ function IncidentForm({
   defaultPrinterId,
   onClose,
   onSubmit,
+  reporter,
+  people = technicians,
+  severities = severityOptions,
 }: {
   printers: IncidentPrinterOption[];
   ticketCode: string;
   defaultPrinterId?: string;
   onClose: () => void;
   onSubmit: (v: IncidentReport) => void;
-}) {
+} & LiveOptions) {
   const [printerId, setPrinterId] = useState(defaultPrinterId ?? printers[0]?.id ?? "");
   const [severity, setSeverity] = useState<IncidentSeverity>("critical");
   const [type, setType] = useState<string>(incidentTypes[0]);
   const [description, setDescription] = useState("");
-  const [technician, setTechnician] = useState<string>(technicians[0]);
+  const [technician, setTechnician] = useState<string>(people[0] ?? "");
   const [failover, setFailover] = useState(true);
   const [openedAt] = useState(() => new Date());
 
@@ -102,7 +112,7 @@ function IncidentForm({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <IdCard className="size-4" />
-              Lê Văn Hùng ({Number(time.slice(0, 2)) < 13 ? "ca sáng" : "ca chiều"})
+              {reporter ?? `Lê Văn Hùng (${Number(time.slice(0, 2)) < 13 ? "ca sáng" : "ca chiều"})`}
             </span>
           </p>
         </div>
@@ -141,7 +151,7 @@ function IncidentForm({
               Mức độ <span className="text-red-600">*</span>
             </legend>
             <div className="grid gap-3 sm:grid-cols-3">
-              {severityOptions.map((s) => {
+              {severities.map((s) => {
                 const active = s.id === severity;
                 return (
                   <label
@@ -179,7 +189,7 @@ function IncidentForm({
             <div>
               <label htmlFor="inc-tech" className={label}>Người xử lý</label>
               <Select id="inc-tech" value={technician} onChange={(e) => setTechnician(e.target.value)}>
-                {technicians.map((t) => (
+                {people.map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </Select>
@@ -299,6 +309,7 @@ export function IncidentDialog({
   defaultPrinterId,
   onClose,
   onSubmit,
+  ...live
 }: {
   open: boolean;
   printers: IncidentPrinterOption[];
@@ -306,7 +317,7 @@ export function IncidentDialog({
   defaultPrinterId?: string;
   onClose: () => void;
   onSubmit: (v: IncidentReport) => void;
-}) {
+} & LiveOptions) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -330,6 +341,7 @@ export function IncidentDialog({
           defaultPrinterId={defaultPrinterId}
           onClose={onClose}
           onSubmit={onSubmit}
+          {...live}
         />
       )}
     </dialog>

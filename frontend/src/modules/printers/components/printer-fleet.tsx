@@ -1,4 +1,5 @@
 import { AlertTriangle, Ban, CheckCircle2, PauseCircle, Printer, PrinterCheck, Wrench, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { PrinterUnit } from "../dto";
 
@@ -11,7 +12,7 @@ const badge: Record<PrinterUnit["state"], { label: string; cls: string; icon: Lu
   retired: { label: "Ngừng hoạt động", cls: "bg-muted text-muted-foreground", icon: Ban, tile: "bg-muted text-muted-foreground" },
 };
 
-export function PrinterFleet({ printers }: { printers: PrinterUnit[] }) {
+export function PrinterFleet({ printers, controls }: { printers: PrinterUnit[]; controls?: (p: PrinterUnit) => ReactNode }) {
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
       <header className="flex items-center justify-between gap-3">
@@ -29,7 +30,7 @@ export function PrinterFleet({ printers }: { printers: PrinterUnit[] }) {
             <li
               key={p.id}
               className={cn(
-                "flex items-center gap-3 rounded-lg p-3",
+                "flex flex-wrap items-center gap-3 rounded-lg p-3",
                 p.state === "error" ? "bg-red-50" : "bg-primary/5",
               )}
             >
@@ -45,6 +46,7 @@ export function PrinterFleet({ printers }: { printers: PrinterUnit[] }) {
               <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", b.cls)}>
                 {b.label}
               </span>
+              {controls && <div className="flex w-full flex-wrap justify-end gap-2 empty:hidden">{controls(p)}</div>}
             </li>
           );
         })}

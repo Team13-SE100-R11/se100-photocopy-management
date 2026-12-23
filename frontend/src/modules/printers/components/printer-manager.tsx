@@ -3,11 +3,11 @@
 import { History, Pencil, Plus, Printer } from "lucide-react";
 import { useState } from "react";
 import { Field, Notice, Panel, Pill, Table, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
-import { cn } from "@/lib/utils";
 import { listPrinterHistoryAction } from "../actions";
 import type { PrinterState } from "../dto";
 import type { ManagedPrinter, PrinterHistoryRow, PrinterInput, PrinterType } from "../dto/printer";
-import { manualTargets, stateLabels, targetLabels, type ManualStatus } from "../services/printer-status";
+import { stateLabels, type ManualStatus } from "../services/printer-status";
+import { PrinterStatusControls } from "./printer-status-controls";
 import { PRINTERS_LIVE, offline, type usePrinters } from "./use-printers";
 
 const typeLabels: Record<PrinterType, string> = {
@@ -34,8 +34,6 @@ const fmt = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "
 export function PrinterManager({ store }: { store: ReturnType<typeof usePrinters> }) {
   const { printers, error, setStatus, save } = store;
   const [editing, setEditing] = useState<{ id?: string; input: PrinterInput } | null>(null);
-  const [changing, setChanging] = useState<{ printer: ManagedPrinter; to: ManualStatus } | null>(null);
-  const [reason, setReason] = useState("");
   const [history, setHistory] = useState<{ printer: ManagedPrinter; rows: PrinterHistoryRow[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "error" } | null>(null);
@@ -49,11 +47,9 @@ export function PrinterManager({ store }: { store: ReturnType<typeof usePrinters
   };
 
   const apply = async (printer: ManagedPrinter, to: ManualStatus, why?: string) => {
-    if (await run(() => setStatus(printer.id, to, why), `Đã đổi trạng thái ${printer.name}.`)) {
-      setChanging(null);
-      setReason("");
-      setHistory(null);
-    }
+    const ok = await run(() => setStatus(printer.id, to, why), `Đã đổi trạng thái ${printer.name}.`);
+    if (ok) setHistory(null);
+    return ok;
   };
 
   const showHistory = async (printer: ManagedPrinter) => {
@@ -127,21 +123,10 @@ export function PrinterManager({ store }: { store: ReturnType<typeof usePrinters
               </td>
               <td className="px-3 py-3">
                 <div className="flex flex-wrap justify-end gap-2">
-                  {manualTargets(p.state, true).map((to) => (
-                    <button key={to} type="button" disabled={busy} onClick={() => (to === "ready" ? void apply(p, to) : setChanging({ printer: p, to }))} className={btnSoft}>
-                      {targetLabels[to]}
-                    </button>
-                  ))}
+                  <PrinterStatusControls printer={p} isAdmin disabled={busy} onChange={(to, why) => apply(p, to, why)} />
                   <button type="button" aria-label={`Sửa ${p.name}`} onClick={() => edit(p)} className={btnSoft}><Pencil className="size-3.5" /></button>
                   {PRINTERS_LIVE && <button type="button" aria-label={`Nhật ký ${p.name}`} aria-expanded={history?.printer.id === p.id} onClick={() => void showHistory(p)} className={btnSoft}><History className="size-3.5" /></button>}
                 </div>
-                {changing?.printer.id === p.id && (
-                  <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
-                    <input autoFocus aria-label="Lý do" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Lý do ${targetLabels[changing.to].toLowerCase()}`} className={cn(inputCls, "h-9 w-52")} />
-                    <button type="button" disabled={busy || reason.trim().length < 3} onClick={() => void apply(p, changing.to, reason.trim())} className={btnPrimary}>Xác nhận</button>
-                    <button type="button" onClick={() => { setChanging(null); setReason(""); }} className={btnSoft}>Đóng</button>
-                  </div>
-                )}
               </td>
             </tr>
           ))}
