@@ -495,6 +495,7 @@ export function OrderIntake() {
                     dueAt,
                     totalAmount: quote.total,
                     depositAmount: paidDeposit,
+                    copyrightAgreed: agreed,
                     files: payloadFiles,
                   }),
                 });

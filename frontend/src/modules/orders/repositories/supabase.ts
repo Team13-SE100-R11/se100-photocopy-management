@@ -15,7 +15,7 @@ const ORDER_SELECT = `
   id, order_code, channel, status, total_amount, due_at, note, version,
   is_paused, pause_reason, cancel_reason,
   deposit_required, deposit_state, deposit_reported_at, deposit_txn_id,
-  created_at,
+  created_at, copyright_pledged_at,
   customers ( id, account_id, customer_name, phone ),
   print_files (
     id, original_name, page_count,
@@ -25,7 +25,8 @@ const ORDER_SELECT = `
       finishing_options, line_total
     )
   ),
-  order_status_history ( to_status, created_at )
+  order_status_history ( to_status, created_at ),
+  copyright_reviews ( result, note )
 `;
 
 export interface CreateOrderFileInput {
@@ -76,9 +77,10 @@ export interface CreateOrderPayload {
   files: CreateOrderFileInput[];
 }
 
-export async function createOrderInDb(db: SupabaseClient, payload: CreateOrderPayload) {
-  const { data, error } = await db.rpc("create_print_order_atomic", {
+export async function createOrderInDb(db: SupabaseClient, payload: CreateOrderPayload, copyrightAgreed: boolean) {
+  const { data, error } = await db.rpc("create_print_order_pledged", {
     p_payload: payload,
+    p_pledged: copyrightAgreed,
   });
   if (error) throw error;
   return data as {
@@ -162,6 +164,8 @@ export async function lookupOrderPublic(
   return {
     ...tracked,
     ownerId: "guest",
+    // Khách vãng lai không mở được tệp
+    items: tracked.items?.map((i) => ({ ...i, fileId: undefined })),
   };
 }
 
@@ -219,6 +223,23 @@ export async function autoCancelExpiredOrdersInDb() {
   });
   if (error) throw error;
   return (data ?? []) as { order_id: string; order_code: string }[];
+}
+
+/** Link mở tệp in. RLS của người gọi quyết định đọc được tệp nào; không có quyền thì trả null. */
+export async function getPrintFileUrl(db: SupabaseClient, fileId: string): Promise<string | null> {
+  const { data, error } = await db
+    .from("print_files")
+    .select("source_type, storage_bucket, storage_path, external_url")
+    .eq("id", fileId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  if (data.source_type === "external_link") {
+    return /^https?:\/\//i.test(data.external_url ?? "") ? data.external_url : null;
+  }
+  const signed = await db.storage.from(data.storage_bucket).createSignedUrl(data.storage_path, 300);
+  if (signed.error) throw signed.error;
+  return signed.data.signedUrl;
 }
 
 export async function createPrintFileSignedUpload(input: {

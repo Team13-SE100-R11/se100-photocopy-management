@@ -143,6 +143,8 @@ export interface DbOrderRow {
   deposit_reported_at: string | null;
   deposit_txn_id: string | null;
   created_at: string;
+  copyright_pledged_at?: string | null;
+  copyright_reviews?: { result: "pending" | "need_approval" | "allowed" | "rejected"; note: string | null }[];
   customers?: {
     id?: string;
     account_id?: string | null;
@@ -203,6 +205,7 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
         ? [cfg.binding_type]
         : [];
     return {
+      fileId: f.id,
       name: f.original_name,
       pages: cfg?.selected_page_count ?? f.page_count ?? 1,
       range: cfg?.page_range && cfg.page_range !== "all" ? cfg.page_range : undefined,
@@ -229,6 +232,14 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
   const paperLabel = [...new Set(items.map((i) => `${i.size} ${i.spec.includes("1 mặt") ? "1 mặt" : "2 mặt"}`))].join(", ");
   const totalPages = items.reduce((s, i) => s + i.pages * i.copies, 0);
 
+  const reviews = row.copyright_reviews ?? [];
+  const rejected = reviews.find((r) => r.result === "rejected");
+  const copyright = rejected
+    ? ("rejected" as const)
+    : reviews.some((r) => r.result !== "allowed")
+      ? ("review" as const)
+      : ("allowed" as const);
+
   return {
     id: row.id,
     code: row.order_code,
@@ -254,6 +265,8 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
     dueAt: row.due_at ?? undefined,
     receive: "Nhận tại quầy Chi nhánh Trung tâm",
     total: Number(row.total_amount ?? 0),
+    copyrightAgreedAt: row.copyright_pledged_at ? formatShortStamp(row.copyright_pledged_at) : undefined,
+    ...(reviews.length ? { copyright, copyrightNote: rejected?.note ?? undefined } : {}),
     ...(deposit > 0 && row.deposit_state !== "none"
       ? {
           deposit,
@@ -264,4 +277,18 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
       : {}),
     times,
   };
+}
+
+/** Đơn online đang chờ nhân viên kiểm tra tệp rồi xác nhận. Đơn chưa xác nhận cọc xử lý ở trang Thanh toán. */
+export const needsConfirm = (o: TrackedOrder) =>
+  (o.dbStatus === "pending" || o.dbStatus === "quoted") && !o.isPaused && (!o.deposit || o.depositState === "confirmed");
+
+/** Lý do chưa đưa đơn vào hàng đợi được, null là xác nhận được */
+export function confirmBlocker(o: TrackedOrder): string | null {
+  if (o.dbStatus !== "pending" && o.dbStatus !== "quoted") return "Đơn này đã được xử lý";
+  if (o.isPaused) return "Đơn đang tạm dừng";
+  if (o.deposit && o.depositState !== "confirmed") return "Đơn chưa xác nhận đặt cọc";
+  if (o.copyright === "rejected") return "Tài liệu bị từ chối vì bản quyền";
+  if (o.copyright === "review") return "Tài liệu đang chờ duyệt bản quyền";
+  return null;
 }

@@ -8,7 +8,16 @@ export function OrderItems({ items, showAmount = false }: { items: OrderItem[]; 
       {items.map((it, i) => (
         <li key={`${i}-${it.name}`} className="rounded-lg bg-primary/5 p-2.5">
           <p className="flex items-start justify-between gap-3">
-            <span className="min-w-0 font-medium break-words">{i + 1}. {it.name}</span>
+            <span className="min-w-0 font-medium break-words">
+              {i + 1}.{" "}
+              {it.fileId ? (
+                <a href={`/api/files/${it.fileId}`} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 hover:no-underline">
+                  {it.name}
+                </a>
+              ) : (
+                it.name
+              )}
+            </span>
             {showAmount && it.amount !== undefined && <span className="shrink-0 tabular-nums">{formatVnd(it.amount)}</span>}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">

@@ -7,6 +7,7 @@ import type { OrderSource, OrderStatus, PaymentState, RecentOrder } from "../dto
 
 const statusMeta: Record<OrderStatus, { label: string; cls: string }> = {
   pending: { label: "Chờ duyệt", cls: "bg-red-100 text-red-700" },
+  queued: { label: "Chờ in", cls: "bg-amber-100 text-amber-800" },
   printing: { label: "Đang in", cls: "bg-primary/10 text-primary" },
   finishing: { label: "Gia công", cls: "bg-sky-100 text-sky-700" },
   done: { label: "Hoàn thành", cls: "bg-emerald-100 text-emerald-700" },
@@ -26,6 +27,7 @@ const sourceLabel: Record<OrderSource, string> = {
 const tabs: { key: "all" | OrderStatus; label: string }[] = [
   { key: "all", label: "Tất cả" },
   { key: "pending", label: "Chờ duyệt" },
+  { key: "queued", label: "Chờ in" },
   { key: "printing", label: "Đang in" },
   { key: "finishing", label: "Gia công" },
   { key: "done", label: "Hoàn thành" },
@@ -33,6 +35,8 @@ const tabs: { key: "all" | OrderStatus; label: string }[] = [
 
 export function RecentOrders({ orders }: { orders: RecentOrder[] }) {
   const [tab, setTab] = useState<"all" | OrderStatus>("all");
+  // Chỉ hiện tab của trạng thái đang có đơn
+  const shown = tabs.filter((t) => t.key === "all" || orders.some((o) => o.status === t.key));
   const rows = tab === "all" ? orders : orders.filter((o) => o.status === tab);
 
   return (
@@ -42,12 +46,9 @@ export function RecentOrders({ orders }: { orders: RecentOrder[] }) {
           <h2 className="text-lg font-semibold">
             Đơn gần đây
           </h2>
-          <p className="text-sm text-muted-foreground">
-            
-          </p>
         </div>
         <div role="tablist" className="flex flex-wrap gap-1.5">
-          {tabs.map((t) => (
+          {shown.map((t) => (
             <button
               key={t.key}
               role="tab"
@@ -116,7 +117,7 @@ export function RecentOrders({ orders }: { orders: RecentOrder[] }) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-muted-foreground">
-                  Không có đơn nào ở trạng thái này.
+                  Chưa có đơn nào.
                 </td>
               </tr>
             )}

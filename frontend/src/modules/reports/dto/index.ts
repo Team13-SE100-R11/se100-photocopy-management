@@ -1,12 +1,15 @@
 export type OrderSource = "remote" | "counter";
-export type OrderStatus = "pending" | "printing" | "finishing" | "done";
+export type OrderStatus = "pending" | "queued" | "printing" | "finishing" | "done";
 export type PaymentState = "unpaid" | "partial" | "paid";
-export type PrinterState = "printing" | "ready" | "out_of_ink" | "jam";
+export type PrinterState = "printing" | "ready" | "out_of_ink" | "jam" | "stopped";
 
 export interface DashboardKpi {
   revenueToday: number;
+  /** Mốc so sánh của thanh tiến độ: mục tiêu ngày, hoặc doanh thu hôm qua khi dùng dữ liệu thật */
   revenueTarget: number;
-  revenueGrowthPct: number;
+  revenueTargetLabel?: string;
+  /** null khi hôm qua không có doanh thu để so */
+  revenueGrowthPct: number | null;
   ordersDone: number;
   ordersTotal: number;
   ordersInProgress: number;
@@ -36,7 +39,8 @@ export interface PrinterStatus {
   name: string;
   state: PrinterState;
   stateLabel: string;
-  supplies: [SupplyLevel, SupplyLevel];
+  /** Trống khi chưa có số liệu vật tư theo máy */
+  supplies: SupplyLevel[];
 }
 
 export interface RecentOrder {
@@ -73,6 +77,39 @@ export interface ShiftInfo {
   staff: string;
   /** Tiền lẻ để sẵn trong két đầu ca */
   openingFloat: number;
+}
+
+/** Vật tư chính cần đếm khi chốt ca, kèm tồn theo sổ */
+export interface ShiftStockItem {
+  code: string;
+  name: string;
+  unit: string;
+  system: number;
+}
+
+/** Ca đang mở lấy từ database */
+export interface ShiftState extends Omit<ShiftInfo, "code"> {
+  openedAt: string;
+  payments: ShiftPayment[];
+  stock: ShiftStockItem[];
+}
+
+export interface ShiftClosingInput {
+  openingFloat: number;
+  /** Tiền phải có mà nhân viên đang thấy; database tính lại và từ chối nếu khác */
+  expectedCash: number;
+  denominations: Record<string, number>;
+  cashNote: string;
+  stock: { code: string; counted: number }[];
+  stockNote: string;
+}
+
+export interface DashboardData {
+  today: string;
+  kpi: DashboardKpi;
+  days: DailyStat[];
+  printers: PrinterStatus[];
+  recent: RecentOrder[];
 }
 
 export type ReconcileStatus = "matched" | "pending" | "resolved";

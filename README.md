@@ -6,8 +6,8 @@ Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in,
 
 | Thư mục | Nội dung |
 | ------- | -------- |
-| [`frontend/`](frontend/) | Ứng dụng Next.js (giao diện, và về sau cả API route theo ADR-001) |
-| [`docs/`](docs/) | ADR, thiết kế dữ liệu từng phân hệ, quy trình làm việc |
+| [`frontend/`](frontend/) | Ứng dụng Next.js (giao diện, server action và API route) |
+| [`docs/`](docs/) | ADR, kiến trúc, thiết kế dữ liệu từng phân hệ, quy trình làm việc, [hướng dẫn sử dụng](docs/huong-dan-su-dung.md) |
 | [`supabase/`](supabase/) | Migration, `seed.sql` và cấu hình Supabase local |
 
 ## Chạy giao diện
@@ -20,15 +20,13 @@ npm run dev     # http://localhost:3000
 
 Các lệnh khác (đều chạy trong `frontend/`): `npm run build`, `npm run start`, `npm run lint`, `npm run typecheck`.
 
-Mặc định app chạy dữ liệu mẫu. Mở http://localhost:3000 rồi chọn khu vực, hoặc vào thẳng:
+Chưa có `frontend/.env.local` thì app chạy bằng dữ liệu mẫu, không cần Supabase:
 
 | Khu vực | Đường dẫn |
 | ------- | --------- |
-| Khách hàng (đặt in, báo giá, chuyển khoản, theo dõi đơn) | `/order` |
+| Khách hàng (trang chủ chuyển thẳng vào đây) | `/order` |
 | Nhân viên | `/staff` |
-| Quản trị viên | `/admin` |
-
-Toàn bộ dữ liệu là dữ liệu mẫu. Trong menu avatar có mục chuyển nhanh giữa các khu vực.
+| Admin | `/admin` |
 
 ## Kiểm tra trước khi tạo PR
 
@@ -59,14 +57,18 @@ npm run db:start
 npm run db:reset
 ```
 
-Đặt lịch gọi `POST /api/cron/delivery` mỗi giờ với header `Authorization: Bearer <CRON_SECRET>` để chạy nhắc nhận và xử lý notification outbox.
+Đặt lịch gọi mỗi giờ, kèm header `Authorization: Bearer <CRON_SECRET>`: `POST /api/cron/delivery` để nhắc nhận hàng và gửi thông báo, `POST /api/cron/auto-cancel-orders` để hủy đơn quá 24 giờ chưa xác nhận.
 
-Các phân hệ live đang phụ thuộc schema của những nhánh/module khác:
+Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 
-- Tạo đơn trực tuyến và file cần #13 cùng API orders #65–67. Khi `orders` live, nút gửi đơn bị khóa để không lưu nhầm vào localStorage.
-- Hàng đợi/tiến trình in cần `print_configs` #13 và `queue_entries` #15. Server actions và RPC có sẵn, nhưng workspace hàng đợi hiện vẫn ở chế độ mock.
-- Thu tiền/giao cần PaymentService/schema #14, cùng hạng mục in #13. Chế độ live chưa cho xác nhận giao.
-- In lại thật cần #13/#15; hoàn tiền thật cần #14. Khi thiếu các phần đó, khiếu nại vẫn được giữ mở.
+| Phân hệ | Đã chạy dữ liệu thật | Còn dữ liệu mẫu |
+| ------- | -------------------- | --------------- |
+| `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký cần nhà cung cấp SMS |
+| `orders` | Tạo đơn, tải và mở tệp, xác nhận, tạm dừng, hủy, theo dõi | |
+| `inventory` | Vật tư, nhập kho, cảnh báo tồn | |
+| `reports` | Tổng quan, báo cáo, duyệt bản quyền, chốt ca, đối chiếu và chốt kỳ | Chính sách kinh doanh |
+| `production`, `delivery` | Server action và hàm database | Màn hình hàng đợi, xác nhận giao (#94, #96, #102) |
+| `pricing`, `printers` | Bảng trong database | Bảng giá, máy in, bảo trì (#74, #77, #89, #90) |
 
 Tài khoản demo chỉ dùng khi mock mode:
 

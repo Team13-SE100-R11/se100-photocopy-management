@@ -94,6 +94,7 @@ export async function POST(request: Request) {
     isPriority?: unknown;
     totalAmount?: unknown;
     depositAmount?: unknown;
+    copyrightAgreed?: unknown;
     files?: unknown;
   } | null;
 
@@ -105,6 +106,9 @@ export async function POST(request: Request) {
   const dueAt = typeof body?.dueAt === "string" && body.dueAt.trim() ? body.dueAt.trim() : null;
   const rawFiles = Array.isArray(body?.files) ? (body.files as RawFilePayload[]) : [];
 
+  if (channel === "online" && body?.copyrightAgreed !== true) {
+    return json({ error: "Vui lòng cam kết về bản quyền tài liệu trước khi gửi đơn." }, 400);
+  }
   if (customerName.length < 2) {
     return json({ error: "Vui lòng nhập họ tên khách hàng (tối thiểu 2 ký tự)." }, 400);
   }
@@ -249,7 +253,7 @@ export async function POST(request: Request) {
       change_source:
         role === "admin" ? "admin" : role === "staff" ? "staff" : "customer",
       files,
-    });
+    }, body?.copyrightAgreed === true);
     return json({ order: created }, 201);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Không tạo được đơn hàng.";

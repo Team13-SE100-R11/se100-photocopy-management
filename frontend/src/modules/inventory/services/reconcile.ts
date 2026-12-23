@@ -14,7 +14,14 @@ export interface ReconcileRow {
   waste: number;
   /** Tồn lý thuyết = đầu kỳ + nhập − dùng − hao phí */
   theoretical: number;
-  counted: number;
+  /** null: chưa đếm trong kỳ */
+  counted: number | null;
+  /** Điều chỉnh đã ghi sổ trong kỳ */
+  adjusted?: number;
+  /** Phiếu chốt ca chứa số đếm */
+  closingCode?: string | null;
+  /** Lý do Admin đã duyệt điều chỉnh */
+  reason?: string | null;
   /** Đơn giá theo đơn vị tồn kho (đ) */
   unitCost: number;
 }
@@ -47,7 +54,7 @@ export function buildReconcileRows(stock: StockItem[]): ReconcileRow[] {
 }
 
 /** Chênh lệch chưa giải thích: âm là thiếu, dương là thừa */
-export const diffQty = (r: ReconcileRow) => r.counted - r.theoretical;
+export const diffQty = (r: ReconcileRow) => (r.counted === null ? 0 : Math.round((r.counted - r.theoretical) * 100) / 100);
 export const diffValue = (r: ReconcileRow) => diffQty(r) * r.unitCost;
 export const wasteRate = (r: ReconcileRow) =>
   r.used + r.waste ? (r.waste / (r.used + r.waste)) * 100 : 0;

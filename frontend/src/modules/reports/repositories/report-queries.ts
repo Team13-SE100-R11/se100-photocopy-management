@@ -43,7 +43,7 @@ export interface ReportRows {
   materials: MaterialRow[];
 }
 
-const unitLabel: Record<string, string> = { ream: "ram", sheet: "tờ", cartridge: "hộp mực", box: "hộp", roll: "cuộn", piece: "cái" };
+export const unitLabel: Record<string, string> = { ream: "ram", sheet: "tờ", cartridge: "hộp mực", box: "hộp", roll: "cuộn", piece: "cái" };
 
 /** PostgREST trả tối đa 1000 dòng mỗi lần; khoảng ngày dài thì view theo giờ vượt mức này */
 const PAGE = 1000;

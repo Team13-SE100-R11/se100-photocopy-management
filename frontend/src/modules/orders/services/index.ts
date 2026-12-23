@@ -48,6 +48,8 @@ export {
   MAX_FILE_SIZE_BYTES,
   MAX_ORDER_FILES,
   canCancelOrder,
+  confirmBlocker,
+  needsConfirm,
   canPauseOrder,
   canUpdateOrderConfig,
   inferFileFormat,

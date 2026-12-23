@@ -375,6 +375,48 @@ group by 1, 2;
 
 ---
 
+## 6b. Chốt ca, tổng quan, chốt kỳ (#201, #202)
+
+Migration `20261226000000_pledge_dashboard_shifts.sql`. Tiệm dùng một két tiền chung, nên ca mới bắt đầu ngay sau lần chốt trước.
+
+### Bảng `shift_closings`
+
+| Cột | Kiểu | Ràng buộc | Diễn giải |
+| --- | --- | --- | --- |
+| `id` | `uuid` | `PRIMARY KEY` | Khóa chính |
+| `closing_code` | `varchar(30)` | `NOT NULL UNIQUE` | Mã phiếu dạng `CA-YYMMDD-NN` |
+| `opened_at` | `timestamptz` | `NOT NULL` | Lúc bắt đầu ca (lần chốt trước) |
+| `closed_at` | `timestamptz` | `NOT NULL`, `> opened_at` | Lúc chốt ca |
+| `closed_by` | `uuid` | `NOT NULL REFERENCES accounts(id)` | Người chốt |
+| `opening_float` | `numeric(12,0)` | `NOT NULL, >= 0` | Tiền lẻ đầu ca |
+| `expected_cash` | `numeric(12,0)` | `NOT NULL` | Tiền mặt phải có, database tính |
+| `counted_cash` | `numeric(12,0)` | `NOT NULL, >= 0` | Tiền mặt đếm được |
+| `transfer_total` | `numeric(12,0)` | `NOT NULL, >= 0` | Tổng thu chuyển khoản |
+| `denominations` | `jsonb` | `NOT NULL` | Số tờ theo mệnh giá |
+| `cash_note` | `text` | Bắt buộc khi lệch tiền | Lý do lệch tiền |
+| `stock_counts` | `jsonb` | `NOT NULL` | Tồn theo sổ và số đếm từng vật tư lúc chốt |
+| `stock_note` | `text` | Bắt buộc khi lệch kho | Lý do lệch kho |
+| `status` | `varchar(20)` | `matched`, `pending`, `resolved` | Khớp, cần xử lý, đã xử lý |
+| `resolution` | `text` | Bắt buộc khi `resolved` | Kết luận của Admin |
+| `resolved_by` | `uuid` | `REFERENCES accounts(id)` | Admin xử lý |
+| `resolved_at` | `timestamptz` | | Lúc xử lý |
+
+Bảng chỉ mở quyền đọc (Admin đọc hết, nhân viên đọc phiếu của mình). Mọi thay đổi đi qua hàm:
+
+| Hàm | Ai gọi | Việc làm |
+| --- | --- | --- |
+| `current_shift_state()` | Nhân viên, Admin | Giao dịch từ lần chốt trước và vật tư cần đếm |
+| `close_shift(...)` | Nhân viên, Admin | Tính lại tiền phải có, từ chối nếu vừa có giao dịch mới hoặc thiếu lý do |
+| `resolve_shift(code, reason)` | Admin | Xử lý ca lệch tiền |
+| `adjust_counted_stock(ca, vật tư, reason)` | Admin | Ghi `stock_movements` loại `manual_adjust`, mỗi vật tư một lần cho mỗi ca |
+| `reconcile_state(month)` | Admin | Doanh thu, sổ chốt ca, đối chiếu kho của tháng |
+| `close_report_period(month)` | Admin | Lưu doanh thu vào `report_snapshots`, `report_items`; chỉ khi hết tháng và không còn chênh lệch |
+| `dashboard_summary()` | Admin | Số liệu trang Tổng quan |
+
+`print_orders.copyright_pledged_at` lưu lúc khách cam kết bản quyền. Đơn được tạo qua `create_print_order_pledged()`, hàm này từ chối đơn online chưa cam kết (#121).
+
+---
+
 ## 7. Ánh xạ phương thức sang tầng nghiệp vụ
 
 | Phương thức phân tích | Service (BUS) | Ghi chú |

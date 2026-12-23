@@ -301,6 +301,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                     dueAt,
                     totalAmount: quote.total,
                     depositAmount: needDeposit ? quote.deposit : 0,
+                    copyrightAgreed: agreed,
                     files: payloadFiles,
                   }),
                 });
