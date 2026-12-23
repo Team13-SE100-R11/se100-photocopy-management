@@ -14,5 +14,10 @@ export const suppliers = [
 ];
 export { buildReconcileRows, diffQty, diffValue, wasteRate } from "./reconcile";
 export type { ReconcileRow } from "./reconcile";
-
 export type * from "./contracts";
+export {
+  buildPrintDeductionKey,
+  computeReceiptStockDelta,
+  computeStockAlertLevel,
+  pagesToReams,
+} from "./deduction";

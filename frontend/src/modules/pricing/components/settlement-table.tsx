@@ -1,4 +1,5 @@
 import { Banknote, PackageCheck } from "lucide-react";
+import { EmptyBlock } from "@/components/feedback/states";
 import { ResponsiveTable } from "@/components/responsive/responsive-table";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
@@ -29,6 +30,11 @@ export function SettlementTable({
           rows={rows}
           rowKey={(r) => r.code}
           minWidth={860}
+          empty={
+            <EmptyBlock icon={Banknote} title="Chưa có đơn chờ thanh toán">
+              Các đơn hoàn tất in hoặc chờ thu tiền sẽ hiển thị tại đây.
+            </EmptyBlock>
+          }
           columns={[
             { key: "code", header: "Mã đơn", primary: true, cell: (r) => <span className="font-semibold whitespace-nowrap text-primary">{r.code}</span> },
             { key: "customer", header: "Khách hàng", cell: (r) => r.customer },

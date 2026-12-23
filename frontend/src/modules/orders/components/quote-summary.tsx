@@ -1,35 +1,47 @@
 "use client";
 
-import { Calculator, Coins, FileDown, Printer } from "lucide-react";
+import { Calculator, CalendarClock, FileDown, Printer } from "lucide-react";
 import { formatVnd } from "@/lib/format";
-import type { Customer, Quote } from "../dto";
+import type { Quote } from "../dto";
+import type { DeliverySlot } from "../dto/portal";
+import { PICKUP_TIMES } from "./portal/delivery-section";
 
 export function QuoteSummary({
   quote,
-  customer,
+  hasCustomer,
   deposit,
   onDepositChange,
+  pickupSlot,
+  onPickupSlotChange,
+  pickupTime,
+  onPickupTimeChange,
+  disabledTimes = [],
+  todayClosed = false,
   note,
   onNoteChange,
   canSubmit,
   onSubmit,
   onExport,
-  usePoints,
-  onUsePoints,
 }: {
   quote: Quote;
-  customer: Customer | null;
+  hasCustomer: boolean;
   deposit: number;
   onDepositChange: (v: number) => void;
+  pickupSlot: DeliverySlot;
+  onPickupSlotChange: (s: DeliverySlot) => void;
+  pickupTime: string;
+  onPickupTimeChange: (t: string) => void;
+  disabledTimes?: string[];
+  todayClosed?: boolean;
   note: string;
   onNoteChange: (v: string) => void;
   canSubmit: boolean;
   onSubmit: () => void;
   onExport: () => void;
-  usePoints: boolean;
-  onUsePoints: (v: boolean) => void;
 }) {
   const remaining = Math.max(0, quote.total - deposit);
+  const availableTimes = PICKUP_TIMES.filter((t) => !disabledTimes.includes(t));
+
   return (
     <aside className="overflow-hidden rounded-2xl bg-card shadow-sm ring-1 ring-primary/10 xl:sticky xl:top-20">
       <div className="flex items-start justify-between gap-3 bg-primary/5 p-5">
@@ -49,8 +61,8 @@ export function QuoteSummary({
           {quote.lines.map((l) => (
             <li key={l.fileId} className="space-y-4">
               <div className="flex justify-between gap-3">
-                <div>
-                  <p className="font-medium">{l.title}</p>
+                <div className="min-w-0">
+                  <p className="font-medium break-words">{l.title}</p>
                   <p className="text-xs text-muted-foreground">{l.detail}</p>
                 </div>
                 <span className="font-semibold whitespace-nowrap">
@@ -94,7 +106,7 @@ export function QuoteSummary({
                 onChange={(e) =>
                   onDepositChange(Number(e.target.value.replace(/\D/g, "")) || 0)
                 }
-                className="h-8 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-9 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <span className="text-muted-foreground">đ</span>
             </dd>
@@ -115,6 +127,34 @@ export function QuoteSummary({
               Còn phải thu: <b className="text-foreground">{formatVnd(remaining)}</b>
             </p>
           )}
+        </div>
+
+        <div className="space-y-2 rounded-lg bg-primary/5 p-3.5 text-sm">
+          <p className="flex items-center gap-1.5 font-medium">
+            <CalendarClock className="size-4 text-primary" />
+            Giờ hẹn lấy hàng
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              aria-label="Ngày hẹn lấy"
+              value={pickupSlot}
+              onChange={(e) => onPickupSlotChange(e.target.value as DeliverySlot)}
+              className="h-9 rounded-md bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {!todayClosed && <option value="today">Hôm nay</option>}
+              <option value="tomorrow">Ngày mai</option>
+            </select>
+            <select
+              aria-label="Giờ hẹn lấy"
+              value={pickupTime}
+              onChange={(e) => onPickupTimeChange(e.target.value)}
+              className="h-9 rounded-md bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {availableTimes.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div>
@@ -143,13 +183,14 @@ export function QuoteSummary({
           </button>
           {!canSubmit && (
             <p className="text-center text-xs text-muted-foreground">
-              {customer ? "Cần ít nhất một tệp tài liệu." : "Cần chọn khách hàng và tải ít nhất một tệp."}
+              {hasCustomer ? "Cần ít nhất một tệp tài liệu." : "Cần chọn khách hàng và tải ít nhất một tệp."}
             </p>
           )}
           <button
             type="button"
             onClick={onExport}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            disabled={quote.lines.length === 0}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FileDown className="size-4" />
             Xuất báo giá PDF

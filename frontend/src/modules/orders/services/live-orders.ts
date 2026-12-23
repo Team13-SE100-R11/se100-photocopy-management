@@ -83,16 +83,4 @@ export function subscribeCustomerOrders(customerId: string, onChange: () => void
   return () => { void supabase.removeChannel(channel); };
 }
 
-export async function lookupGuestOrder(orderCode: string, phone: string): Promise<TrackedOrder | null> {
-  const response = await fetch("/api/orders/lookup", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ orderCode, phone }),
-    cache: "no-store",
-  });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error("Không tra cứu được đơn lúc này. Vui lòng thử lại.");
-  return await response.json() as TrackedOrder;
-}
-
 export { toTrackedOrder };

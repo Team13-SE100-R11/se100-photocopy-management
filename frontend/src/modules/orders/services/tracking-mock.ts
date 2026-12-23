@@ -32,9 +32,18 @@ export interface OrderItem {
 export type CopyrightState = "review" | "allowed" | "rejected";
 
 export interface TrackedOrder {
+  id?: string;
   code: string;
   /** Tài khoản khách sở hữu đơn: mỗi khách chỉ tra cứu được đơn của mình */
   ownerId: string;
+  /** Trạng thái thực tế trong print_orders (khi nối Supabase) */
+  dbStatus?: "pending" | "quoted" | "confirmed" | "queued" | "printing" | "completed" | "delivered" | "cancelled";
+  /** Phiên bản khóa lạc quan (khi nối Supabase) */
+  version?: number;
+  /** Cờ tạm dừng đơn hàng (#69) */
+  isPaused?: boolean;
+  pauseReason?: string;
+  cancelReason?: string;
   /** Nguồn đơn: tại quầy hoặc online (mặc định online) */
   source?: "counter" | "remote";
   /** Số điện thoại đặt đơn, dùng để tra cứu cùng mã đơn */
@@ -43,6 +52,11 @@ export interface TrackedOrder {
   /** Chỉ số bước hiện tại trong trackingSteps */
   step: number;
   eta: string;
+  /** Mốc giờ hẹn lấy chuẩn ISO 8601 (+07:00), ánh xạ cột print_orders.due_at (#173) */
+  dueAt?: string;
+  /** Lựa chọn ngày và giờ hẹn lấy */
+  pickupSlot?: "today" | "tomorrow";
+  pickupTime?: string;
   receive: string;
   /** Số tiền đặt cọc và tình trạng chuyển khoản */
   /** Tổng tiền đơn */
@@ -106,6 +120,22 @@ export const trackedOrders: TrackedOrder[] = [
   // Khách vãng lai (không có tài khoản): tra cứu bằng mã đơn và số điện thoại. Đơn nhỏ không cần đặt cọc.
   { code: "DH-250524-015", ownerId: "guest", phone: "0977 888 999", title: "Hồ sơ xin việc (3 bộ)", step: 2, eta: "Hôm nay 16:00", receive: POINT, times: ["24/05 10:05", "24/05 10:20", "24/05 10:25"] },
 ];
+
+/** Chuỗi hiển thị giờ hẹn lấy hàng (#173) */
+export const formatPickupEta = (slot: "today" | "tomorrow", time: string) =>
+  `${slot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${time}`;
+
+/** Sinh mốc thời gian ISO 8601 theo giờ Việt Nam (+07:00) cho print_orders.due_at (#173) */
+export function buildPickupDueAt(
+  slot: "today" | "tomorrow",
+  time: string,
+  now = new Date(),
+): string {
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (slot === "tomorrow" ? 1 : 0));
+  const [hh = "16", mm = "00"] = time.split(":");
+  const datePart = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`;
+  return `${datePart}T${hh.padStart(2, "0")}:${mm.padStart(2, "0")}:00+07:00`;
+}
 
 /** Chỉ giữ chữ số để so sánh số điện thoại */
 export const normalizePhone = (s: string) => s.replace(/\D/g, "");

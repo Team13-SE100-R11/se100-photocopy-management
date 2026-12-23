@@ -1,9 +1,10 @@
 "use client";
 
 import { cannotPrint } from "@/modules/printers/services/queue-mock";
-import { AlertTriangle, CheckCircle2, ListOrdered, Printer } from "lucide-react";
+import { AlertTriangle, Ban, CheckCircle2, ListOrdered, PauseCircle, PlayCircle, Printer } from "lucide-react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isLive } from "@/lib/mock-config";
 import {
   DispatchPanel,
   PrinterFleet,
@@ -14,7 +15,11 @@ import {
 } from "@/modules/printers/components";
 import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
-import { getSavedOrders, getServerSavedOrders, setOrderStep, subscribeOrders, type TrackedOrder } from "@/modules/orders/services";
+import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
+import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
+import { transitionOrderAction } from "@/modules/orders/actions";
+import { orderRepository } from "@/modules/orders/repositories";
+import { canCancelOrder, canPauseOrder, type TrackedOrder } from "@/modules/orders/services";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
 import type { Incident, IncidentPrinterOption, IncidentReport } from "@/modules/production/dto";
 import { initialIncidents, nextTicketCode } from "@/modules/production/services";
@@ -30,18 +35,37 @@ function releasePrinter(printers: PrinterUnit[], job: QueueJob): PrinterUnit[] {
   );
 }
 
+/** Định dạng ISO timestamptz thành "dd/MM HH:mm" theo giờ Việt Nam */
+function formatDueStamp(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const pickPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${pickPart("day")}/${pickPart("month")} ${pickPart("hour")}:${pickPart("minute")}`;
+}
+
 /** Đơn khách đặt online thành lệnh chờ in trong hàng đợi */
 function toJob(o: TrackedOrder): QueueJob {
   const at = o.times?.[0] ?? "";
   const reprintTotal = o.reprint && !/\d+\D+\d+/.test(o.quantityLabel ?? "")
     ? Number(/^\s*(\d+)/.exec(o.quantityLabel ?? "")?.[1] ?? 1)
     : undefined;
-  // Hạn giao theo lựa chọn của khách: trong hôm nay thì trước giờ đóng cửa, ngày mai thì trước 12:00
+  const itemTotal = o.items?.reduce((n, i) => n + i.pages * i.copies, 0);
+  // Ưu tiên dueAt chuẩn ISO (#173); fallback sang phân tích chuỗi eta với đơn cũ
+  const isoDue = formatDueStamp(o.dueAt);
   const [d, m] = at.split(" ")[0]?.split("/").map(Number) ?? [];
   const next = new Date(new Date().getFullYear(), (m ?? 1) - 1, (d ?? 1) + (o.eta.startsWith("Ngày mai") ? 1 : 0));
   const pad = (n: number) => String(n).padStart(2, "0");
-  const due = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
-  const itemTotal = o.items?.reduce((n, i) => n + i.pages * i.copies, 0);
+  const fallbackDue = `${pad(next.getDate())}/${pad(next.getMonth() + 1)} ${/\d{2}:\d{2}/.exec(o.eta)?.[0] ?? (o.eta.startsWith("Ngày mai") ? "12:00" : "19:00")}`;
+  const due = isoDue ?? (at ? fallbackDue : "");
   return {
     id: `web-${o.code}`,
     code: o.code,
@@ -62,19 +86,63 @@ function toJob(o: TrackedOrder): QueueJob {
       label,
     })),
     createdAt: at,
-    dueAt: at ? due : "",
+    dueAt: due,
   };
 }
 
 export function QueueWorkspace() {
+  const liveOrdersEnabled = isLive("orders");
   const [snapshot] = useState(() => loadProductionSnapshot({ jobs: initialJobs, printers: initialPrinters, incidents: initialIncidents, dispatchLog: [] }));
   const [localJobs, setLocalJobs] = useState(snapshot.jobs);
   const [dropped, setDropped] = useState<string[]>([]);
+  const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
+  const [orderAction, setOrderAction] = useState<{ code: string; type: "pause" | "cancel" } | null>(null);
+  const [actionReason, setActionReason] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+
   // Đơn khách đặt online (chưa in) hiện trong hàng đợi ngay, không cần tải lại trang
-  const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
+  const saved = useSyncExternalStore(
+    orderRepository.subscribe,
+    orderRepository.getSavedSnapshot,
+    orderRepository.getServerSavedSnapshot,
+  );
+
+  useEffect(() => {
+    if (!liveOrdersEnabled) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch("/api/orders?limit=100");
+        if (!res.ok) return;
+        const body = (await res.json().catch(() => null)) as { orders?: TrackedOrder[] } | null;
+        if (!cancelled && Array.isArray(body?.orders)) {
+          setLiveOrders(body.orders);
+        }
+      } catch {
+        /* giữ danh sách rỗng nếu không gọi được API */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [liveOrdersEnabled]);
+
+  const activeSource = liveOrdersEnabled ? liveOrders : saved;
   const jobs: QueueJob[] = [
-    // Đơn chờ kiểm tra bản quyền chưa được in (#121). Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc
-    ...saved.filter((o) => o.step < 3 && (!o.deposit || o.depositState === "confirmed") && (!o.copyright || o.copyright === "allowed") && !isOrderAbandoned(o.code) && !dropped.includes(o.code) && !localJobs.some((j) => j.code === o.code)).map(toJob),
+    // Đơn chờ kiểm tra bản quyền chưa được in (#121). Đơn cần đặt cọc chỉ vào hàng đợi khi nhân viên đã xác nhận nhận cọc; bỏ qua đơn đã hủy/tạm dừng
+    ...activeSource
+      .filter(
+        (o) =>
+          o.step < 3 &&
+          o.dbStatus !== "cancelled" &&
+          !o.isPaused &&
+          (!o.deposit || o.depositState === "confirmed") &&
+          (!o.copyright || o.copyright === "allowed") &&
+          !isOrderAbandoned(o.code) &&
+          !dropped.includes(o.code) &&
+          !localJobs.some((j) => j.code === o.code),
+      )
+      .map(toJob),
     ...localJobs,
   ];
   const setJobs = (fn: (js: QueueJob[]) => QueueJob[]) => {
@@ -102,7 +170,7 @@ export function QueueWorkspace() {
           (source === "all" || j.source === source),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [localJobs, saved, dropped, printerId, priority, source],
+    [localJobs, saved, liveOrders, dropped, printerId, priority, source],
   );
 
   const update = (id: string, patch: Partial<QueueJob>) =>
@@ -113,7 +181,7 @@ export function QueueWorkspace() {
     if (!job) return;
     const total = job.total ?? parsePages(job.quantityLabel);
     update(jobId, { status: "printing", printerId: pid, printed: 0, total });
-    if (job.source === "remote") setOrderStep(job.code, 3);
+    if (job.source === "remote") orderRepository.updateStep(job.code, 3);
     setPrinters((ps) =>
       ps.map((p) =>
         p.id === pid && p.state === "idle"
@@ -128,13 +196,35 @@ export function QueueWorkspace() {
     const job = jobs.find((j) => j.id === jobId);
     if (!job || (job.printed ?? 0) < (job.total ?? 0)) return;
     setPrinters((ps) => releasePrinter(ps, job));
-    if (job.source === "remote" && !job.finishing.length) setOrderStep(job.code, 4);
+    if (job.source === "remote" && !job.finishing.length) orderRepository.updateStep(job.code, 4);
     update(jobId, {
       status: job.finishing.length ? "finishing" : "ready",
       printed: job.total,
       kcsBy: job.finishing.length ? "Chưa phân công" : undefined,
       summary: job.finishing.length ? undefined : (job.quantityLabel ?? "Đã in xong"),
     });
+    // Móc trừ kho tự động theo định mức giấy khi phân hệ inventory bật Supabase (#109)
+    if (isLive("inventory")) {
+      const isA3 = /A3/i.test(job.paperLabel ?? "");
+      const supplyCode = isA3 ? "VT-A3-IK70" : "VT-A4-DA80";
+      const sides: 1 | 2 = /1 mặt/i.test(job.paperLabel ?? "") ? 1 : 2;
+      const reams = pagesToReams(job.total ?? 1, sides);
+      void deductSupplyForPrintAction({
+        supplyCode,
+        quantity: reams,
+        movementType: "print_out",
+        idempotencyKey: buildPrintDeductionKey(job.code, supplyCode, "finish"),
+        note: `Trừ giấy tự động cho lệnh ${job.code}`,
+      }).then((res) => {
+        if (res.ok) {
+          setMessage(
+            `${job.code} đã in xong. Đã trừ ${reams} ram ${supplyCode} (tồn còn ${res.data.qty_after}).`,
+          );
+        } else {
+          setMessage(`${job.code} đã in xong (chưa trừ kho tự động: ${res.error}).`);
+        }
+      });
+    }
   };
 
   const recordProgress = (jobId: string, completed: number, wasted: number) => {
@@ -299,6 +389,49 @@ export function QueueWorkspace() {
     setMessage(`${job.code} tiếp tục in trên ${printer.name}.`);
   };
 
+  const submitOrderTransition = async (code: string, action: "pause" | "resume" | "cancel", reason?: string) => {
+    const target = liveOrders.find((o) => o.code === code);
+    if (!target) return;
+    setActionBusy(true);
+    try {
+      const res = await transitionOrderAction({
+        orderCode: code,
+        action,
+        expectedVersion: target.version,
+        reason: reason?.trim() || undefined,
+      });
+      if (!res.ok) {
+        setMessage(res.error);
+        return;
+      }
+      setLiveOrders((prev) =>
+        prev.map((o) =>
+          o.code === code
+            ? {
+                ...o,
+                dbStatus: res.data.status as TrackedOrder["dbStatus"],
+                version: res.data.version,
+                isPaused: res.data.is_paused,
+                pauseReason: res.data.pause_reason ?? undefined,
+                cancelReason: res.data.cancel_reason ?? undefined,
+              }
+            : o,
+        ),
+      );
+      setOrderAction(null);
+      setActionReason("");
+      setMessage(
+        action === "pause"
+          ? `Đã tạm dừng đơn ${code}.`
+          : action === "resume"
+            ? `Đã tiếp tục đơn ${code}.`
+            : `Đã hủy đơn ${code}.`,
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   return (
     <>
       <PageHero
@@ -345,7 +478,7 @@ export function QueueWorkspace() {
         onRecordProgress={recordProgress}
         onPassKcs={(id) => {
           const job = jobs.find((j) => j.id === id);
-          if (job?.source === "remote") setOrderStep(job.code, 4);
+          if (job?.source === "remote") orderRepository.updateStep(job.code, 4);
           update(id, {
             status: "ready",
             summary: "Đã đạt KCS • Chờ bàn giao",
@@ -359,6 +492,100 @@ export function QueueWorkspace() {
           );
         }}
       />
+
+      {liveOrdersEnabled && liveOrders.length > 0 && (
+        <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
+          <h2 className="text-lg font-semibold">Điều phối đơn trực tuyến & tại quầy ({liveOrders.length})</h2>
+          <ul className="mt-3 divide-y divide-border text-sm">
+            {liveOrders.slice(0, 15).map((o) => (
+              <li key={o.code} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="font-mono font-semibold text-primary">
+                    {o.code}
+                    {o.isPaused && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-xs text-amber-800">
+                        Tạm dừng
+                      </span>
+                    )}
+                    {o.dbStatus === "cancelled" && (
+                      <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-sans text-xs text-red-700">
+                        Đã hủy
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-muted-foreground">{o.customer} • {o.title}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {o.dbStatus && canPauseOrder(o.dbStatus, !!o.isPaused) && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => { setOrderAction({ code: o.code, type: "pause" }); setActionReason(""); }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                    >
+                      <PauseCircle className="size-3.5" />
+                      Tạm dừng
+                    </button>
+                  )}
+                  {o.isPaused && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => void submitOrderTransition(o.code, "resume")}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <PlayCircle className="size-3.5" />
+                      Tiếp tục
+                    </button>
+                  )}
+                  {o.dbStatus && canCancelOrder(o.dbStatus, "staff") && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => { setOrderAction({ code: o.code, type: "cancel" }); setActionReason(""); }}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-red-50 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                    >
+                      <Ban className="size-3.5" />
+                      Hủy đơn
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {orderAction && (
+            <div className="mt-3 space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
+              <p className="font-medium">
+                {orderAction.type === "pause" ? `Tạm dừng đơn ${orderAction.code}` : `Hủy đơn ${orderAction.code}`}
+              </p>
+              <input
+                aria-label="Lý do thao tác đơn"
+                value={actionReason}
+                onChange={(e) => setActionReason(e.target.value)}
+                placeholder="Nhập lý do (tối thiểu 3 ký tự)..."
+                className="h-9 w-full rounded-md bg-card px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={actionBusy || actionReason.trim().length < 3}
+                  onClick={() => void submitOrderTransition(orderAction.code, orderAction.type, actionReason)}
+                  className="h-9 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                >
+                  Xác nhận
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setOrderAction(null); setActionReason(""); }}
+                  className="h-9 rounded-lg bg-card px-3.5 text-xs font-medium ring-1 ring-border"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <PrinterFleet printers={printers} />

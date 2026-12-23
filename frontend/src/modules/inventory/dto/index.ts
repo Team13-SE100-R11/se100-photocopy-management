@@ -1,7 +1,13 @@
 export type StockKind = "paper" | "ink" | "supply";
 export type StockLevel = "ok" | "low" | "critical";
+export type StockAlertStatus = "open" | "acknowledged" | "resolved";
 
 export interface StockItem {
+  /** UUID trong bảng public.supplies (chỉ có khi nối Supabase) */
+  id?: string;
+  /** ID cảnh báo đang mở (nếu có) */
+  alertId?: string;
+  alertStatus?: StockAlertStatus;
   code: string;
   name: string;
   /** Đơn vị tồn kho (cơ sở), ví dụ "Ram" */
@@ -24,6 +30,61 @@ export interface StockItem {
   receiveUnit: { label: string; factor: number };
   /** Đơn giá tham khảo theo đơn vị nhập (đ) */
   unitCost: number;
+}
+
+export interface SupplierRecord {
+  id: string;
+  code: string;
+  name: string;
+  phone: string;
+  contactName?: string;
+  email?: string;
+  isActive: boolean;
+}
+
+export interface SupplyUpsertInput {
+  id?: string;
+  code: string;
+  name: string;
+  kind: StockKind;
+  paperSize?: string;
+  unit: string;
+  spec?: string;
+  receiveUnitLabel: string;
+  receiveFactor: number;
+  minLevel: number;
+  maxLevel: number;
+  unitCost: number;
+  alertEnabled: boolean;
+  initialQty?: number;
+}
+
+export interface SupplierUpsertInput {
+  id?: string;
+  code: string;
+  name: string;
+  phone: string;
+  contactName?: string;
+  email?: string;
+}
+
+export interface StockAlertRecord {
+  id: string;
+  supplyId: string;
+  alertLevel: "low" | "critical" | "out_of_stock";
+  qtyAtAlert: number;
+  thresholdAtAlert: number;
+  status: StockAlertStatus;
+}
+
+export interface StockReceiptSummary {
+  id: string;
+  receiptCode: string;
+  supplierId: string;
+  totalAmount: number;
+  invoiceNumber?: string;
+  status: string;
+  receivedAt: string;
 }
 
 export interface ReceiptLine {
