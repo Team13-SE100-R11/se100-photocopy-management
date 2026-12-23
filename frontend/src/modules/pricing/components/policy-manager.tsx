@@ -1,78 +1,13 @@
 "use client";
 
 import { AlertTriangle, CalendarClock, Lock, Plus, Save, ScrollText } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Field, Notice, Panel, Pill, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
-
-interface Rule {
-  key: string;
-  label: string;
-  unit: string;
-  hint?: string;
-}
-
-const groups: { title: string; rules: Rule[] }[] = [
-  {
-    title: "Đặt cọc và thanh toán",
-    rules: [
-      { key: "depositThreshold", label: "Đơn trên mức này phải đặt cọc", unit: "đ" },
-      { key: "depositPct", label: "Tỷ lệ đặt cọc", unit: "%" },
-      { key: "noShowPrepay", label: "Số lần bỏ đơn phải trả trước 100%", unit: "lần" },
-      { key: "quoteHold", label: "Thời gian giữ báo giá", unit: "phút" },
-      { key: "qrValid", label: "Hiệu lực mã VietQR", unit: "phút" },
-      { key: "qrRegen", label: "Số lần tạo lại mã VietQR tối đa", unit: "lần" },
-      { key: "autoCancel", label: "Tự hủy đơn chưa xác nhận hoặc chưa cọc sau", unit: "giờ" },
-    ],
-  },
-  {
-    title: "Hủy đơn và hoàn tiền",
-    rules: [
-      { key: "unprintedCancelFee", label: "Phí hủy đơn chưa in", unit: "đ" },
-      { key: "staffRefundLimit", label: "Nhân viên được duyệt hoàn tiền đến", unit: "đ", hint: "Trên mức này phải chuyển Admin duyệt." },
-    ],
-  },
-  {
-    title: "Lưu giữ thành phẩm",
-    rules: [
-      { key: "storageDays", label: "Giữ thành phẩm tại quầy", unit: "ngày" },
-      { key: "reminder1", label: "Nhắc khách lần 1 sau", unit: "ngày" },
-      { key: "reminder2", label: "Nhắc khách lần 2 sau", unit: "ngày" },
-    ],
-  },
-  {
-    title: "Khiếu nại in sai",
-    rules: [
-      { key: "complaintWindow", label: "Tiếp nhận khiếu nại trong", unit: "giờ", hint: "Tính từ khi khách nhận hàng. Quá hạn chỉ Admin được nhận xử lý." },
-      { key: "complaintReply", label: "Phản hồi khách trong", unit: "ngày làm việc" },
-    ],
-  },
-  {
-    title: "Bản quyền",
-    rules: [{ key: "copyrightRatio", label: "Tỷ lệ sao chép tối đa của sách, giáo trình đã xuất bản", unit: "%", hint: "Giá trị cửa hàng tự thiết lập; vượt ngưỡng phải có giấy phép của chủ sở hữu." }],
-  },
-];
-
-type Values = Record<string, number>;
-
-const base: Values = {
-  depositThreshold: 200_000,
-  depositPct: 50,
-  noShowPrepay: 2,
-  quoteHold: 30,
-  qrValid: 10,
-  qrRegen: 3,
-  autoCancel: 24,
-  unprintedCancelFee: 0,
-  staffRefundLimit: 50_000,
-  storageDays: 7,
-  reminder1: 1,
-  reminder2: 3,
-  complaintWindow: 48,
-  complaintReply: 1,
-  copyrightRatio: 10,
-};
+import { listPoliciesAction, publishPolicyAction } from "../actions";
+import { defaultPolicyValues as base, policyGroups as groups, validatePolicyValues, type PolicyValues as Values } from "../services/policy-rules";
 
 interface PolicyVersion {
   id: string;
@@ -101,30 +36,76 @@ const statusMeta = {
 
 /** Admin tạo phiên bản chính sách mới; mỗi đơn chốt đúng một phiên bản tại thời điểm xác nhận. */
 export function PolicyManager() {
-  const [versions, setVersions] = useState(initial);
-  const [selectedId, setSelectedId] = useState("p2");
+  const live = isLive("pricing");
+  const [versions, setVersions] = useState<PolicyVersion[]>(live ? [] : initial);
+  const [selectedId, setSelectedId] = useState(live ? "" : "p2");
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Values | null>(null);
   const [date, setDate] = useState("2025-06-01");
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
+  const reload = async (selectNewest = false) => {
+    const res = await listPoliciesAction();
+    if (!res.ok) {
+      setErrors([res.error]);
+      return;
+    }
+    setVersions(res.data);
+    if (selectNewest || !res.data.some((v) => v.id === selectedId)) setSelectedId(res.data[0]?.id ?? "");
+  };
+
+  useEffect(() => {
+    if (!live) return;
+    let cancelled = false;
+    void (async () => {
+      const res = await listPoliciesAction();
+      if (cancelled) return;
+      if (!res.ok) {
+        setErrors([res.error]);
+        return;
+      }
+      setVersions(res.data);
+      setSelectedId(res.data[0]?.id ?? "");
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [live]);
+
   const sorted = useMemo(() => [...versions].sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom)), [versions]);
-  const selected = versions.find((v) => v.id === selectedId) ?? sorted[0];
+  const selected: PolicyVersion =
+    versions.find((v) => v.id === selectedId) ??
+    sorted[0] ?? { id: "default", code: "Mặc định", effectiveFrom: "", status: "scheduled", issuedBy: "", reason: "Chưa có chính sách nào được ban hành", ordersUsing: 0, values: base };
   const editing = draft !== null;
   const values = editing ? draft : selected.values;
 
-  const save = () => {
-    const list: string[] = [];
-    if (Object.values(draft!).some((n) => !Number.isFinite(n) || n < 0)) list.push("Các giá trị không được âm hoặc để trống.");
-    if (draft!.depositPct > 100 || draft!.copyrightRatio > 100) list.push("Tỷ lệ phần trăm không được vượt 100.");
-    if (draft!.reminder2 <= draft!.reminder1) list.push("Lần nhắc thứ 2 phải sau lần nhắc thứ 1.");
-    if (draft!.reminder2 > draft!.storageDays) list.push("Lần nhắc khách không được sau thời hạn giữ thành phẩm.");
-    if (date <= TODAY) list.push("Ngày hiệu lực phải sau ngày hôm nay.");
-    if (versions.some((v) => v.effectiveFrom === date && v.status !== "retired")) list.push("Đã có phiên bản chính sách khác có cùng ngày hiệu lực.");
+  const save = async () => {
+    const list = validatePolicyValues(draft!);
+    if (!live) {
+      if (date <= TODAY) list.push("Ngày hiệu lực phải sau ngày hôm nay.");
+      if (versions.some((v) => v.effectiveFrom === date && v.status !== "retired")) list.push("Đã có phiên bản chính sách khác có cùng ngày hiệu lực.");
+    }
     if (reason.trim().length < 5) list.push("Cần ghi rõ lý do ban hành.");
     setErrors(list);
     if (list.length) return;
+
+    if (live) {
+      setSaving(true);
+      const res = await publishPolicyAction({ values: draft!, reason: reason.trim() });
+      setSaving(false);
+      if (!res.ok) {
+        setErrors([res.error]);
+        return;
+      }
+      await reload(true);
+      setDraft(null);
+      setReason("");
+      setMessage("Đã ban hành chính sách mới, áp dụng ngay. Đơn đã xác nhận trước đó giữ chính sách cũ.");
+      return;
+    }
+
     const no = versions.length + 1;
     const created: PolicyVersion = { id: `p${no}`, code: `CS-2025-${String(no).padStart(2, "0")}`, effectiveFrom: date, status: "scheduled", issuedBy: "Phạm Minh Quân", reason: reason.trim(), ordersUsing: 0, values: draft! };
     setVersions((vs) => [...vs, created]);
@@ -152,6 +133,7 @@ export function PolicyManager() {
       />
 
       {message && <Notice>{message}</Notice>}
+      {!editing && errors.length > 0 && <Notice>{errors[0]}</Notice>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         <aside className="space-y-3">
@@ -180,7 +162,7 @@ export function PolicyManager() {
         </aside>
 
         <div className="space-y-5">
-          {!editing && selected.status !== "scheduled" && (
+          {!editing && selected.id !== "default" && selected.status !== "scheduled" && (
             <p className="flex items-center gap-2 rounded-xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
               <Lock className="size-4 shrink-0" />
               Phiên bản {selected.code} đã áp dụng cho đơn nên không sửa được. Muốn thay đổi, hãy tạo phiên bản mới.
@@ -190,7 +172,7 @@ export function PolicyManager() {
           {editing && (
             <Panel icon={CalendarClock} title="Thông tin ban hành">
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Áp dụng từ ngày" htmlFor="pol-date"><input id="pol-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></Field>
+                {!live && <Field label="Áp dụng từ ngày" htmlFor="pol-date"><input id="pol-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></Field>}
                 <Field label="Lý do ban hành" htmlFor="pol-reason"><input id="pol-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ví dụ: Tăng thời gian giữ thành phẩm" className={inputCls} /></Field>
               </div>
             </Panel>
@@ -242,7 +224,7 @@ export function PolicyManager() {
                 </ul>
               )}
               <div className="flex gap-2">
-                <button type="button" onClick={save} className={btnPrimary}><Save className="size-4" />Ban hành phiên bản mới</button>
+                <button type="button" onClick={() => void save()} disabled={saving} className={btnPrimary}><Save className="size-4" />{saving ? "Đang lưu..." : "Ban hành phiên bản mới"}</button>
                 <button type="button" onClick={() => { setDraft(null); setErrors([]); }} className={btnSoft}>Hủy</button>
               </div>
             </div>
