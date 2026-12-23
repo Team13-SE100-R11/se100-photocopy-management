@@ -8,8 +8,6 @@
 --   staff2@printflow.test – Nhân viên
 --   khach1@printflow.test – Khách hàng có tài khoản
 --
--- Chưa có trong seed (chờ migration của phân hệ tương ứng):
---   bảng giá, báo giá, thanh toán (#14); hàng đợi, bảo trì (#15).
 -- Mã đơn theo dạng DH-YYMMDD-NNN (ràng buộc chk_print_orders_code_format ở #13).
 -- Seed idempotent ở mức `on conflict do nothing`; muốn nạp lại sạch dùng db:reset.
 -- =============================================================================
