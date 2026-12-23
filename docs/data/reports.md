@@ -149,14 +149,15 @@ Phân hệ `reports` gồm 3 nhóm:
 | `ratio` | `numeric(5,2)` | `GENERATED ALWAYS AS (CASE WHEN total_pages > 0 THEN round(requested_pages * 100.0 / total_pages, 2) END) STORED` | Tỷ lệ trang sao chép (%) |
 | `license_ref` | `varchar(100)` | `NULL` | Số hiệu giấy phép, giấy xác nhận của khách |
 | `result` | `varchar(20)` | `NOT NULL DEFAULT 'pending' CHECK (result IN ('pending','allowed','need_approval','rejected'))` | Kết quả |
-| `reviewed_by` | `uuid` | `NOT NULL REFERENCES accounts(id)` | Nhân viên kiểm tra |
-| `reviewed_at` | `timestamptz` | `NOT NULL DEFAULT now()` | Thời điểm kiểm tra |
+| `reviewed_by` | `uuid` | `NULL REFERENCES accounts(id)` | Nhân viên kiểm tra; trống khi `pending` vì dòng do hệ thống tự tạo |
+| `reviewed_at` | `timestamptz` | `NULL` | Thời điểm kiểm tra |
 | `approved_by` | `uuid` | `NULL REFERENCES accounts(id)` | Admin duyệt khi `need_approval` |
 | `approved_at` | `timestamptz` | `NULL` | Thời điểm duyệt |
 | `note` | `text` | `NULL` | Ghi chú, lý do từ chối |
 
 - **Ràng buộc mức bảng:** `UNIQUE (file_id)` — mỗi tệp một kết quả hiện hành; `CHECK (result <> 'rejected' OR length(btrim(note)) > 0)`.
-- **BUS:** đơn có tệp `pending`, `need_approval` hoặc `rejected` không được đưa vào hàng đợi in (phân hệ `printers` gọi `CopyrightService.canPrint(orderId)`).
+- **Database:** khi thêm tệp vào `print_files`, trigger so tên tệp với danh mục: trùng tài liệu cấm thì từ chối, trùng mức khác thì tạo dòng `pending`. Đơn còn tệp chưa `allowed` vẫn thanh toán và xếp hàng được nhưng không chuyển sang `printing` hay tạo phiên in được (`can_print(order_id)`).
+- **Duyệt:** chỉ qua hàm `decide_copyright_review(...)`. Nhân viên duyệt trong ngưỡng hoặc khi có giấy phép; còn lại phải chuyển Admin.
 
 ### 2.6. Bảng `report_snapshots` *(Lớp `ReportSnapshot`)*
 
@@ -198,7 +199,7 @@ Phân hệ `reports` gồm 3 nhóm:
 | `v_printer_utilization` | `print_progress` (#16), `printers` (#5) | `printer_id`, `day`, `printed_pages`, `busy_minutes`, `incident_count` | Công suất máy (#119) |
 | `v_material_consumption` | `stock_movements` (#18) | `material_id`, `day`, `qty_out`, `qty_in`, `qty_damaged` | Vật tư tiêu hao (#119) |
 
-> Doanh thu chỉ tính giao dịch `payments.status = 'succeeded'`, trừ hoàn tiền, theo ngày `paid_at` giờ Việt Nam (`QĐ12`). Tên cột nguồn của #14, #16, #18 sẽ đối chiếu lại khi ghép sơ đồ logic (#20).
+> Doanh thu chỉ tính `payments.status = 'confirmed'` theo ngày `received_at`, trừ `refund_requests.status = 'paid'` theo ngày `paid_at`, giờ Việt Nam (`QĐ12`). Công suất máy lấy từ `print_progresses`, vật tư từ `stock_movements`. Định nghĩa đầy đủ: `supabase/migrations/20261225000000_report_views_copyright.sql`.
 
 ---
 
