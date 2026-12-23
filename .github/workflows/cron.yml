@@ -1,0 +1,38 @@
+name: Cron
+
+# Gọi định kỳ các API chạy nền trên bản deploy (Vercel).
+# Cần đặt GitHub Secrets: CRON_SECRET (trùng với Vercel) và APP_URL (vd: https://ten-mien.vercel.app).
+on:
+  schedule:
+    - cron: "*/15 * * * *" # nhắc nhận hàng, thông báo giao hàng
+    - cron: "0 * * * *" # tự hủy đơn quá 24 giờ
+  workflow_dispatch:
+
+jobs:
+  delivery:
+    name: Thông báo và nhắc nhận hàng
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '*/15 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: POST /api/cron/delivery
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/cron/delivery"
+
+  auto-cancel-orders:
+    name: Tự hủy đơn quá hạn
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: POST /api/cron/auto-cancel-orders
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/cron/auto-cancel-orders"
