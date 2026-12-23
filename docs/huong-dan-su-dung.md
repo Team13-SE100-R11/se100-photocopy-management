@@ -74,7 +74,8 @@ Nếu có giao dịch mới trong lúc đang đếm, hệ thống yêu cầu t�
 | Chốt kỳ | Đối chiếu & Chốt kỳ | Chỉ chốt khi hết tháng và không còn chênh lệch; không mở lại được |
 | Đổi giá, chính sách | Bảng giá, Chính sách kinh doanh | Tạo phiên bản mới, đơn cũ giữ giá đã chốt |
 | Thêm tài liệu cấm hoặc hạn chế | Bản quyền & Khiếu nại | Đối chiếu theo từ khóa trong tên tệp |
-| Lịch bảo trì, phân công | Bảo trì & Phân công | |
+| Thêm, sửa, đổi trạng thái máy in | Bảo trì & Phân công, thẻ Máy in | Cần ghi lý do khi tạm dừng, bảo trì hoặc ngừng dùng |
+| Lịch bảo trì, phân công | Bảo trì & Phân công | Đến giờ máy tự chuyển sang Đang bảo trì; máy đang in thì chờ in xong |
 | Tạo, khóa tài khoản | Tài khoản & Phân quyền | |
 
 ## 4. Lỗi thường gặp

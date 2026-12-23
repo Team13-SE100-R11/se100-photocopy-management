@@ -3,7 +3,7 @@
 - **Issue:** #15 — Bảng phân hệ hàng đợi, máy in, bảo trì
 - **Thuộc epic:** #11 — `[Phase 1][Data] Thiết kế dữ liệu từng phân hệ`
 - **Phân hệ mã nguồn:** `src/modules/printers/` (GUI / BUS / DAO / DTO)
-- **Migration:** [`20261222010000_printers_queue.sql`](../../supabase/migrations/20261222010000_printers_queue.sql)
+- **Migration:** [`20261222010000_printers_queue.sql`](../../supabase/migrations/20261222010000_printers_queue.sql), `20261227010000_printer_management.sql` (#89), `20261227020000_maintenance_automation.sql` (#90), `20261227030000_print_queue.sql` (#86–#88), `20261227040000_queue_realtime.sql` (#91)
 - **Liên quan:** #5 (`printers` dùng chung), #13 (`print_configs`), #16 (`print_incidents`), #18 (`supplies`), #85–#92 (UC hàng đợi), #147–#148 (RLS, Realtime)
 
 ## 1. Danh sách bảng
@@ -33,15 +33,17 @@
    | `maintenance` | `maintenance` | Bảo trì |
    | `offline` | `retired` | Ngừng dùng |
 
-   `print_incidents.printer_status_before_incident` của #16 chưa nhận `paused`; nếu máy đang tạm dừng mà gặp sự cố thì #16 cần mở rộng ràng buộc này.
-2. **Nhật ký trạng thái tự ghi.** Trigger `trg_printers_log_status` ghi `printer_status_history` mỗi khi `printers.status` đổi, kèm `changed_by` lấy từ phiên đăng nhập. Service không phải nhớ ghi log.
+   Đổi trạng thái bằng tay chỉ qua `change_printer_status()`: bắt buộc lý do khi tạm dừng, bảo trì hoặc ngừng dùng; máy còn lệnh đang in không được chuyển bảo trì hay ngừng dùng; chỉ Admin ngừng dùng hoặc dùng lại máy; máy sự cố chỉ mở lại khi đóng phiếu sự cố.
+2. **Nhật ký trạng thái tự ghi.** Trigger `trg_printers_log_status` ghi `printer_status_history` mỗi khi `printers.status` đổi, kèm `changed_by` lấy từ phiên đăng nhập và lý do do hàm đổi trạng thái truyền vào. Service không phải nhớ ghi log.
 3. **Không lưu vị trí hàng đợi.** Thứ tự (#86): đơn in lại lên đầu, rồi hạn giao sớm trước, rồi thời điểm tạo, rồi mã đơn. `queue_entries` giữ `is_reprint`, `due_at`, `enqueued_at` và chỉ mục `idx_queue_entries_active_sort`; sắp xếp ở tầng service. Không phải đánh số lại khi chèn đơn.
 4. **Chờ máy thay thế.** `awaiting_printer = true` giữ hạng mục ở đầu hàng đợi sau sự cố (UC 4.5.2). Ràng buộc: trạng thái `assigned/printing/finishing` phải có máy hoặc đang chờ máy.
 5. **`dispatch_logs` bất biến.** Trigger chặn `UPDATE/DELETE`. Điều phối sang máy khác (`reassign`) bắt buộc có `to_printer_id` khác `from_printer_id`.
 6. **Lịch bảo trì không chồng nhau.** Ràng buộc loại trừ `excl_maintenance_no_overlap` (cần `btree_gist`) cho các lịch `scheduled/in_progress` của cùng một máy.
-7. **Tự chuyển trạng thái khi đến giờ (#90).** Hàm `apply_due_maintenance()` chạy định kỳ mỗi phút (Vercel Cron gọi route server, dùng service role): đến giờ bắt đầu → máy `ready/paused` chuyển `maintenance`; hết giờ → chuyển lại `ready`. Máy đang `busy` được bỏ qua đến lần gọi sau, nên không ngắt phiên in. Hàm bị thu hồi quyền với `anon` và `authenticated`.
+7. **Tự chuyển trạng thái khi đến giờ (#90).** Hàm `apply_due_maintenance()` do `pg_cron` trong database gọi mỗi phút (Vercel Hobby chỉ cho chạy cron một lần mỗi ngày): đến giờ bắt đầu → máy `ready/paused` chuyển `maintenance`; hết giờ → chuyển lại `ready`. Máy đang `busy` được bỏ qua đến lần gọi sau, nên không ngắt phiên in; bận suốt khung giờ thì lịch được hủy với ghi chú lỡ lịch. Lịch có `repeat_days` tự lập kỳ kế tiếp. Hàm bị thu hồi quyền với `anon` và `authenticated`.
 8. **Một hộp mực đang lắp mỗi máy.** Chỉ mục duy nhất một phần `uq_cartridge_installed` với `removed_at is null`.
-9. **Khóa ngoại treo.** `queue_entries.config_id` (→ `print_configs`, #13) và `cartridge_installs.supply_id` (→ `supplies`, #18) là `uuid` chưa có FK; nối ở migration `*_cross_module_fks.sql` (#20). `maintenance_schedules.assignee_id` và `operator_assignments.employee_id` trỏ `employees(id)` vì là người được giao việc.
+9. **Mỗi tài liệu của đơn là một lệnh in.** Đơn vào `queued` thì trigger tự tạo `queue_entries` cho từng `print_configs`; đơn hủy hoặc hoàn tất thì đóng các lệnh còn mở và trả máy. Nhân viên thao tác qua `start_queue_entry()` (bắt đầu, chuyển máy, in tiếp), `record_queue_output()` và `advance_queue_entry()`; không ghi thẳng vào bảng. Số bản đạt và hỏng nằm ở `print_progresses`, nên chuyển máy chỉ in phần còn lại. Đơn hoàn tất khi mọi lệnh in đã xong.
+10. **Realtime (#91).** `printers`, `queue_entries`, `print_progresses`, `print_incidents`, `print_orders` nằm trong publication `supabase_realtime`. Màn hình nhận tín hiệu rồi tải lại dữ liệu, không dựng trạng thái từ payload.
+11. **Khóa ngoại treo.** `cartridge_installs.supply_id` (→ `supplies`, #18) là `uuid` chưa có FK; nối ở migration `*_cross_module_fks.sql` (#20). `maintenance_schedules.assignee_id` và `operator_assignments.employee_id` trỏ `employees(id)` vì là người được giao việc.
 
 ## 3. Sơ đồ quan hệ
 
@@ -69,9 +71,10 @@ erDiagram
 
 | Bảng | Nhân viên | Admin | Khách hàng |
 | --- | --- | --- | --- |
-| `printers` | Đọc, sửa | Đọc, sửa | Đọc |
-| `queue_entries`, `print_queues`, `maintenance_schedules`, `cartridge_installs` | Toàn quyền | Toàn quyền | Không |
-| `dispatch_logs` | Đọc, thêm | Đọc, thêm | Không |
+| `printers` | Đọc, đổi trạng thái qua hàm | Đọc, sửa | Đọc |
+| `queue_entries`, `dispatch_logs` | Đọc, ghi qua hàm | Đọc, ghi qua hàm | Không |
+| `maintenance_schedules` | Đọc | Toàn quyền | Không |
+| `print_queues`, `cartridge_installs` | Toàn quyền | Toàn quyền | Không |
 | `printer_status_history` | Đọc | Đọc | Không |
 | `shifts`, `operator_assignments` | Đọc | Toàn quyền | Không |
 
@@ -92,4 +95,6 @@ Khách xem thời gian chờ ước tính qua API server (#88), không đọc tr
 - `apply_due_maintenance()`: máy `paused` đến giờ chuyển `maintenance`, hết giờ trả về `ready`; `printer_status_history` ghi đủ hai lần đổi.
 - Tạo lịch bảo trì chồng thời gian trên cùng máy bị ràng buộc loại trừ từ chối.
 - `UPDATE` trên `dispatch_logs` bị trigger từ chối.
+- Đổi trạng thái máy, hàng đợi (bắt đầu, ghi sản lượng, gia công, sự cố, chuyển máy, hủy đơn) và lịch bảo trì (đến giờ, máy bận, lỡ lịch, lặp) chạy đúng trên database cục bộ; khách gọi các hàm này bị từ chối.
+- Hai tab cùng mở hàng đợi: đổi ở tab này, tab kia cập nhật sau khoảng 1 giây.
 - RLS: nhân viên đọc được toàn bộ; khách đọc 0 dòng ở mọi bảng hàng đợi/bảo trì.

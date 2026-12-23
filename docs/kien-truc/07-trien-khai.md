@@ -60,7 +60,8 @@ flowchart TB
 | Tác vụ | Tần suất | Gọi |
 | --- | --- | --- |
 | Nhắc nhận hàng, xử lý outbox | Mỗi giờ | `POST /api/cron/delivery` |
-| Tự chuyển trạng thái bảo trì | Mỗi phút | `POST /api/cron/maintenance` → `apply_due_maintenance()` |
+| Tự chuyển trạng thái bảo trì | Mỗi phút | `pg_cron` trong database → `apply_due_maintenance()` |
+| Áp dụng bảng giá đến ngày | Mỗi phút | `pg_cron` trong database → `apply_due_price_versions()` |
 | Hủy đơn quá hạn 24 giờ, dọn tệp | Mỗi giờ | `POST /api/cron/orders` |
 
 Gói Vercel miễn phí giới hạn tần suất cron; nếu không đủ, dùng bộ lập lịch bên ngoài gọi cùng endpoint với `CRON_SECRET`.

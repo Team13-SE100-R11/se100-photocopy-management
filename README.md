@@ -2,6 +2,8 @@
 
 Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in, hàng đợi và máy in, vật tư, khách hàng, thanh toán và giao nhận, báo cáo.
 
+**Bản web:** https://se100-photocopy-management.vercel.app (khách đặt in tại `/order`; nhân viên và Admin đăng nhập tại `/login`). Nhánh `main` được Vercel tự deploy.
+
 ## Cấu trúc repo
 
 | Thư mục | Nội dung |
@@ -57,7 +59,7 @@ npm run db:start
 npm run db:reset
 ```
 
-Đặt lịch gọi mỗi giờ, kèm header `Authorization: Bearer <CRON_SECRET>`: `POST /api/cron/delivery` để nhắc nhận hàng và gửi thông báo, `POST /api/cron/auto-cancel-orders` để hủy đơn quá 24 giờ chưa xác nhận.
+Đặt lịch gọi mỗi giờ, kèm header `Authorization: Bearer <CRON_SECRET>`: `POST /api/cron/delivery` để nhắc nhận hàng và gửi thông báo, `POST /api/cron/auto-cancel-orders` để hủy đơn quá 24 giờ chưa xác nhận. Bảng giá đến ngày áp dụng và lịch bảo trì đến giờ được database tự xử lý mỗi phút bằng `pg_cron`, không cần đặt lịch bên ngoài.
 
 Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 
@@ -65,10 +67,11 @@ Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 | ------- | -------------------- | --------------- |
 | `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký cần nhà cung cấp SMS |
 | `orders` | Tạo đơn, tải và mở tệp, xác nhận, tạm dừng, hủy, theo dõi | |
+| `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy | Báo giá, chính sách cọc (#76, #77) |
+| `printers` | Hàng đợi in, chọn máy, sản lượng, sự cố, máy in, lịch bảo trì, cập nhật tức thời. Bật cùng `orders` | Phân công theo ca |
 | `inventory` | Vật tư, nhập kho, cảnh báo tồn | |
 | `reports` | Tổng quan, báo cáo, duyệt bản quyền, chốt ca, đối chiếu và chốt kỳ | Chính sách kinh doanh |
-| `production`, `delivery` | Server action và hàm database | Màn hình hàng đợi, xác nhận giao (#94, #96, #102) |
-| `pricing`, `printers` | Bảng trong database | Bảng giá, máy in, bảo trì (#74, #77, #89, #90) |
+| `delivery` | Server action và hàm database | Màn hình xác nhận giao (#102) |
 
 Tài khoản demo chỉ dùng khi mock mode:
 

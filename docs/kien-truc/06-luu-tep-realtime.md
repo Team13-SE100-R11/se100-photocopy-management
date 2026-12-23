@@ -1,6 +1,6 @@
 # Lưu tệp và realtime (#148)
 
-> Phần Storage và Realtime dưới đây là **thiết kế**; bucket và policy storage chưa có migration. Hiện chỉ có bảng `notifications` nằm trong publication `supabase_realtime` (migration `20261221…`).
+> Bucket `print-files` có ở migration `20261223000000_orders.sql`. Publication `supabase_realtime` gồm `notifications` (`20261221…`) và năm bảng của hàng đợi in (`20261227040000_queue_realtime.sql`).
 
 ## 1. Lưu tệp in (Supabase Storage)
 
@@ -36,7 +36,7 @@ sequenceDiagram
 
 | Kênh | Bảng | Ai nghe | Dùng cho |
 | --- | --- | --- | --- |
-| `queue` | `queue_entries`, `printers` | Nhân viên | Màn hình hàng đợi và trạng thái máy cập nhật không cần tải lại (#91) |
+| `print-queue:<uuid>` | `queue_entries`, `printers`, `print_progresses`, `print_incidents`, `print_orders` | Nhân viên | Màn hình hàng đợi và trạng thái máy cập nhật không cần tải lại (#91) |
 | `order:<id>` | `print_orders`, `print_progresses` | Khách đang đăng nhập | Theo dõi đơn trực tiếp |
 | `notifications` | `notifications` | Khách đang đăng nhập | Thông báo nhận hàng |
 
@@ -46,7 +46,8 @@ Nguyên tắc:
 2. Realtime tuân RLS: khách chỉ nhận thay đổi của dòng mình đọc được, nên không cần lọc ở client.
 3. Realtime chỉ **báo có thay đổi**; client nhận sự kiện rồi tải lại dữ liệu qua service, tránh dựng trạng thái từ payload.
 4. Mất kết nối thì client tải lại toàn bộ khi nối lại và vẫn có nút làm mới.
-5. Khách vãng lai không dùng Realtime; trang theo dõi dùng polling 30 giây qua Route Handler.
+5. Gọi `supabase.realtime.setAuth()` trước khi `subscribe()`. Nối trước khi có token thì kênh mang quyền `anon` và RLS chặn mọi thay đổi mà không báo lỗi.
+6. Khách vãng lai không dùng Realtime; trang theo dõi dùng polling 30 giây qua Route Handler.
 
 ## 3. Thông báo ra ngoài
 
