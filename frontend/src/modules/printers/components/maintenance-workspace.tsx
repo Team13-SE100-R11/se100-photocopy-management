@@ -1,11 +1,13 @@
 "use client";
 
-import { AlertTriangle, CalendarCog, CheckCircle2, ClipboardCheck, PlayCircle, Plus, UsersRound, Wrench } from "lucide-react";
+import { AlertTriangle, CalendarCog, CheckCircle2, ClipboardCheck, PlayCircle, Plus, Printer, UsersRound, Wrench } from "lucide-react";
 import { useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Field, Notice, Panel, Pill, Table, Tabs, btnDanger, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { initialPrinters } from "../services";
+import { PrinterManager } from "./printer-manager";
+import { usePrinters } from "./use-printers";
 
 /** Giờ hiện tại của dữ liệu mẫu */
 const NOW = "2025-05-24T14:20";
@@ -52,7 +54,8 @@ const shifts = [
 
 /** Admin lập lịch bảo trì máy in và phân công nhân viên vận hành theo ca (4.6.5, 4.6.6). */
 export function MaintenanceWorkspace() {
-  const [tab, setTab] = useState<"schedule" | "assign">("schedule");
+  const [tab, setTab] = useState<"schedule" | "assign" | "printers">("schedule");
+  const store = usePrinters();
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
 
   // --- lịch bảo trì ---
@@ -176,12 +179,15 @@ export function MaintenanceWorkspace() {
         tabs={[
           { id: "schedule", label: "Lịch bảo trì", icon: Wrench, badge: upcoming },
           { id: "assign", label: "Phân công vận hành", icon: UsersRound },
+          { id: "printers", label: "Máy in", icon: Printer },
         ]}
       />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
 
-      {tab === "schedule" ? (
+      {tab === "printers" ? (
+        <PrinterManager store={store} />
+      ) : tab === "schedule" ? (
         <>
           {adding && (
             <Panel icon={Plus} title="Lập lịch bảo trì">

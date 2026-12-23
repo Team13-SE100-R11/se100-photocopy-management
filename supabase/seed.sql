@@ -232,3 +232,8 @@ select 'cccccccc-cccc-4ccc-8ccc-000000000001', e.id, p.id, '22222222-2222-4222-8
 from public.employees e, public.printers p
 where (e.employee_code, p.code) in (('NV002', 'MAY01'), ('NV003', 'MAY02'))
 on conflict do nothing;
+
+-- Phiếu sự cố đang mở của MAY03, để máy đóng được sự cố trên giao diện (#89)
+insert into public.print_incidents (incident_code, printer_id, printer_status_before_incident, severity, description, reported_by)
+select 'SC-261222-001', '44444444-4444-4444-8444-000000000003', 'ready', 'critical', 'Kẹt giấy khay 2', '22222222-2222-4222-8222-000000000003'
+where not exists (select 1 from public.print_incidents);
