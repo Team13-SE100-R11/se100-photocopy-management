@@ -4,6 +4,7 @@ export type PortalSize = "A4" | "A3" | "A2" | "A1" | "A0" | "Decal" | "Photo";
 export type PortalPaper = "ford80" | "couche150" | "couche300";
 export type PortalFinishId = "spiral" | "glue" | "laminate" | "plastic" | "fold" | "trim";
 export type DeliverySlot = "today" | "tomorrow";
+export type ReceiveMethod = "pickup" | "ship";
 
 export interface PortalConfig {
   size: PortalSize;
