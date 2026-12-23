@@ -16,7 +16,7 @@ import {
   initialPriceVersions,
   paperLabels,
   sizeLabels,
-  trialPrice,
+  printPrice,
   validateConfig,
   type FinishKey,
   type PaperKey,
@@ -72,7 +72,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
   const editing = draft !== null;
   const cfg = editing ? draft : selected.config;
   const locked = !editing;
-  const result = trialPrice(cfg, trial);
+  const result = printPrice(cfg, trial);
 
   const set = (fn: (c: PriceConfig) => void) =>
     setDraft((d) => {
