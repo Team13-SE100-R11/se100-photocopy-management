@@ -24,3 +24,7 @@ Phân hệ khác chỉ được import qua `index.ts` của `services/` hoặc `
 | `reports`     | Chính sách, bản quyền, báo cáo            |
 
 Code dùng chung giữa các phân hệ: `src/components/ui` (shadcn/ui), `src/lib`.
+
+## Hợp đồng giữa các tầng (#10)
+
+Mỗi phân hệ có `dto/contracts.ts` (kiểu vào/ra) và `services/contracts.ts` (interface `…Service`, `…Repository`), khớp với `docs/data/<phân-hệ>.md` và `docs/kien-truc/04-quy-uoc-api.md`. Đây mới là **khai báo kiểu**; phần cài đặt thay dần dữ liệu mẫu khi nối Supabase. Kết quả trả về dùng `Result` và `BusinessError` ở `src/lib/service-result.ts`.

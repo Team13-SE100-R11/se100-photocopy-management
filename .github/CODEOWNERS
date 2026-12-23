@@ -1,0 +1,7 @@
+# Mọi thay đổi cần ít nhất một người trong danh sách review.
+# Chủ sở hữu mặc định; thêm dòng riêng theo thư mục khi nhóm phân công phân hệ.
+*                      @CallMeeTiiu
+
+# Thay đổi CSDL và CI ảnh hưởng toàn nhóm
+/supabase/             @CallMeeTiiu
+/.github/              @CallMeeTiiu

@@ -24,6 +24,12 @@ export interface PortalFile {
   filePages?: number;
   /** Khoảng trang muốn in, ví dụ "2-5, 8"; để trống là in cả tệp */
   range?: string;
+  /** Đang phân tích số trang bất đồng bộ (#67) */
+  counting?: boolean;
+  /** Ghi chú khi đếm trang (ước tính hoặc cần nhập thủ công) */
+  pageNote?: string;
+  /** Tệp nhị phân thật trên trình duyệt (phục vụ gộp PDF #174 / upload Storage #66) */
+  rawFile?: File;
   sizeMb: number;
   /** Đường link Google Drive/OneDrive với tệp lớn hơn 50MB */
   link?: string;

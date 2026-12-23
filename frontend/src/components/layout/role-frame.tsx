@@ -16,6 +16,7 @@ export async function RoleFrame({ role, children }: { role: StaffRole; children:
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopbar
           role={role}
+          userId={user.id}
           authEnabled={AUTH_ENABLED}
           user={{ name: user.name, email: user.email, roleText: roleLabel[user.role] }}
         />

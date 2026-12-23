@@ -77,7 +77,7 @@ export function ReportWorkspace() {
   }, [range.from, range.to, invalid]);
 
   const r = useMemo(() => buildReport(days ?? [], group), [days, group]);
-  const empty = days !== null && r.totals.orders === 0;
+  const empty = days !== null && r.totals.orders === 0 && !r.totals.cash && !r.totals.transfer && !r.totals.refund && !r.printers.length && !r.materials.length;
   const peak = r.hours.reduce((a, b) => (b.orders > a.orders ? b : a), r.hours[0]);
   const title = `Báo cáo từ ${vn(range.from)} đến ${vn(range.to)}`;
   const sheets = () => reportSheets(r, group === "month" ? "Tháng" : "Ngày", scope);

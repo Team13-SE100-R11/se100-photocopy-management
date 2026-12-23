@@ -18,6 +18,16 @@ export interface OrderFile {
   name: string;
   sizeMb: number;
   pages: number;
+  /** Tổng số trang gốc đọc được từ tệp (PDF, DOCX, PPTX, ảnh) */
+  filePages?: number;
+  /** Khoảng trang muốn in, ví dụ "2-5, 8"; để trống là in cả tệp (#173) */
+  range?: string;
+  /** Đang phân tích số trang bất đồng bộ (#67) */
+  counting?: boolean;
+  /** Ghi chú khi đếm trang (ước tính hoặc cần nhập thủ công) */
+  pageNote?: string;
+  /** Tệp nhị phân thật trên trình duyệt (phục vụ gộp PDF / upload Storage) */
+  rawFile?: File;
   /** Khổ gốc nhận diện từ tệp, ví dụ "A1 (594×841mm)" */
   nativeSize: string;
   kind: "pdf" | "doc";
@@ -60,3 +70,5 @@ export interface Quote {
   vatIncluded: number;
   totalPages: number;
 }
+
+export type * from "./contracts";

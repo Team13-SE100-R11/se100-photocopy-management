@@ -2,21 +2,25 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
+import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
+import { orderRepository } from "../../repositories";
 import {
+  buildPickupDueAt,
   computePortalQuote,
   DEPOSIT_PCT,
   DEPOSIT_THRESHOLD,
+  formatPickupEta,
   nowStamp,
-  saveOrder,
-  setDepositState,
 } from "../../services";
 import { countRange } from "../../services/page-count";
+import { uploadPrintFile } from "../../services/upload-client";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
@@ -47,6 +51,7 @@ function newOrderCode(now = new Date()) {
 }
 
 export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
+  const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -76,11 +81,16 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [message, setMessage] = useState<React.ReactNode>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
+  const [lastOrderPhone, setLastOrderPhone] = useState<string>("");
 
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
-  const guestNoShow = guestDigits.length >= 9 ? (initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0) : 0;
+  const guestNoShow = guestDigits.length >= 9
+    ? Math.max(initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0, delivery.noShowCounts[guestDigits] ?? 0)
+    : 0;
   const buyer = asGuest || !customer
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
@@ -114,9 +124,9 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
-  const blocker = !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
+  const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
       : forbidden
         ? `Tiệm không nhận in "${forbidden.file.name}"`
@@ -134,6 +144,11 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
 
   return (
     <>
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
       {message && (
         <div role="status" className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800">
           <CheckCircle2 className="size-5 shrink-0" />
@@ -204,11 +219,124 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                 : "Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên rồi thử lại.",
             );
           }}
-          onSubmit={() => {
-            // Mã đơn tạo tại thời điểm gửi (không tạo lúc render để tránh lệch giữa server và client)
-            const code = newOrderCode();
+          onSubmit={async () => {
+            setErrorMsg(null);
             const needDeposit = quote.deposit > 0;
-            saveOrder({
+            const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime);
+            const live = isLive("orders");
+
+            if (live) {
+              setSubmitting(true);
+              try {
+                const payloadFiles = [];
+                for (let idx = 0; idx < files.length; idx++) {
+                  const f = files[idx];
+                  const validRange =
+                    f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : "all";
+                  if (f.rawFile) {
+                    const uploaded = await uploadPrintFile(f.rawFile, idx);
+                    payloadFiles.push({
+                      sourceType: "storage",
+                      originalName: f.name,
+                      mimeType: f.rawFile.type || undefined,
+                      fileSizeBytes: f.rawFile.size,
+                      storageBucket: uploaded.bucket,
+                      storagePath: uploaded.path,
+                      pageCount: f.filePages ?? f.pages,
+                      pageCountSource: "auto",
+                      config: {
+                        paperSize: f.config.size === "Photo" ? "custom" : f.config.size,
+                        printSide: f.config.sides === 1 ? "single" : "double",
+                        colorMode: f.config.color,
+                        paperType: f.config.paper === "ford80" ? "normal" : "thick",
+                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        pageRange: validRange,
+                        selectedPageCount: f.pages,
+                        copies: f.config.copies,
+                        bindingType: f.config.finishing.includes("glue")
+                          ? "thermal"
+                          : f.config.finishing.includes("spiral")
+                            ? "spiral"
+                            : "none",
+                        coverType: f.config.finishing.includes("laminate") ? "laminated" : "none",
+                        finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
+                        unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
+                        lineTotal: amountOf(f.id),
+                      },
+                    });
+                  } else if (f.link) {
+                    payloadFiles.push({
+                      sourceType: "external_link",
+                      originalName: f.name,
+                      externalUrl: f.link,
+                      pageCount: f.filePages ?? f.pages,
+                      pageCountSource: "customer_declared",
+                      config: {
+                        paperSize: f.config.size === "Photo" ? "custom" : f.config.size,
+                        printSide: f.config.sides === 1 ? "single" : "double",
+                        colorMode: f.config.color,
+                        paperType: f.config.paper === "ford80" ? "normal" : "thick",
+                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        pageRange: validRange,
+                        selectedPageCount: f.pages,
+                        copies: f.config.copies,
+                        finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
+                        unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
+                        lineTotal: amountOf(f.id),
+                      },
+                    });
+                  } else {
+                    throw new Error(`Tệp "${f.name}" chưa có dữ liệu gốc hoặc liên kết để tải lên.`);
+                  }
+                }
+
+                const res = await fetch("/api/orders", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    channel: "online",
+                    customerName: buyer.name || "Khách vãng lai",
+                    phone: buyer.phone ?? "",
+                    note: note || undefined,
+                    dueAt,
+                    totalAmount: quote.total,
+                    depositAmount: needDeposit ? quote.deposit : 0,
+                    files: payloadFiles,
+                  }),
+                });
+                const body = (await res.json().catch(() => null)) as {
+                  order?: { order_code: string };
+                  error?: string;
+                } | null;
+                if (!res.ok || !body?.order?.order_code) {
+                  throw new Error(body?.error ?? "Không gửi được đơn hàng.");
+                }
+
+                const serverCode = body.order.order_code;
+                setLastOrderPhone(buyer.phone ?? "");
+                setFiles([]);
+                setActiveId(null);
+                setNote("");
+                setAgreed(false);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                if (needDeposit) {
+                  setDeposit({ code: serverCode, amount: quote.deposit });
+                  setMessage(<>Đã gửi đơn #{serverCode}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);
+                } else {
+                  setMessage(<>Đã gửi đơn #{serverCode}. Đơn không cần đặt cọc, nhân viên sẽ kiểm tra tệp rồi báo giá chốt. {trackingLink}</>);
+                }
+              } catch (e) {
+                setErrorMsg(e instanceof Error ? e.message : "Không gửi được đơn hàng.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } finally {
+                setSubmitting(false);
+              }
+              return;
+            }
+
+            // Chế độ mock giữ nguyên
+            const code = newOrderCode();
+            orderRepository.save({
               code,
               ownerId: buyer.id,
               phone: buyer.phone,
@@ -233,7 +361,10 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
               ...(needReview.length ? { copyright: "review" as const } : {}),
               step: 0,
               total: quote.total,
-              eta: `${effectiveSlot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${effectiveTime}`,
+              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              dueAt,
+              pickupSlot: effectiveSlot,
+              pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),
@@ -260,8 +391,29 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
       <DepositDialog
         request={deposit}
         onClose={() => setDeposit(null)}
-        onReported={(code) => {
-          setDepositState(code, "reported");
+        onReported={async (code) => {
+          if (isLive("orders")) {
+            try {
+              const res = await fetch(`/api/orders/${encodeURIComponent(code)}`, {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  action: "report_deposit",
+                  phone: lastOrderPhone || undefined,
+                }),
+              });
+              if (!res.ok) {
+                const body = (await res.json().catch(() => null)) as { error?: string } | null;
+                setErrorMsg(body?.error ?? "Không ghi nhận được báo chuyển khoản.");
+                return;
+              }
+            } catch {
+              setErrorMsg("Lỗi kết nối khi báo chuyển khoản đặt cọc.");
+              return;
+            }
+          } else {
+            orderRepository.updateDepositState(code, "reported");
+          }
           setDeposit(null);
           setMessage(<>Đã ghi nhận bạn chuyển khoản cho đơn #{code}. Nhân viên sẽ đối soát và xác nhận. {trackingLink}</>);
           window.scrollTo({ top: 0, behavior: "smooth" });

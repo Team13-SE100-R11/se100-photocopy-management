@@ -22,6 +22,7 @@ export interface QueueJob {
   items?: OrderItem[];
   printerId?: string;
   printed?: number;
+  wasted?: number;
   total?: number;
   finishing: { kind: FinishingKind; label: string }[];
   kcsBy?: string;
@@ -33,6 +34,7 @@ export interface QueueJob {
   createdAt: string;
   /** In lại do lỗi cửa hàng: xếp đầu hàng đợi */
   reprint?: boolean;
+  reprintReason?: string;
   /** Tóm tắt cho đơn đã xong, ví dụ "25 cuốn • Đã đóng gói tại quầy B" */
   summary?: string;
 }
@@ -66,3 +68,5 @@ export interface DispatchLogEntry {
   reason: string;
   actor: string;
 }
+
+export type * from "./contracts";

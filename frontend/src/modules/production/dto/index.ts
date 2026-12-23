@@ -57,3 +57,5 @@ export const severityOptions: {
   { id: "moderate", label: "Trung bình", hint: "Giảm hiệu suất, vẫn chạy được" },
   { id: "minor", label: "Nhẹ", hint: "Cảnh báo, không ảnh hưởng đơn" },
 ];
+
+export type * from "./contracts";

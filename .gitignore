@@ -9,3 +9,6 @@ Thumbs.db
 
 # Cấu hình cục bộ của công cụ AI
 .claude/settings.local.json
+
+# Tài liệu nội bộ & kế hoạch làm việc cục bộ (không push lên GitHub)
+docs_v1/

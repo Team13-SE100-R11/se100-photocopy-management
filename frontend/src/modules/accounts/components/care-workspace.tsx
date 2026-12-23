@@ -1,19 +1,24 @@
 "use client";
 
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Headset, Inbox, Plus, Send } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Tabs, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { isLive } from "@/lib/mock-config";
+import { createStaffCareRequest, listCareRequestsForStaff, replyToCareRequest, updateStaffCareRequest } from "../care-actions";
 import {
   getServerRequests,
   getWebRequests,
   saveWebRequests,
+  loadStaffRequests,
+  saveStaffRequests,
   subscribeRequests,
   type CareChannel,
   type CareRequest,
   type CareStatus,
 } from "../services/care-store";
+import { createNotificationOnce } from "@/modules/delivery/services";
 
 export const careSeed: CareRequest[] = [
   {
@@ -51,18 +56,44 @@ const nowStamp = () => {
 
 /** Nhân viên ghi nhận, xử lý và đóng yêu cầu hỗ trợ của khách (4.9.2); yêu cầu từ web tự chuyển về đây (4.9.3). */
 export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
+  const live = isLive("accounts");
   const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
   const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
-  const [local, setLocal] = useState<CareRequest[]>(careSeed);
+  const [local, setLocal] = useState<CareRequest[]>(() => loadStaffRequests(careSeed));
+  const [remote, setRemote] = useState<CareRequest[]>([]);
+  const [loading, setLoading] = useState(live);
   const [filter, setFilter] = useState<"all" | CareStatus>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(careSeed[1].id);
+  const [selectedId, setSelectedId] = useState<string | null>(live ? null : careSeed[1].id);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ customer: "", phone: "", order: "", channel: "Tại quầy" as CareChannel, content: "" });
   const [reply, setReply] = useState({ direction: "out" as "in" | "out", content: "" });
   const [resolution, setResolution] = useState("");
 
-  const all = useMemo(() => [...web, ...local], [web, local]);
+  useEffect(() => saveStaffRequests(local), [local]);
+
+  useEffect(() => {
+    if (!live) return;
+    let active = true;
+    void listCareRequestsForStaff().then((requests) => {
+      if (!active) return;
+      setRemote(requests);
+      setSelectedId((current) => current ?? requests[0]?.id ?? null);
+      setLoading(false);
+    }).catch((cause: unknown) => {
+      if (!active) return;
+      setMessage({ text: cause instanceof Error ? cause.message : "Không tải được yêu cầu.", tone: "error" });
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [live]);
+
+  const refreshLive = async () => {
+    const requests = await listCareRequestsForStaff();
+    setRemote(requests);
+  };
+
+  const all = useMemo(() => live ? remote : [...web, ...local], [live, local, remote, web]);
   const shown = all.filter((r) => filter === "all" || r.status === filter);
   const selected = all.find((r) => r.id === selectedId) ?? null;
   const newCount = all.filter((r) => r.status === "new").length;
@@ -72,9 +103,22 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
     else setLocal((rs) => rs.map((r) => (r.id === id ? fn(r) : r)));
   };
 
-  const create = () => {
-    if (!form.customer.trim() || !form.phone.trim() || form.content.trim().length < 5) {
+  const create = async () => {
+    if (!form.customer.trim() || !form.phone.trim() || form.content.trim().length < (live ? 10 : 5)) {
       setMessage({ text: "Cần nhập tên khách, số điện thoại và nội dung yêu cầu.", tone: "error" });
+      return;
+    }
+    if (live) {
+      try {
+        const created = await createStaffCareRequest(form);
+        setRemote((requests) => [created, ...requests]);
+        setSelectedId(created.id);
+        setCreating(false);
+        setForm({ customer: "", phone: "", order: "", channel: "Tại quầy", content: "" });
+        setMessage({ text: `Đã tạo yêu cầu ${created.id}.`, tone: "success" });
+      } catch (cause) {
+        setMessage({ text: cause instanceof Error ? cause.message : "Không tạo được yêu cầu.", tone: "error" });
+      }
       return;
     }
     const r: CareRequest = {
@@ -90,19 +134,49 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
     setMessage({ text: `Đã tạo yêu cầu ${r.id}.`, tone: "success" });
   };
 
-  const addInteraction = () => {
+  const addInteraction = async () => {
     if (!selected || reply.content.trim().length < 2) return;
+    if (live) {
+      try {
+        await replyToCareRequest({ careCode: selected.id, content: reply.content, direction: reply.direction });
+        await refreshLive();
+        setReply({ ...reply, content: "" });
+      } catch (cause) {
+        setMessage({ text: cause instanceof Error ? cause.message : "Không lưu được phản hồi.", tone: "error" });
+      }
+      return;
+    }
     update(selected.id, (r) => ({ ...r, interactions: [...r.interactions, { id: `i${r.interactions.length + 1}`, time: nowStamp(), actor: reply.direction === "out" ? actor : r.customer, direction: reply.direction, content: reply.content.trim() }] }));
+    if (reply.direction === "out") {
+      createNotificationOnce({
+        eventKey: `care:${selected.id}:reply:${selected.interactions.length + 1}`,
+        ownerId: selected.phone,
+        phone: selected.phone,
+        type: "care_reply",
+        title: "PrintFlow đã phản hồi yêu cầu hỗ trợ",
+        content: `Yêu cầu ${selected.id}: ${reply.content.trim()}`,
+      });
+    }
     setReply({ ...reply, content: "" });
   };
 
-  const close = () => {
+  const close = async () => {
     if (!selected) return;
     if (resolution.trim().length < 5) {
       setMessage({ text: "Chưa có kết quả xử lý nên không thể đóng yêu cầu.", tone: "error" });
       return;
     }
-    update(selected.id, (r) => ({ ...r, status: "closed", resolution: resolution.trim(), assignedTo: r.assignedTo ?? actor }));
+    if (live) {
+      try {
+        await updateStaffCareRequest({ careCode: selected.id, resolution: resolution.trim() });
+        await refreshLive();
+      } catch (cause) {
+        setMessage({ text: cause instanceof Error ? cause.message : "Không đóng được yêu cầu.", tone: "error" });
+        return;
+      }
+    } else {
+      update(selected.id, (r) => ({ ...r, status: "closed", resolution: resolution.trim(), assignedTo: r.assignedTo ?? actor }));
+    }
     setMessage({ text: `Đã đóng ${selected.id} và thông báo kết quả cho khách.`, tone: "success" });
     setResolution("");
   };
@@ -117,12 +191,14 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
         actions={
           <button type="button" onClick={() => setCreating((v) => !v)} className={btnPrimary}>
             <Plus className="size-4" />
-            Tạo yêu cầu
+            Ghi nhận
           </button>
         }
       />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
+
+      {loading && <p role="status" className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">Đang tải yêu cầu hỗ trợ…</p>}
 
       {creating && (
         <Panel icon={Plus} title="Tạo yêu cầu hỗ trợ">
@@ -188,7 +264,14 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
             description={`${selected.phone} • ${selected.channel}${selected.order ? ` • Đơn ${selected.order}` : ""} • Phụ trách: ${selected.assignedTo ?? "chưa có"}`}
             actions={
               selected.status === "new" ? (
-                <button type="button" onClick={() => { update(selected.id, (r) => ({ ...r, status: "processing", assignedTo: actor })); setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" }); }} className={btnPrimary}>Nhận xử lý</button>
+                <button type="button" onClick={() => {
+                  if (live) {
+                    void updateStaffCareRequest({ careCode: selected.id, status: "processing" }).then(refreshLive).then(() => setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" })).catch((cause: unknown) => setMessage({ text: cause instanceof Error ? cause.message : "Không cập nhật được yêu cầu.", tone: "error" }));
+                  } else {
+                    update(selected.id, (r) => ({ ...r, status: "processing", assignedTo: actor }));
+                    setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" });
+                  }
+                }} className={btnPrimary}>Nhận xử lý</button>
               ) : undefined
             }
           >

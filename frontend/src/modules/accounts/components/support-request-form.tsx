@@ -1,7 +1,9 @@
 "use client";
 
 import { CheckCircle2, Send } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { isLive } from "@/lib/mock-config";
+import { createPublicCareRequest } from "../care-actions";
 import { addWebRequest } from "../services/care-store";
 import { rememberRequest } from "./my-requests";
 
@@ -13,17 +15,26 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
   const [v, setV] = useState({ customer: defaultName, phone: defaultPhone, order: "", content: "" });
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const submit = () => {
     if (!v.customer.trim() || v.phone.replace(/\D/g, "").length < 9 || v.content.trim().length < 10) {
       setError("Cần nhập họ tên, số điện thoại hợp lệ và nội dung ít nhất 10 ký tự.");
       return;
     }
-    const r = addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
-    rememberRequest(r.id);
     setError(null);
-    setSent(r.id);
-    setV({ ...v, order: "", content: "" });
+    startTransition(async () => {
+      try {
+        const r = isLive("accounts")
+          ? await createPublicCareRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() })
+          : addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
+        rememberRequest(r.id);
+        setSent(r.id);
+        setV({ ...v, order: "", content: "" });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Không gửi được yêu cầu. Vui lòng thử lại.");
+      }
+    });
   };
 
   return (
@@ -56,10 +67,11 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       <button
         type="button"
         onClick={submit}
+        disabled={pending}
         className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all"
       >
         <Send className="size-4" />
-        Gửi yêu cầu hỗ trợ
+        {pending ? "Đang gửi…" : "Gửi yêu cầu hỗ trợ"}
       </button>
     </div>
   );
