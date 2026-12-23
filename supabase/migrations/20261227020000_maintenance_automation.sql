@@ -1,0 +1,170 @@
+-- =============================================================================
+-- #90 – Lịch bảo trì: lặp định kỳ, ghi kết quả, tự chuyển trạng thái máy mỗi phút bằng pg_cron
+-- Phụ thuộc: 20261222010000_printers_queue.sql, 20261227000000 (pg_cron), 20261227010000 (app.printer_reason)
+-- =============================================================================
+
+alter table public.maintenance_schedules
+  add column repeat_days integer not null default 0 check (repeat_days between 0 and 365),
+  add column result text null;
+
+alter table public.maintenance_schedules drop constraint maintenance_schedules_kind_check;
+alter table public.maintenance_schedules add constraint maintenance_schedules_kind_check
+  check (kind in ('routine', 'cleaning', 'repair', 'calibration', 'cartridge', 'other'));
+
+-- Chỉ Admin lập lịch; nhân viên xem
+drop policy maintenance_staff_all on public.maintenance_schedules;
+create policy maintenance_staff_select on public.maintenance_schedules
+  for select to authenticated using (public.is_staff_or_admin());
+create policy maintenance_admin_write on public.maintenance_schedules
+  for all to authenticated
+  using (public.current_role_code() = 'admin') with check (public.current_role_code() = 'admin');
+
+-- Lập kỳ kế tiếp của lịch lặp; trùng lịch khác của máy thì bỏ qua kỳ đó
+create or replace function public.schedule_next_maintenance(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.maintenance_schedules%rowtype;
+  v_step interval;
+  v_start timestamptz;
+begin
+  select * into m from public.maintenance_schedules where id = p_id;
+  if m.repeat_days = 0 then return; end if;
+  v_step := make_interval(days => m.repeat_days);
+  v_start := m.starts_at + v_step;
+  while v_start <= now() loop
+    v_start := v_start + v_step;
+  end loop;
+  insert into public.maintenance_schedules (printer_id, assignee_id, kind, starts_at, ends_at, note, repeat_days, created_by)
+  values (m.printer_id, m.assignee_id, m.kind, v_start, v_start + (m.ends_at - m.starts_at), m.note, m.repeat_days, m.created_by);
+exception when exclusion_violation then
+  null;
+end;
+$$;
+revoke all on function public.schedule_next_maintenance(uuid) from public, anon, authenticated;
+
+-- Thay bản ở 20261222010000: thêm lý do vào nhật ký, kỳ lặp và lịch bị lỡ vì máy bận suốt khung giờ
+create or replace function public.apply_due_maintenance()
+returns table (printer_id uuid, new_status text)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  m record;
+begin
+  -- Hết giờ trước, để lịch nối tiếp của cùng một máy bắt đầu được ngay
+  for m in
+    select s.id, s.printer_id from public.maintenance_schedules s
+     where s.status = 'in_progress' and s.ends_at <= now()
+     order by s.ends_at for update skip locked
+  loop
+    update public.maintenance_schedules set status = 'done', result = coalesce(result, 'Tự kết thúc khi hết giờ') where id = m.id;
+    perform set_config('app.printer_reason', 'Hết giờ bảo trì', true);
+    update public.printers set status = 'ready' where id = m.printer_id and status = 'maintenance';
+    if found then
+      printer_id := m.printer_id; new_status := 'ready'; return next;
+    end if;
+    perform public.schedule_next_maintenance(m.id);
+  end loop;
+
+  -- Lỡ lịch: máy không rảnh suốt khung giờ
+  for m in
+    select s.id from public.maintenance_schedules s
+     where s.status = 'scheduled' and s.ends_at <= now()
+     for update skip locked
+  loop
+    update public.maintenance_schedules set status = 'cancelled', result = 'Lỡ lịch: máy không rảnh trong khung giờ bảo trì' where id = m.id;
+    perform public.schedule_next_maintenance(m.id);
+  end loop;
+
+  -- Đến giờ: máy đang in thì chờ in xong, lần gọi sau sẽ chuyển
+  for m in
+    select s.id, s.printer_id from public.maintenance_schedules s
+      join public.printers p on p.id = s.printer_id
+     where s.status = 'scheduled' and s.starts_at <= now() and s.ends_at > now()
+       and p.status in ('ready', 'paused', 'maintenance')
+       and not exists (select 1 from public.queue_entries q where q.printer_id = p.id and q.status = 'printing')
+     order by s.starts_at for update of s skip locked
+  loop
+    update public.maintenance_schedules set status = 'in_progress' where id = m.id;
+    perform set_config('app.printer_reason', 'Đến giờ bảo trì', true);
+    update public.printers set status = 'maintenance' where id = m.printer_id and status <> 'maintenance';
+    if found then
+      printer_id := m.printer_id; new_status := 'maintenance'; return next;
+    end if;
+  end loop;
+  perform set_config('app.printer_reason', '', true);
+end;
+$$;
+revoke all on function public.apply_due_maintenance() from public, anon, authenticated;
+
+select cron.schedule('apply-due-maintenance', '* * * * *', 'select public.apply_due_maintenance()');
+
+-- Bắt đầu sớm hoặc kết thúc bằng tay (chỉ Admin)
+create or replace function public.start_maintenance(p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.maintenance_schedules%rowtype;
+begin
+  if public.current_role_code() is distinct from 'admin' then
+    raise exception 'Chỉ Admin được bắt đầu bảo trì.' using errcode = '42501';
+  end if;
+  select * into m from public.maintenance_schedules where id = p_id for update;
+  if not found or m.status <> 'scheduled' then
+    raise exception 'Lịch này không còn ở trạng thái chờ.' using errcode = 'P0001';
+  end if;
+  -- Hàm này kiểm tra máy còn lệnh đang in, đang sự cố hoặc đang trong lịch khác
+  perform public.change_printer_status(m.printer_id, 'maintenance', 'Bắt đầu bảo trì');
+  update public.maintenance_schedules
+     set status = 'in_progress',
+         starts_at = least(starts_at, now()),
+         ends_at = case when starts_at > now() then now() + (ends_at - starts_at) else ends_at end
+   where id = p_id;
+exception when exclusion_violation then
+  raise exception 'Trùng với lịch bảo trì khác của máy này.' using errcode = 'P0001';
+end;
+$$;
+
+create or replace function public.finish_maintenance(p_id uuid, p_result text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  m public.maintenance_schedules%rowtype;
+begin
+  if public.current_role_code() is distinct from 'admin' then
+    raise exception 'Chỉ Admin được ghi kết quả bảo trì.' using errcode = '42501';
+  end if;
+  if length(btrim(coalesce(p_result, ''))) < 5 then
+    raise exception 'Kết quả bảo trì cần tối thiểu 5 ký tự.' using errcode = 'P0001';
+  end if;
+  select * into m from public.maintenance_schedules where id = p_id for update;
+  if not found or m.status <> 'in_progress' then
+    raise exception 'Lịch này không ở trạng thái đang bảo trì.' using errcode = 'P0001';
+  end if;
+  -- Lập kỳ sau theo khung giờ gốc trước khi rút ngắn giờ kết thúc
+  perform public.schedule_next_maintenance(p_id);
+  update public.maintenance_schedules
+     set status = 'done', result = btrim(p_result), ends_at = greatest(least(ends_at, now()), starts_at + interval '1 second')
+   where id = p_id;
+  perform set_config('app.printer_reason', 'Hoàn tất bảo trì: ' || btrim(p_result), true);
+  update public.printers set status = 'ready' where id = m.printer_id and status = 'maintenance';
+  perform set_config('app.printer_reason', '', true);
+end;
+$$;
+
+revoke all on function public.start_maintenance(uuid) from public, anon;
+revoke all on function public.finish_maintenance(uuid, text) from public, anon;
+grant execute on function public.start_maintenance(uuid) to authenticated;
+grant execute on function public.finish_maintenance(uuid, text) to authenticated;
