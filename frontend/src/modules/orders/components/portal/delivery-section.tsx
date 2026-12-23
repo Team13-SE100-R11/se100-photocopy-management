@@ -1,18 +1,27 @@
 "use client";
 
-import { CalendarClock, Clock, MapPin, PackageCheck, Store, Zap } from "lucide-react";
-import type { DeliverySlot } from "../../dto/portal";
+import { CalendarClock, Clock, MapPin, PackageCheck, Store, Truck, Zap } from "lucide-react";
+import { AddressInput, type AddressValue } from "@/components/address/address-input";
+import type { DeliverySlot, ReceiveMethod } from "../../dto/portal";
 import { IntakeSection, Segment } from "../intake-section";
 
 const NOTE_MAX = 300;
 
-/** Cửa hàng chỉ giao nhận trực tiếp tại quầy: khách chọn thời gian muốn nhận. */
+/** Khách chọn nhận tại quầy hoặc giao tận nơi (nhập địa chỉ theo cấp hành chính) và thời gian muốn nhận. */
 export function DeliverySection({
+  method,
+  onMethod,
+  address,
+  onAddress,
   slot,
   onSlot,
   note,
   onNote,
 }: {
+  method: ReceiveMethod;
+  onMethod: (m: ReceiveMethod) => void;
+  address: AddressValue;
+  onAddress: (v: AddressValue) => void;
   slot: DeliverySlot;
   onSlot: (s: DeliverySlot) => void;
   note: string;
@@ -21,9 +30,21 @@ export function DeliverySection({
   return (
     <IntakeSection
       step="5"
-      title="Nhận tại quầy"
+      title="Nhận hàng"
       subtitle=""
     >
+      <Segment
+        label="Hình thức nhận hàng"
+        value={method}
+        onChange={onMethod}
+        options={[
+          { value: "pickup", label: "Nhận tại quầy", icon: <Store className="size-4" /> },
+          { value: "ship", label: "Giao tận nơi", icon: <Truck className="size-4" /> },
+        ]}
+      />
+
+      <div className="mt-4">
+        {method === "pickup" ? (
       <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-linear-to-br from-primary/8 to-violet-500/8 p-4 ring-1 ring-primary/15">
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
           <Store className="size-6" />
@@ -40,6 +61,10 @@ export function DeliverySection({
             <li className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-1 font-semibold text-emerald-800">Miễn phí nhận tại quầy</li>
           </ul>
         </div>
+      </div>
+        ) : (
+          <AddressInput label="Địa chỉ giao hàng" required value={address} onChange={onAddress} />
+        )}
       </div>
 
       <div className="mt-5">
