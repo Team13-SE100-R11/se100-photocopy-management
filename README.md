@@ -7,7 +7,8 @@ Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in,
 | Thư mục | Nội dung |
 | ------- | -------- |
 | [`frontend/`](frontend/) | Ứng dụng Next.js (giao diện, và về sau cả API route theo ADR-001) |
-| [`docs/`](docs/) | ADR và thiết kế dữ liệu từng phân hệ |
+| [`docs/`](docs/) | ADR, thiết kế dữ liệu từng phân hệ, quy trình làm việc |
+| [`supabase/`](supabase/) | Migration, `seed.sql` và cấu hình Supabase local |
 
 ## Chạy giao diện
 
@@ -28,6 +29,10 @@ Mặc định app chạy dữ liệu mẫu. Mở http://localhost:3000 rồi ch�
 | Quản trị viên | `/admin` |
 
 Toàn bộ dữ liệu là dữ liệu mẫu. Trong menu avatar có mục chuyển nhanh giữa các khu vực.
+
+## Kiểm tra trước khi tạo PR
+
+Trong `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. CI chạy đúng các lệnh này, kèm một job áp toàn bộ migration và `supabase/seed.sql` lên Postgres cục bộ. Quy trình nhánh, PR và migration xem [docs/quy-trinh.md](docs/quy-trinh.md).
 
 ## Chạy dữ liệu mẫu và bật Supabase
 

@@ -33,3 +33,5 @@ export interface NewCustomerInput {
   taxCode: string;
   address?: string;
 }
+
+export type * from "./contracts";

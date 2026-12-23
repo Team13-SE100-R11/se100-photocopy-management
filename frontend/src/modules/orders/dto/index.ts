@@ -60,3 +60,5 @@ export interface Quote {
   vatIncluded: number;
   totalPages: number;
 }
+
+export type * from "./contracts";
