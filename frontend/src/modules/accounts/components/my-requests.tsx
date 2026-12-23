@@ -1,16 +1,21 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
-import { getServerRequests, getWebRequests, subscribeRequests } from "../services/care-store";
+import { listOwnCareRequests, listPublicCareRequests } from "../care-actions";
+import { getServerRequests, getStaffRequests, getWebRequests, subscribeRequests } from "../services/care-store";
 
 const MINE = "printflow.my-requests";
+const MINE_CHANGED = "printflow:my-requests";
 
 /** Ghi nhớ yêu cầu khách vừa gửi trên trình duyệt này (khách vãng lai không có tài khoản) */
 export function rememberRequest(id: string) {
   try {
     const ids = JSON.parse(localStorage.getItem(MINE) ?? "[]") as string[];
     localStorage.setItem(MINE, JSON.stringify([id, ...ids].slice(0, 20)));
+    window.dispatchEvent(new Event(MINE_CHANGED));
   } catch {
     /* bỏ qua */
   }
@@ -27,12 +32,41 @@ const readMine = () => {
 const statusLabel = { new: "Đã gửi", processing: "Đang xử lý", closed: "Đã xong" } as const;
 
 /** Yêu cầu hỗ trợ của khách và câu trả lời của tiệm */
-export function MyRequests({ phone }: { phone?: string }) {
+export function MyRequests({ accountId, phone }: { accountId?: string; phone?: string }) {
   const all = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
-  const mineRaw = useSyncExternalStore(subscribeRequests, readMine, () => "[]");
-  const ids = JSON.parse(mineRaw) as string[];
+  const staffRequests = useSyncExternalStore(subscribeRequests, getStaffRequests, getServerRequests);
+  const mineRaw = useSyncExternalStore((notify) => {
+    const unsubscribe = subscribeRequests(notify);
+    window.addEventListener(MINE_CHANGED, notify);
+    return () => { unsubscribe(); window.removeEventListener(MINE_CHANGED, notify); };
+  }, readMine, () => "[]");
+  const ids = useMemo(() => {
+    try { return JSON.parse(mineRaw) as string[]; } catch { return []; }
+  }, [mineRaw]);
+  const [remote, setRemote] = useState<typeof all>([]);
+  const [liveError, setLiveError] = useState(false);
+  const live = isLive("accounts");
+  useEffect(() => {
+    if (!live) return;
+    let current = true;
+    const load = async () => {
+      try {
+        const requests = accountId
+          ? await listOwnCareRequests(accountId)
+          : phone && ids.length
+            ? await listPublicCareRequests({ phone, ids })
+            : [];
+        if (current) { setRemote(requests); setLiveError(false); }
+      } catch {
+        if (current) setLiveError(true);
+      }
+    };
+    void load();
+    return () => { current = false; };
+  }, [accountId, ids, live, phone]);
   const digits = (v?: string) => (v ?? "").replace(/\D/g, "");
-  const list = all.filter((r) => ids.includes(r.id) || (phone && digits(r.phone) === digits(phone)));
+  const list = live ? remote : [...all, ...staffRequests].filter((r) => ids.includes(r.id) || (phone && digits(r.phone) === digits(phone)));
+  if (live && liveError) return <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">Không tải được yêu cầu hỗ trợ. Vui lòng tải lại trang.</p>;
   if (!list.length) return null;
 
   return (

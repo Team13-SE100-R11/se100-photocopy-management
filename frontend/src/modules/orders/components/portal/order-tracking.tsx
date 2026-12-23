@@ -4,7 +4,8 @@ import { Clock, PackageCheck, PackageSearch, Phone, Search } from "lucide-react"
 import { OrderItems } from "../order-items";
 import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { isLive } from "@/lib/mock-config";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +19,7 @@ import {
   type DepositState,
   type TrackedOrder,
 } from "../../services";
+import { fetchCustomerOrders, lookupGuestOrder, subscribeCustomerOrders } from "../../services/live-orders";
 
 const depositMeta: Record<DepositState, { label: string; cls: string }> = {
   unpaid: { label: "Chưa chuyển khoản đặt cọc", cls: "bg-red-100 text-red-700" },
@@ -30,12 +32,37 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(defaultPhone);
   const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
+  const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
+  const [lookupError, setLookupError] = useState("");
+  const [lookingUp, setLookingUp] = useState(false);
+  const live = isLive("orders");
   // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ; tự cập nhật khi khách đặt đơn mới hoặc nhân viên đổi trạng thái
   const saved = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
-  const all = [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
+  const all = live ? liveOrders : [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
+  useEffect(() => {
+    if (!live || !userId) return;
+    let closed = false;
+    let unsubscribe: () => void = () => {};
+    const load = async () => {
+      try {
+        const result = await fetchCustomerOrders(userId, defaultPhone);
+        if (closed) return;
+        setLiveOrders(result.orders);
+        unsubscribe = subscribeCustomerOrders(result.customerId, () => {
+          void fetchCustomerOrders(userId, defaultPhone).then((next) => {
+            if (!closed) setLiveOrders(next.orders);
+          }).catch(() => setLookupError("Không thể cập nhật theo dõi trực tiếp. Đang giữ dữ liệu đã tải."));
+        });
+      } catch {
+        if (!closed) setLookupError("Không tải được đơn hàng từ máy chủ.");
+      }
+    };
+    void load();
+    return () => { closed = true; unsubscribe(); };
+  }, [defaultPhone, live, userId]);
   // Đơn của tài khoản, kể cả đơn đặt trước khi đăng ký bằng cùng số điện thoại
   const digits = (v?: string) => (v ?? "").replace(/\D/g, "");
-  const mine = userId ? all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone))) : [];
+  const mine = userId ? (live ? liveOrders : all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone)))) : [];
   // Luôn hiện bản mới nhất của đơn đang xem
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
@@ -52,11 +79,24 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       </PageHero>
 
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const code = normalizeOrderCode(query);
+          setLookingUp(true);
+          setLookupError("");
+          if (live && !userId) {
+            try {
+              setResult(await lookupGuestOrder(code, phone) ?? "none");
+            } catch (error) {
+              setLookupError(error instanceof Error ? error.message : "Không tra cứu được đơn.");
+            } finally {
+              setLookingUp(false);
+            }
+            return;
+          }
           // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
           setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(phone)) ?? "none");
+          setLookingUp(false);
         }}
         className="flex flex-wrap gap-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8"
       >
@@ -81,10 +121,11 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
             className="h-11 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
-        <button type="submit" disabled={!query.trim() || !phone.trim()} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none">
-          Tra cứu
+        <button type="submit" disabled={!query.trim() || !phone.trim() || lookingUp} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none">
+          {lookingUp ? "Đang tra cứu…" : "Tra cứu"}
         </button>
       </form>
+      {lookupError && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{lookupError}</p>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-5">
@@ -179,7 +220,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
               <div className="rounded-lg bg-primary/5 p-2.5"><dt className="text-xs text-muted-foreground">Tổng tiền</dt><dd className="font-bold tabular-nums">{formatVnd(result.total)}</dd></div>
               <div className="rounded-lg bg-primary/5 p-2.5">
                 <dt className="text-xs text-muted-foreground">Còn phải trả khi nhận</dt>
-                <dd className="font-bold tabular-nums">{formatVnd(Math.max(0, result.total - (result.depositState === "confirmed" ? (result.deposit ?? 0) : 0)))}</dd>
+                <dd className="font-bold tabular-nums">{formatVnd(Math.max(0, result.total - Math.max(result.amountPaid ?? 0, result.depositState === "confirmed" ? result.deposit ?? 0 : 0)))}</dd>
               </div>
             </dl>
           )}

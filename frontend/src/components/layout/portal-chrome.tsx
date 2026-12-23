@@ -1,4 +1,4 @@
-import { Coins, LogIn, MapPin, Printer, ShieldCheck, Store, type LucideIcon } from "lucide-react";
+import { LogIn, MapPin, Printer, ShieldCheck, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { CurrentDate } from "@/components/current-date";
 import { AUTH_ENABLED } from "@/lib/auth-config";
@@ -22,7 +22,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
         <div className="ml-auto flex items-center gap-3">
           {user ? (
             <>
-              <PortalNotifications userId={user.id} />
+              <PortalNotifications userId={user.id} phone={user.phone} />
               <div className="flex items-center gap-2.5">
                 <div className="hidden text-right text-xs leading-tight sm:block">
                   <p className="font-semibold">{user.name}</p>
