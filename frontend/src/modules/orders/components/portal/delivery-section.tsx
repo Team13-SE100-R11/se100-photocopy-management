@@ -6,6 +6,13 @@ import type { DeliverySlot, ReceiveMethod } from "../../dto/portal";
 import { IntakeSection, Segment } from "../intake-section";
 
 const NOTE_MAX = 300;
+/** Giờ hẹn lấy: mỗi 30 phút trong giờ mở cửa (07:30 – 19:00) */
+export const PICKUP_TIMES = Array.from({ length: 24 }, (_, i) => {
+  const m = 7 * 60 + 30 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${m % 60 ? "30" : "00"}`;
+});
+/** Đổi "16:30" thành 16.5 để so với giờ hiện tại */
+export const timeValue = (t: string) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
 
 /** Khách chọn nhận tại quầy hoặc giao tận nơi (nhập địa chỉ theo cấp hành chính) và thời gian muốn nhận. */
 export function DeliverySection({
@@ -15,6 +22,10 @@ export function DeliverySection({
   onAddress,
   slot,
   onSlot,
+  time,
+  onTime,
+  disabledTimes = [],
+  todayClosed = false,
   note,
   onNote,
 }: {
@@ -24,12 +35,18 @@ export function DeliverySection({
   onAddress: (v: AddressValue) => void;
   slot: DeliverySlot;
   onSlot: (s: DeliverySlot) => void;
+  /** Giờ hẹn lấy, ví dụ "16:00" */
+  time: string;
+  onTime: (t: string) => void;
+  disabledTimes?: string[];
+  /** Đã quá giờ nhận trong hôm nay */
+  todayClosed?: boolean;
   note: string;
   onNote: (v: string) => void;
 }) {
   return (
     <IntakeSection
-      step="5"
+      step="4"
       title="Nhận hàng"
       subtitle=""
     >
@@ -45,8 +62,8 @@ export function DeliverySection({
 
       <div className="mt-4">
         {method === "pickup" ? (
-      <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-linear-to-br from-primary/8 to-violet-500/8 p-4 ring-1 ring-primary/15">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-md shadow-primary/30">
+      <div className="flex flex-wrap items-start gap-4 rounded-2xl bg-primary/5 p-4 ring-1 ring-primary/15">
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
           <Store className="size-6" />
         </span>
         <div className="min-w-0 flex-1 basis-60">
@@ -77,18 +94,28 @@ export function DeliverySection({
           value={slot}
           onChange={onSlot}
           options={[
-            { value: "today", label: "Trong hôm nay", icon: <Zap className="size-4" /> },
+            ...(todayClosed ? [] : [{ value: "today" as const, label: "Trong hôm nay", icon: <Zap className="size-4" /> }]),
             { value: "tomorrow", label: "Hẹn ngày mai" },
           ]}
         />
+        <label htmlFor="pickup-time" className="mt-3 mb-1.5 block text-sm font-medium">Giờ hẹn lấy</label>
+        <select
+          id="pickup-time"
+          value={time}
+          onChange={(e) => onTime(e.target.value)}
+          className="h-10 w-40 rounded-lg bg-primary/5 px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {PICKUP_TIMES.filter((t) => !disabledTimes.includes(t)).map((t) => (
+            <option key={t} value={t}>{t}</option>
+          ))}
+        </select>
       </div>
 
       <div className="mt-5">
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <label htmlFor="portal-note" className="text-sm font-medium">
-            Ghi chú cho nhân viên (không bắt buộc)
+            Ghi chú cho nhân viên
           </label>
-          <span className="text-xs text-muted-foreground">Tối đa {NOTE_MAX} ký tự</span>
         </div>
         <textarea
           id="portal-note"

@@ -18,6 +18,8 @@ export interface SettlementDetail {
 }
 
 export interface SettlementRow {
+  /** UUID đơn hàng trong public.print_orders (khi nối Supabase) */
+  id?: string;
   code: string;
   customer: string;
   total: number;
@@ -27,4 +29,55 @@ export interface SettlementRow {
   /** Ví dụ "Đã đóng gói tại quầy B" */
   note?: string;
   detail?: SettlementDetail;
+}
+
+export type * from "./contracts";
+export type RefundSituation = "cancelUnprinted" | "cancelPrinting" | "repriced" | "shopDefect";
+export type RefundStatus = "pending" | "done" | "rejected";
+
+export interface BillingOrder {
+  /** UUID đơn hàng trong public.print_orders (khi nối Supabase) */
+  id?: string;
+  code: string;
+  customer: string;
+  total: number;
+  paid: number;
+  unitPrice: number;
+  pages: number;
+}
+
+export interface RefundRecord {
+  /** UUID thật trong public.refund_requests (khi nối Supabase) */
+  dbId?: string;
+  id: string;
+  order: string;
+  customer: string;
+  situation: RefundSituation;
+  basis: string;
+  amount: number;
+  status: RefundStatus;
+  requestedBy: string;
+  handledBy?: string;
+  txnId?: string;
+  note?: string;
+  time: string;
+}
+
+export type InvoiceStatus = "issued" | "cancelled" | "adjustment";
+
+export interface InvoiceRecord {
+  id: string;
+  no: string;
+  order: string;
+  buyer: string;
+  taxCode?: string;
+  total: number;
+  status: InvoiceStatus;
+  issuedAt: string;
+  note?: string;
+}
+
+export interface InvoiceListFilter {
+  query?: string;
+  status?: "all" | InvoiceStatus;
 }

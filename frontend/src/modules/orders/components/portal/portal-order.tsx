@@ -1,29 +1,32 @@
 "use client";
 
 import { type AddressValue, emptyAddress, formatAddress } from "@/components/address/address-input";
-import { CheckCircle2, Clock, Home, Wifi } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
-import { initialPrinters } from "@/modules/printers/services";
+import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
+import { useMaterialMatches } from "@/modules/reports/components/use-materials";
 import type { DeliverySlot, PortalConfig, PortalFile, ReceiveMethod } from "../../dto/portal";
+import { orderRepository } from "../../repositories";
 import {
+  buildPickupDueAt,
   computePortalQuote,
   DEPOSIT_PCT,
   DEPOSIT_THRESHOLD,
+  formatPickupEta,
   nowStamp,
-  samplePortalFiles,
-  saveOrder,
-  setDepositState,
 } from "../../services";
+import { countRange } from "../../services/page-count";
+import { uploadPrintFile } from "../../services/upload-client";
 import { BuyerSection } from "./buyer-section";
-import { DeliverySection } from "./delivery-section";
+import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
-import { FinishingSection } from "./finishing-section";
 import { QuotePanel } from "./quote-panel";
-import { SpecSection } from "./spec-section";
+import { finishLabels, SpecSection, specLabel } from "./spec-section";
 import { UploadSection } from "./upload-section";
 
 /** Thông tin khách đang đăng nhập (lấy từ phiên ở server) */
@@ -36,6 +39,11 @@ export interface PortalCustomer {
   noShowCount: number;
 }
 
+const readHour = () => {
+  const d = new Date();
+  return d.getHours() + Math.floor(d.getMinutes() / 15) / 4;
+};
+
 /** Mã đơn dạng DH-YYMMDD-NNN, tạo ở thời điểm gửi đơn */
 function newOrderCode(now = new Date()) {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -44,24 +52,48 @@ function newOrderCode(now = new Date()) {
 }
 
 export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
-  const [files, setFiles] = useState<PortalFile[]>(samplePortalFiles);
-  const [activeId, setActiveId] = useState<string | null>(samplePortalFiles[0].id);
-  const [sync, setSync] = useState(false);
+  const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
+  const [files, setFiles] = useState<PortalFile[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const [method, setMethod] = useState<ReceiveMethod>("pickup");
   const [address, setAddress] = useState<AddressValue>(emptyAddress);
   const [slot, setSlot] = useState<DeliverySlot>("today");
+  const [pickupTime, setPickupTime] = useState("16:00");
+  // Giờ hiện tại chỉ đọc ở trình duyệt để không lệch giữa server và client
+  const [nowHour, setNowHour] = useState(0);
+  useEffect(() => {
+    // Đọc giờ ở trình duyệt sau khi gắn trang, cập nhật mỗi phút
+    const tick = () => setNowHour(readHour());
+    const t = setTimeout(tick, 0);
+    const i = setInterval(tick, 60_000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(i);
+    };
+  }, []);
+  // Hôm nay chỉ nhận giờ hẹn cách hiện tại ít nhất 1 tiếng
+  const todayFull = PICKUP_TIMES.every((t) => timeValue(t) < nowHour + 1);
+  const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : slot;
+  const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
+  const effectiveTime = pastTimes.includes(pickupTime) ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime) : pickupTime;
   const [note, setNote] = useState("");
   const [usePoints, setUsePoints] = useState(false);
-  const [asGuest, setAsGuest] = useState(!customer);
+  // Tính lại theo tài khoản mỗi lần render, để sau khi đăng nhập/đăng xuất không phải tải lại trang
+  const asGuest = !customer;
   const [guestName, setGuestName] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [message, setMessage] = useState<React.ReactNode>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
+  const [lastOrderPhone, setLastOrderPhone] = useState<string>("");
 
-  const active = files.find((f) => f.id === activeId) ?? null;
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
-  const guestNoShow = guestDigits.length >= 9 ? (initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0) : 0;
+  const guestNoShow = guestDigits.length >= 9
+    ? Math.max(initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0, delivery.noShowCounts[guestDigits] ?? 0)
+    : 0;
   const buyer = asGuest || !customer
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
@@ -69,29 +101,44 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }),
     [files, usePoints, buyer.points, buyer.noShowCount],
   );
-  const printersReady = initialPrinters.filter((p) => p.state === "idle" || p.state === "running").length;
+  // Tiền in và gia công của từng tài liệu (khóa dòng báo giá bắt đầu bằng mã tệp)
+  const amountOf = (id: string) =>
+    quote.printLines.filter((l) => l.key === id).reduce((s, l) => s + l.amount, 0) +
+    quote.finishLines.filter((l) => l.key.startsWith(`${id}-`)).reduce((s, l) => s + l.amount, 0);
+
+  // So tên tệp với danh mục hạn chế sao chép: tài liệu cấm thì không nhận, còn lại chờ nhân viên kiểm tra
+  const { matches: found, checking } = useMaterialMatches(files.map((f) => f.name));
+  const matches = files.map((f, i) => ({ file: f, material: found[i] }));
+  const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
+  const needReview = matches.filter((m) => m.material && m.material.restriction !== "forbidden");
 
   const updateFiles = (next: PortalFile[]) => {
     setFiles(next);
     if (!next.some((f) => f.id === activeId)) setActiveId(next[0]?.id ?? null);
   };
 
-  const patch = (p: Partial<PortalConfig>) =>
-    setFiles((fs) =>
-      fs.map((f) => (sync || f.id === activeId ? { ...f, config: { ...f.config, ...p } } : f)),
-    );
+  const patch = (id: string, p: Partial<PortalConfig>) =>
+    setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, config: { ...f.config, ...p } } : f)));
 
-  const toggleSync = (v: boolean) => {
-    setSync(v);
-    if (v && active) {
-      // Đồng bộ: lấy cấu hình của tệp đang chọn áp cho mọi tệp
-      setFiles((fs) => fs.map((f) => ({ ...f, config: { ...active.config } })));
-    }
-  };
+  const copyToAll = (id: string) =>
+    setFiles((fs) => {
+      const from = fs.find((f) => f.id === id);
+      return from ? fs.map((f) => ({ ...f, config: { ...from.config, finishing: [...from.config.finishing] } })) : fs;
+    });
 
-  const addressOk = method === "pickup" || (address.province && address.ward && address.street.trim().length > 2);
-  const canSubmit =
-    files.length > 0 && Boolean(addressOk) && (!asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9));
+  const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
+  const addressOk = method === "pickup" || Boolean(address.province && address.ward && address.street.trim().length > 2);
+  const canSubmit = files.length > 0 && buyerOk && addressOk && agreed && !checking && !forbidden && !submitting;
+  // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
+  const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : !addressOk ? "Vui lòng nhập đầy đủ địa chỉ giao hàng" : files.length === 0
+      ? "Vui lòng tải lên ít nhất 1 tệp"
+      : forbidden
+        ? `Tiệm không nhận in "${forbidden.file.name}"`
+        : !agreed
+          ? "Vui lòng xác nhận cam kết bản quyền"
+          : checking
+            ? "Đang kiểm tra tài liệu…"
+            : null;
 
   const trackingLink = (
     <Link href="/order/tracking" className="underline">
@@ -101,6 +148,11 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
 
   return (
     <>
+      {errorMsg && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {errorMsg}
+        </div>
+      )}
       {message && (
         <div role="status" className="flex items-center gap-2 rounded-lg bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-800">
           <CheckCircle2 className="size-5 shrink-0" />
@@ -113,23 +165,30 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           <BuyerSection
             account={customer}
             asGuest={asGuest}
-            onAsGuest={setAsGuest}
             name={guestName}
             onName={setGuestName}
             phone={guestPhone}
             onPhone={setGuestPhone}
           />
           <UploadSection files={files} onChange={updateFiles} onAdded={setActiveId} />
-          <SpecSection
-            files={files}
-            activeId={activeId}
-            onActive={setActiveId}
-            sync={sync}
-            onSync={toggleSync}
-            onPatch={patch}
-          />
-          <FinishingSection config={active?.config ?? null} fileName={sync ? "tất cả tệp" : active?.name} onPatch={patch} />
-          <DeliverySection method={method} onMethod={setMethod} address={address} onAddress={setAddress} slot={slot} onSlot={setSlot} note={note} onNote={setNote} />
+          <SpecSection files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
+          <DeliverySection method={method} onMethod={setMethod} address={address} onAddress={setAddress} slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
+          <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
+            {forbidden && (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                “{forbidden.file.name}” thuộc danh mục cấm sao chép ({forbidden.material?.title}). Hãy xóa tệp này để tiếp tục.
+              </p>
+            )}
+            {needReview.length > 0 && (
+              <p className="text-sm font-medium text-amber-800">
+                Tiệm cần kiểm tra bản quyền trước khi in: {needReview.map((m) => m.file.name).join(", ")}.
+              </p>
+            )}
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" />
+              Tôi cam kết có quyền sao chép các tài liệu này và chịu trách nhiệm về bản quyền.
+            </label>
+          </section>
         </div>
         <QuotePanel
           quote={quote}
@@ -139,6 +198,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           usePoints={usePoints}
           onUsePoints={setUsePoints}
           canSubmit={canSubmit}
+          blocker={blocker}
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
@@ -163,21 +223,162 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                 : "Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên rồi thử lại.",
             );
           }}
-          onSubmit={() => {
-            // Mã đơn tạo tại thời điểm gửi (không tạo lúc render để tránh lệch giữa server và client)
-            const code = newOrderCode();
+          onSubmit={async () => {
+            setErrorMsg(null);
             const needDeposit = quote.deposit > 0;
-            saveOrder({
+            const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime);
+            const live = isLive("orders");
+
+            if (live) {
+              setSubmitting(true);
+              try {
+                const payloadFiles = [];
+                for (let idx = 0; idx < files.length; idx++) {
+                  const f = files[idx];
+                  const validRange =
+                    f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : "all";
+                  if (f.rawFile) {
+                    const uploaded = await uploadPrintFile(f.rawFile, idx);
+                    payloadFiles.push({
+                      sourceType: "storage",
+                      originalName: f.name,
+                      mimeType: f.rawFile.type || undefined,
+                      fileSizeBytes: f.rawFile.size,
+                      storageBucket: uploaded.bucket,
+                      storagePath: uploaded.path,
+                      pageCount: f.filePages ?? f.pages,
+                      pageCountSource: "auto",
+                      config: {
+                        paperSize: f.config.size === "Photo" ? "custom" : f.config.size,
+                        printSide: f.config.sides === 1 ? "single" : "double",
+                        colorMode: f.config.color,
+                        paperType: f.config.paper === "ford80" ? "normal" : "thick",
+                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        pageRange: validRange,
+                        selectedPageCount: f.pages,
+                        copies: f.config.copies,
+                        bindingType: f.config.finishing.includes("glue")
+                          ? "thermal"
+                          : f.config.finishing.includes("spiral")
+                            ? "spiral"
+                            : "none",
+                        coverType: f.config.finishing.includes("laminate") ? "laminated" : "none",
+                        finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
+                        unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
+                        lineTotal: amountOf(f.id),
+                      },
+                    });
+                  } else if (f.link) {
+                    payloadFiles.push({
+                      sourceType: "external_link",
+                      originalName: f.name,
+                      externalUrl: f.link,
+                      pageCount: f.filePages ?? f.pages,
+                      pageCountSource: "customer_declared",
+                      config: {
+                        paperSize: f.config.size === "Photo" ? "custom" : f.config.size,
+                        printSide: f.config.sides === 1 ? "single" : "double",
+                        colorMode: f.config.color,
+                        paperType: f.config.paper === "ford80" ? "normal" : "thick",
+                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        pageRange: validRange,
+                        selectedPageCount: f.pages,
+                        copies: f.config.copies,
+                        finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
+                        unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
+                        lineTotal: amountOf(f.id),
+                      },
+                    });
+                  } else {
+                    throw new Error(`Tệp "${f.name}" chưa có dữ liệu gốc hoặc liên kết để tải lên.`);
+                  }
+                }
+
+                const res = await fetch("/api/orders", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    channel: "online",
+                    customerName: buyer.name || "Khách vãng lai",
+                    phone: buyer.phone ?? "",
+                    note: note || undefined,
+                    dueAt,
+                    totalAmount: quote.total,
+                    depositAmount: needDeposit ? quote.deposit : 0,
+                    files: payloadFiles,
+                  }),
+                });
+                const body = (await res.json().catch(() => null)) as {
+                  order?: { order_code: string };
+                  error?: string;
+                } | null;
+                if (!res.ok || !body?.order?.order_code) {
+                  throw new Error(body?.error ?? "Không gửi được đơn hàng.");
+                }
+
+                const serverCode = body.order.order_code;
+                setLastOrderPhone(buyer.phone ?? "");
+                setFiles([]);
+                setActiveId(null);
+                setNote("");
+                setAgreed(false);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                if (needDeposit) {
+                  setDeposit({ code: serverCode, amount: quote.deposit });
+                  setMessage(<>Đã gửi đơn #{serverCode}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);
+                } else {
+                  setMessage(<>Đã gửi đơn #{serverCode}. Đơn không cần đặt cọc, nhân viên sẽ kiểm tra tệp rồi báo giá chốt. {trackingLink}</>);
+                }
+              } catch (e) {
+                setErrorMsg(e instanceof Error ? e.message : "Không gửi được đơn hàng.");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              } finally {
+                setSubmitting(false);
+              }
+              return;
+            }
+
+            // Chế độ mock giữ nguyên
+            const code = newOrderCode();
+            orderRepository.save({
               code,
               ownerId: buyer.id,
               phone: buyer.phone,
               title: files.map((f) => f.name.replace(/\.[^.]+$/, "")).join(", "),
+              customer: buyer.name || "Khách vãng lai",
+              quantityLabel: `${files.reduce((n, f) => n + f.pages * f.config.copies, 0)} trang in`,
+              paperLabel: [...new Set(files.map((f) => `${f.config.size} ${f.config.sides === 2 ? "2 mặt" : "1 mặt"}`))].join(", "),
+              finishing: quote.finishLines.map((l) => l.title),
+              items: matches.map(({ file: f, material }) => ({
+                name: f.name,
+                pages: f.pages,
+                range: f.range?.trim() && countRange(f.range, f.filePages) !== null ? f.range.trim() : undefined,
+                copies: f.config.copies,
+                size: f.config.size,
+                color: f.config.color === "color",
+                spec: specLabel(f.config),
+                finishing: finishLabels(f.config),
+                amount: amountOf(f.id),
+                restricted: material?.title,
+              })),
+              copyrightAgreedAt: nowStamp(),
+              ...(needReview.length ? { copyright: "review" as const } : {}),
               step: 0,
-              eta: slot === "today" ? "Trong hôm nay" : "Ngày mai",
+              total: quote.total,
+              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              dueAt,
+              pickupSlot: effectiveSlot,
+              pickupTime: effectiveTime,
               receive: method === "pickup" ? "Nhận tại quầy Chi nhánh Trung tâm" : `Giao tới ${formatAddress(address)}`,
               times: [nowStamp()],
               ...(needDeposit ? { deposit: quote.deposit, depositState: "unpaid" as const } : {}),
             });
+            // Xóa tệp đã gửi để không gửi trùng đơn khi bấm lại
+            setFiles([]);
+            setActiveId(null);
+            setNote("");
+            setAgreed(false);
+            window.scrollTo({ top: 0, behavior: "smooth" });
             if (needDeposit) {
               setDeposit({ code, amount: quote.deposit });
               setMessage(<>Đã gửi đơn #{code}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);
@@ -188,11 +389,35 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
         />
       </div>
 
+      {/* Chừa chỗ cho thanh tổng tiền cố định trên điện thoại */}
+      <div aria-hidden className="h-20 lg:hidden" />
+
       <DepositDialog
         request={deposit}
         onClose={() => setDeposit(null)}
-        onReported={(code) => {
-          setDepositState(code, "reported");
+        onReported={async (code) => {
+          if (isLive("orders")) {
+            try {
+              const res = await fetch(`/api/orders/${encodeURIComponent(code)}`, {
+                method: "PATCH",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  action: "report_deposit",
+                  phone: lastOrderPhone || undefined,
+                }),
+              });
+              if (!res.ok) {
+                const body = (await res.json().catch(() => null)) as { error?: string } | null;
+                setErrorMsg(body?.error ?? "Không ghi nhận được báo chuyển khoản.");
+                return;
+              }
+            } catch {
+              setErrorMsg("Lỗi kết nối khi báo chuyển khoản đặt cọc.");
+              return;
+            }
+          } else {
+            orderRepository.updateDepositState(code, "reported");
+          }
           setDeposit(null);
           setMessage(<>Đã ghi nhận bạn chuyển khoản cho đơn #{code}. Nhân viên sẽ đối soát và xác nhận. {trackingLink}</>);
           window.scrollTo({ top: 0, behavior: "smooth" });

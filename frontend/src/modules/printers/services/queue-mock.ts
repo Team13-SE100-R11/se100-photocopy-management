@@ -2,9 +2,9 @@ import type { PrinterUnit, QueueJob } from "../dto";
 
 // Dữ liệu mẫu cho BM4/BM5 – thay bằng repository khi nối Supabase.
 export const initialPrinters: PrinterUnit[] = [
-  { id: "konica", assetCode: "TS-KONICA-02", name: "MI-01 Photocopy đen trắng A4–A3", state: "running", note: "", currentJobCode: "DH-250524-088" },
-  { id: "xerox", assetCode: "TS-XEROX-01", name: "MI-02 Photocopy đen trắng A4–A3", state: "error", note: "Kẹt giấy khay 2" },
-  { id: "ricoh", assetCode: "TS-RICOH-03", name: "MI-03 In laser màu A4–A3", state: "running", note: "", currentJobCode: "DH-250524-089" },
+  { id: "konica", assetCode: "TS-KONICA-02", name: "MI-01 Photocopy đen trắng A4–A3", a3: true, state: "running", note: "", currentJobCode: "DH-250524-088" },
+  { id: "xerox", assetCode: "TS-XEROX-01", name: "MI-02 Photocopy đen trắng A4–A3", a3: true, state: "error", note: "Kẹt giấy khay 2" },
+  { id: "ricoh", assetCode: "TS-RICOH-03", name: "MI-03 In laser màu A4–A3", color: true, a3: true, state: "running", note: "", currentJobCode: "DH-250524-089" },
   { id: "hp", assetCode: "TS-HP-04", name: "MI-04 In đen trắng A4 (dự phòng)", state: "idle", note: "Sẵn sàng" },
 ];
 
@@ -71,6 +71,13 @@ export const initialJobs: QueueJob[] = [
     summary: "5 cuốn • Chờ khách đến nhận tại quầy",
   },
 ];
+
+/** Lý do máy không in được đơn: đơn có tài liệu màu hoặc khổ A3 mà máy không hỗ trợ; null là in được */
+export function cannotPrint(job: QueueJob, p: PrinterUnit): string | null {
+  if (job.items?.some((i) => i.color) && !p.color) return "Không in màu";
+  if (job.items?.some((i) => i.size === "A3") && !p.a3) return "Không có khổ A3";
+  return null;
+}
 
 const parseStamp = (v: string) => {
   const m = /^(\d{2})\/(\d{2}) (\d{2}):(\d{2})$/.exec(v);

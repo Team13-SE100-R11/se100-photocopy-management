@@ -6,6 +6,14 @@
  */
 export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK !== "false";
 
+const LIVE_MODULES = (process.env.NEXT_PUBLIC_LIVE_MODULES ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+
+/**
+ * Phân hệ này đọc Supabase hay dữ liệu giả. Cho phép nối từng phân hệ một:
+ * NEXT_PUBLIC_LIVE_MODULES=reports thì chỉ phân hệ reports chạy dữ liệu thật, phần còn lại vẫn dùng mock.
+ */
+export const isLive = (module: string) => !USE_MOCK || LIVE_MODULES.includes(module);
+
 /** Báo lỗi rõ ràng khi tắt dữ liệu giả mà chưa có hàm gọi backend thật. */
 export function notConnected(name: string): never {
   throw new Error(`${name}: chưa nối backend. Đặt NEXT_PUBLIC_USE_MOCK=true hoặc cài đặt hàm thật trong repositories/.`);

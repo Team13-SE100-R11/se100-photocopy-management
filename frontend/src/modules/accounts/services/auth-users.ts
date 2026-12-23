@@ -2,7 +2,7 @@ import "server-only";
 import type { SessionUser, UserAccount } from "../dto";
 
 // Tài khoản lưu trong bộ nhớ server, thay bằng Supabase Auth khi nối backend.
-// Nhân viên và chủ tiệm dùng tài khoản được cấp sẵn; khách hàng tự đăng ký thêm được.
+// Nhân viên và Admin dùng tài khoản được cấp sẵn; khách hàng tự đăng ký thêm được.
 const accounts: UserAccount[] = [
   {
     id: "u-customer",
@@ -34,11 +34,10 @@ const accounts: UserAccount[] = [
     name: "Phạm Minh Quân",
     role: "admin",
     phone: "0909 111 222",
-    company: "Chủ tiệm",
+    company: "Admin",
   },
 ];
 
-/** Tài khoản có sẵn theo vai trò, để điền nhanh ở trang đăng nhập khi chạy dev */
 export const presetAccounts = accounts.map((a) => ({ side: a.role === "customer" ? ("customer" as const) : ("shop" as const), role: a.role, login: a.username, password: a.password }));
 
 const digits = (s: string) => s.replace(/\D/g, "");
@@ -62,12 +61,13 @@ export function findUserById(id: string): SessionUser | null {
   return a ? toSessionUser(a) : null;
 }
 
-/** Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại. "shop" gồm nhân viên và chủ tiệm; quyền lấy theo tài khoản. */
-export function authenticate(login: string, password: string, side: "customer" | "shop"): SessionUser | null {
+/** Đăng nhập bằng tên đăng nhập, email hoặc số điện thoại. "shop" gồm nhân viên và Admin; quyền lấy theo tài khoản. */
+/** Một ô đăng nhập chung: hệ thống tự nhận ra khách, nhân viên hay Admin theo tài khoản. */
+export function authenticate(login: string, password: string): SessionUser | null {
   const key = login.trim().toLowerCase();
   const phone = digits(key);
   const a = accounts.find(
-    (x) => (side === "customer" ? x.role === "customer" : x.role !== "customer") && (x.username === key || x.email === key || (phone.length >= 9 && digits(x.phone ?? "") === phone)),
+    (x) => (x.username === key || x.email === key || (phone.length >= 9 && digits(x.phone ?? "") === phone)),
   );
   return a && a.password === password ? toSessionUser(a) : null;
 }

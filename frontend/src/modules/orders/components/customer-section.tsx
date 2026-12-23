@@ -3,31 +3,25 @@
 import {
   Building2,
   Mail,
-  MessageSquare,
   Phone,
   ReceiptText,
-  Store,
   UserPlus,
   UserSearch,
-  Award,
   X,
 } from "lucide-react";
-import { useState } from "react";
-import type { Customer, IntakeSource } from "../dto";
-import { customers } from "../services";
-import { IntakeSection, Segment } from "./intake-section";
+import { useMemo, useState } from "react";
+import type { Customer } from "../dto";
+import { orderRepository } from "../repositories";
+import { IntakeSection } from "./intake-section";
 
 export function CustomerSection({
-  source,
-  onSourceChange,
   customer,
   onCustomerChange,
 }: {
-  source: IntakeSource;
-  onSourceChange: (s: IntakeSource) => void;
   customer: Customer | null;
   onCustomerChange: (c: Customer | null) => void;
 }) {
+  const customers = useMemo(() => orderRepository.listCustomers(), []);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -60,22 +54,10 @@ export function CustomerSection({
     <IntakeSection
       step="01"
       title="Thông tin khách hàng"
-      subtitle="Xác định nguồn tiếp nhận & áp dụng chính sách khách quen"
+      subtitle="Khách hàng"
     >
-      <div className="max-w-md">
-        <Segment
-          label="Nguồn tiếp nhận"
-          value={source}
-          onChange={onSourceChange}
-          options={[
-            { value: "counter", label: "Khách trực tiếp tại quầy", icon: <Store className="size-4" /> },
-            { value: "remote", label: "Khách đặt từ xa (Zalo/Web)", icon: <MessageSquare className="size-4" /> },
-          ]}
-        />
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-3">
-        <div className="relative min-w-60 flex-1">
+      <div className="flex flex-wrap gap-3">
+        <div className="relative min-w-0 flex-1 basis-52">
           <UserSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             aria-label="Tìm khách hàng theo SĐT hoặc tên"
@@ -120,7 +102,7 @@ export function CustomerSection({
         <button
           type="button"
           onClick={() => setCreating((v) => !v)}
-          className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary/10 px-5 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-primary/10 px-4 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-5"
         >
           <UserPlus className="size-4" />
           Khách mới
@@ -157,16 +139,12 @@ export function CustomerSection({
 
       {customer ? (
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg bg-primary/5 p-4">
-          <span className="grid size-12 place-items-center rounded-lg bg-primary/10 text-primary">
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <Building2 className="size-6" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{customer.name}</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                <Award className="size-3" />
-                {customer.points.toLocaleString("vi-VN")} điểm
-              </span>
               {customer.noShowCount >= 2 && (
                 <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">Bỏ đơn {customer.noShowCount} lần</span>
               )}
@@ -194,7 +172,7 @@ export function CustomerSection({
             type="button"
             aria-label="Bỏ chọn khách hàng"
             onClick={() => onCustomerChange(null)}
-            className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-primary/10"
+            className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-primary/10"
           >
             <X className="size-4" />
           </button>

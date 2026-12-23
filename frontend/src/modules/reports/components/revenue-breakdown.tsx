@@ -33,24 +33,24 @@ export function RevenueBreakdown({ data }: { data: PeriodRevenue }) {
             <Wallet className="size-5 text-primary" />
             Doanh thu kỳ {data.label}
           </h2>
-          <p className="text-sm text-muted-foreground">Chỉ tính giao dịch thanh toán thành công, đã trừ hoàn tiền, không tính trùng.</p>
+          <p className="text-sm text-muted-foreground">Đã trừ tiền hoàn.</p>
         </div>
         <div className="text-right">
           <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">Doanh thu thuần</p>
-          <p className="bg-linear-to-r from-primary to-violet-500 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">{formatVnd(net)}</p>
+          <p className="bg-primary bg-clip-text text-3xl font-extrabold tracking-tight text-transparent">{formatVnd(net)}</p>
         </div>
       </div>
 
       <div className="mt-5 grid gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo kênh</h3>
-          <Bar label="Tại quầy" value={data.counterRevenue} total={gross} tone="bg-linear-to-r from-violet-500 to-fuchsia-500" sub={`${data.counterOrders} đơn • trung bình ${formatVnd(Math.round(data.counterRevenue / data.counterOrders))}/đơn`} />
-          <Bar label="Đặt từ xa" value={data.remoteRevenue} total={gross} tone="bg-linear-to-r from-sky-500 to-blue-600" sub={`${data.remoteOrders} đơn • trung bình ${formatVnd(Math.round(data.remoteRevenue / data.remoteOrders))}/đơn`} />
+          <Bar label="Tại quầy" value={data.counterRevenue} total={gross} tone="bg-primary" sub={`${data.counterOrders} đơn • trung bình ${formatVnd(Math.round(data.counterRevenue / data.counterOrders))}/đơn`} />
+          <Bar label="Online" value={data.remoteRevenue} total={gross} tone="bg-brand-accent" sub={`${data.remoteOrders} đơn • trung bình ${formatVnd(Math.round(data.remoteRevenue / data.remoteOrders))}/đơn`} />
         </div>
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo hình thức thu</h3>
-          <Bar label="Tiền mặt" value={data.cash} total={gross} tone="bg-linear-to-r from-emerald-500 to-teal-500" />
-          <Bar label="Chuyển khoản" value={data.transfer} total={gross} tone="bg-linear-to-r from-amber-400 to-orange-500" />
+          <Bar label="Tiền mặt" value={data.cash} total={gross} tone="bg-primary" />
+          <Bar label="Chuyển khoản" value={data.transfer} total={gross} tone="bg-brand-accent" />
         </div>
       </div>
 

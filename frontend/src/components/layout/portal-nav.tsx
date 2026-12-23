@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, PackageSearch, Printer, Tags, type LucideIcon } from "lucide-react";
+import { CircleHelp, PackageSearch, Printer, Tags, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ export const portalNavItems: { href: string; label: string; icon: LucideIcon }[]
   { href: "/order/tracking", label: "Theo dõi đơn hàng", icon: PackageSearch },
   { href: "/order/pricing", label: "Bảng giá dịch vụ", icon: Tags },
   { href: "/order/support", label: "Hỗ trợ khách hàng", icon: CircleHelp },
+  { href: "/order/account", label: "Hồ sơ", icon: UserRound },
 ];
 
 export function PortalNav() {
@@ -25,7 +26,7 @@ export function PortalNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              active ? "bg-linear-to-r from-primary to-violet-600 text-primary-foreground shadow-md shadow-primary/30" : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
+              active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
             )}
           >
             <n.icon className="size-4" />
@@ -40,5 +41,5 @@ export function PortalNav() {
 /** Nhãn ngắn cho thanh điều hướng dưới trên mobile */
 export const portalBottomItems = portalNavItems.map((n) => ({
   ...n,
-  label: { "/order": "Đặt in", "/order/tracking": "Theo dõi", "/order/pricing": "Bảng giá", "/order/support": "Hỗ trợ" }[n.href] ?? n.label,
+  label: { "/order": "Đặt in", "/order/tracking": "Theo dõi", "/order/pricing": "Bảng giá", "/order/support": "Hỗ trợ", "/order/account": "Hồ sơ" }[n.href] ?? n.label,
 }));

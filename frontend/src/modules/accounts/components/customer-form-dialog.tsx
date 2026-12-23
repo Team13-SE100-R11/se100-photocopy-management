@@ -42,7 +42,7 @@ function Form({ onSubmit }: { onSubmit: (v: NewCustomerInput) => void }) {
           <input id="cf-tax" value={v.taxCode} onChange={(e) => set({ taxCode: e.target.value })} className={field} />
         </div>
       </div>
-      <AddressInput label="Địa chỉ (không bắt buộc)" value={addr} onChange={setAddr} />
+      <AddressInput label="Địa chỉ" value={addr} onChange={setAddr} />
     </form>
   );
 }

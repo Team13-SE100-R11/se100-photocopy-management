@@ -29,9 +29,6 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
       <h2 className="text-lg font-semibold">
         Số đơn và doanh thu 7 ngày
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Cột: số đơn tại quầy và đặt từ xa. Đường: doanh thu.
-      </p>
       <ul className="mt-3 flex flex-wrap gap-4 text-sm">
         <li className="flex items-center gap-1.5">
           <span className="size-3 rounded-[3px] bg-primary" />
@@ -39,7 +36,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
         </li>
         <li className="flex items-center gap-1.5">
           <span className="size-3 rounded-[3px] bg-sky-400" />
-          Đặt từ xa
+          Online
         </li>
         <li className="flex items-center gap-1.5">
           <span className="h-0.5 w-4 bg-emerald-700" />
@@ -50,7 +47,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label="Biểu đồ cột số đơn tại quầy và đặt từ xa, đường doanh thu theo ngày"
+        aria-label="Biểu đồ cột số đơn tại quầy và online, đường doanh thu theo ngày"
         className="mt-2 h-auto w-full"
       >
         {[0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(MAX * f)).map((t) => (
@@ -93,7 +90,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
               rx={2}
               className="fill-sky-400"
             >
-              <title>{`${d.label} – Đặt từ xa: ${d.remote} đơn`}</title>
+              <title>{`${d.label} – Online: ${d.remote} đơn`}</title>
             </rect>
             <text
               x={cx(i)}
@@ -129,7 +126,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
         </div>
         <div>
           <dt className="text-xs tracking-wider text-muted-foreground uppercase">
-            Tỷ lệ đặt từ xa
+            Tỷ lệ đơn online
           </dt>
           <dd className="mt-1 text-lg font-semibold text-sky-700">
             {((totalRemote / totalOrders) * 100).toLocaleString("vi-VN", {

@@ -32,7 +32,7 @@ export function ReconcileWorkspace() {
             type="button"
             disabled={closed || blockers > 0}
             onClick={() => setClosed(true)}
-            className="inline-flex h-12 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-6 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+            className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
           >
             {closed ? <Lock className="size-5" /> : <LockKeyhole className="size-5" />}
             {closed ? "Kỳ đã chốt" : "Chốt kỳ báo cáo"}

@@ -1,23 +1,16 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { AlertTriangle, KeyRound, Lock, Plus, ShieldCheck, Unlock, UserCog, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Field, Notice, Panel, Pill, Table, Tabs, btnDanger, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { createEmployeeAccount, resetEmployeePassword, saveRolePermissionMatrix, setEmployeeAccountActive, type ManagedEmployeeAccount } from "../actions";
 
 type RoleName = "Admin" | "Nhân viên" | "Khách hàng";
 
-interface StaffAccount {
-  id: string;
-  fullName: string;
-  phone: string;
-  username: string;
-  role: Exclude<RoleName, "Khách hàng">;
-  active: boolean;
-  /** Đã phát sinh đơn hoặc giao dịch: chỉ được khóa, không được xóa */
-  hasActivity: boolean;
-}
+type StaffAccount = ManagedEmployeeAccount;
 
 /** Tài khoản đang đăng nhập: không được tự khóa chính mình */
 const CURRENT_USER = "chutiem";
@@ -47,7 +40,7 @@ const permissions = [
 type Perm = (typeof permissions)[number];
 
 const initialMatrix: Record<RoleName, Perm[]> = {
-  Admin: [...permissions],
+  "Admin": [...permissions],
   "Nhân viên": ["Xem bảng giá", "Tạo đơn tại quầy", "Kiểm tra và xác nhận đơn", "Thu tiền và xuất hóa đơn", "Quản lý hàng đợi và máy in", "Quản lý kho vật tư"],
   "Khách hàng": ["Xem bảng giá"],
 };
@@ -55,10 +48,14 @@ const initialMatrix: Record<RoleName, Perm[]> = {
 const roles: RoleName[] = ["Admin", "Nhân viên", "Khách hàng"];
 
 /** Thêm tài khoản nhân viên, khóa tài khoản và phân quyền (4.1.3, 4.1.4, 4.1.6). */
-export function AccountManager() {
+export function AccountManager({ initialAccounts: liveAccounts, initialPermissionMatrix, currentUserId, live }: { initialAccounts: ManagedEmployeeAccount[]; initialPermissionMatrix: Record<string, string[]>; currentUserId?: string; live: boolean }) {
   const [tab, setTab] = useState<"accounts" | "perms">("accounts");
-  const [accounts, setAccounts] = useState(initialAccounts);
-  const [matrix, setMatrix] = useState(initialMatrix);
+  const [accounts, setAccounts] = useState(live ? liveAccounts : initialAccounts);
+  const [matrix, setMatrix] = useState(() => live ? {
+    Admin: initialPermissionMatrix.Admin ?? [],
+    "Nhân viên": initialPermissionMatrix["Nhân viên"] ?? [],
+    "Khách hàng": initialPermissionMatrix["Khách hàng"] ?? [],
+  } as Record<RoleName, Perm[]> : initialMatrix);
   const [dirty, setDirty] = useState(false);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ fullName: "", phone: "", username: "", role: "Nhân viên" as StaffAccount["role"], password: "" });
@@ -66,7 +63,7 @@ export function AccountManager() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "error" | "warn" } | null>(null);
 
-  const submit = () => {
+  const submit = async () => {
     if (!form.fullName.trim() || !form.phone.trim() || !form.username.trim() || form.password.length < 8) {
       setFormError("Cần nhập đủ họ tên, số điện thoại, tên đăng nhập và mật khẩu (tối thiểu 8 ký tự).");
       return;
@@ -75,28 +72,56 @@ export function AccountManager() {
       setFormError("Tên đăng nhập đã tồn tại, vui lòng nhập tên khác.");
       return;
     }
-    setAccounts((as) => [...as, { id: `a${Date.now()}`, fullName: form.fullName.trim(), phone: form.phone.trim(), username: form.username.trim(), role: form.role, active: true, hasActivity: false }]);
-    setMessage({ text: `Đã thêm tài khoản ${form.username.trim()}. Mật khẩu được lưu dưới dạng mã hóa.`, tone: "success" });
+    if (live) {
+      try {
+        const created = await createEmployeeAccount(form);
+        setAccounts((as) => [...as, created]);
+      } catch (error) {
+        setFormError(error instanceof Error ? error.message : "Không thể tạo tài khoản nhân viên.");
+        return;
+      }
+    } else {
+      setAccounts((as) => [...as, { id: `a${Date.now()}`, fullName: form.fullName.trim(), phone: form.phone.trim(), username: form.username.trim(), role: form.role, active: true, hasActivity: false }]);
+    }
+    setMessage({ text: `Đã thêm tài khoản ${form.username.trim()}.`, tone: "success" });
     setForm({ fullName: "", phone: "", username: "", role: "Nhân viên", password: "" });
     setFormError(null);
     setAdding(false);
   };
 
-  const toggleActive = (a: StaffAccount) => {
-    if (a.username === CURRENT_USER && a.active) {
+  const toggleActive = async (a: StaffAccount) => {
+    if ((live ? a.id === currentUserId : a.username === CURRENT_USER) && a.active) {
       setMessage({ text: "Không thể khóa chính tài khoản đang đăng nhập.", tone: "error" });
       setConfirmId(null);
       return;
+    }
+    if (live) {
+      try {
+        await setEmployeeAccountActive(a.id, !a.active);
+      } catch (error) {
+        setMessage({ text: error instanceof Error ? error.message : "Không cập nhật được tài khoản.", tone: "error" });
+        setConfirmId(null);
+        return;
+      }
     }
     setAccounts((as) => as.map((x) => (x.id === a.id ? { ...x, active: !x.active } : x)));
     setMessage({ text: a.active ? `Đã khóa tài khoản ${a.username}, tài khoản này không thể đăng nhập.` : `Đã mở khóa tài khoản ${a.username}.`, tone: "success" });
     setConfirmId(null);
   };
 
+  const resetPassword = async (account: StaffAccount) => {
+    try {
+      const temporaryPassword = await resetEmployeePassword(account.id);
+      setMessage({ text: `Mật khẩu tạm của ${account.username}: ${temporaryPassword}. Hãy gửi an toàn cho nhân viên.`, tone: "warn" });
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : "Không cấp lại được mật khẩu.", tone: "error" });
+    }
+  };
+
   const togglePerm = (role: RoleName, perm: Perm) => {
     // Vai trò Admin luôn giữ quyền Phân quyền
     if (role === "Admin" && perm === "Phân quyền") {
-      setMessage({ text: "Không thể bỏ quyền Phân quyền của vai trò Admin.", tone: "error" });
+      setMessage({ text: "Không thể bỏ quyền Phân quyền của Admin.", tone: "error" });
       return;
     }
     setMatrix((m) => ({ ...m, [role]: m[role].includes(perm) ? m[role].filter((p) => p !== perm) : [...m[role], perm] }));
@@ -104,8 +129,10 @@ export function AccountManager() {
     setMessage(null);
   };
 
+  const [confirmNode, ask] = useConfirm();
   return (
     <>
+      {confirmNode}
       <PageHero
         icon={UserCog}
         eyebrow="Quản lý tài khoản • Chỉ Admin"
@@ -147,7 +174,7 @@ export function AccountManager() {
                     <option>Admin</option>
                   </select>
                 </Field>
-                <Field label="Mật khẩu ban đầu" htmlFor="ac-pass" hint="Tối thiểu 8 ký tự. Hệ thống lưu dưới dạng mã hóa."><input id="ac-pass" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputCls} /></Field>
+                <Field label="Mật khẩu ban đầu" htmlFor="ac-pass" hint="Tối thiểu 8 ký tự."><input id="ac-pass" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputCls} /></Field>
               </div>
               {formError && <p role="alert" className="mt-3 flex items-center gap-2 text-sm font-medium text-red-700"><AlertTriangle className="size-4" />{formError}</p>}
               <div className="mt-4 flex gap-2">
@@ -177,10 +204,13 @@ export function AccountManager() {
                           <button type="button" onClick={() => setConfirmId(null)} className={btnSoft}>Hủy</button>
                         </>
                       ) : (
-                        <button type="button" onClick={() => setConfirmId(a.id)} className={a.active ? btnDanger : btnSoft}>
-                          {a.active ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
-                          {a.active ? "Khóa" : "Mở khóa"}
-                        </button>
+                        <>
+                          {live && <button type="button" onClick={() => void resetPassword(a)} className={btnSoft}><KeyRound className="size-3.5" />Cấp lại mật khẩu</button>}
+                          <button type="button" onClick={() => setConfirmId(a.id)} className={a.active ? btnDanger : btnSoft}>
+                            {a.active ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
+                            {a.active ? "Khóa" : "Mở khóa"}
+                          </button>
+                        </>
                       )}
                     </div>
                   </td>
@@ -193,9 +223,22 @@ export function AccountManager() {
         <Panel
           icon={KeyRound}
           title="Quyền của từng vai trò"
-          description="Nhân viên chỉ được xem giá, chỉ Admin được thiết lập giá. Thay đổi có hiệu lực từ lần đăng nhập tiếp theo."
+          description="Nhân viên chỉ được xem giá, chỉ Admin được sửa giá. Thay đổi có hiệu lực từ lần đăng nhập tiếp theo."
           actions={
-            <button type="button" disabled={!dirty} onClick={() => { setDirty(false); setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" }); }} className={btnPrimary}>
+            <button type="button" disabled={!dirty} onClick={() => ask({
+              title: "Lưu phân quyền?",
+              lines: ["Quyền mới áp dụng cho mọi tài khoản thuộc vai trò đã sửa.", "Có hiệu lực từ lần đăng nhập tiếp theo của người dùng."],
+              confirmLabel: "Lưu phân quyền",
+              onConfirm: async () => {
+                try {
+                  if (live) await saveRolePermissionMatrix(matrix);
+                  setDirty(false);
+                  setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" });
+                } catch (error) {
+                  setMessage({ text: error instanceof Error ? error.message : "Không lưu được phân quyền.", tone: "error" });
+                }
+              },
+            })} className={btnPrimary}>
               Lưu phân quyền
             </button>
           }

@@ -138,10 +138,12 @@ export function computePortalQuote(
   // Công thức thuế: VAT tính trên (tạm tính − giảm giá từ điểm), cộng thêm vào tổng.
   const taxable = subtotal - pointsDiscount;
   const vat = Math.round((taxable * PORTAL_VAT_PCT) / 100);
-  const total = taxable + vat;
+  // Làm tròn lên 1.000đ để thu tiền mặt không phải thối tiền lẻ
+  const round = (v: number) => Math.ceil(v / 1000) * 1000;
+  const total = round(taxable + vat);
   const prepayAll = opts.noShowCount >= 2;
   // Đơn trên 200.000đ đặt cọc 50%; khách đã bỏ đơn từ 2 lần trả trước 100%
-  const deposit = total <= DEPOSIT_THRESHOLD ? 0 : prepayAll ? total : Math.round((total * DEPOSIT_PCT) / 100);
+  const deposit = total <= DEPOSIT_THRESHOLD ? 0 : prepayAll ? total : round((total * DEPOSIT_PCT) / 100);
 
   return {
     printLines,

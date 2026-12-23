@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import {
   AlertTriangle,
   Banknote,
@@ -32,7 +33,7 @@ const countItems = initialStock.filter((i) => i.kind !== "supply");
 function Stat({ icon, label, value, tone, sub }: { icon: React.ReactNode; label: string; value: string; tone: string; sub?: string }) {
   return (
     <div className={cn(card, "group relative overflow-hidden")}>
-      <span className={cn("grid size-10 place-items-center rounded-xl text-white shadow-md transition-transform group-hover:scale-110 group-hover:-rotate-6", tone)}>{icon}</span>
+      <span className={cn("grid size-10 place-items-center rounded-xl text-white shadow-md transition-transform", tone)}>{icon}</span>
       <p className="mt-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">{label}</p>
       <p className="mt-1 text-2xl font-extrabold tracking-tight">{value}</p>
       {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
@@ -46,6 +47,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
   const [cashNote, setCashNote] = useState("");
   const [stockNote, setStockNote] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [confirmNode, ask] = useConfirm();
 
   const t = useMemo(() => {
     const sum = (f: (p: ShiftPayment) => boolean) => payments.filter(f).reduce((s, p) => s + p.amount, 0);
@@ -80,7 +82,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
   if (submitted) {
     return (
       <section className={cn(card, "mx-auto max-w-2xl text-center")}>
-        <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-linear-to-br from-emerald-500 to-teal-600 text-white shadow-lg">
+        <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-primary text-white shadow-lg">
           <CheckCircle2 className="size-8" />
         </span>
         <h2 className="mt-4 text-2xl font-extrabold tracking-tight">Đã chốt ca và gửi Admin</h2>
@@ -102,7 +104,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
           </div>
         </dl>
         <p className="mt-4 text-sm text-muted-foreground">
-          {stockHasDiff ? "Kho có chênh lệch, Admin sẽ xem xét ở màn Đối chiếu kho." : "Kho khớp sổ, không có chênh lệch."}
+          {stockHasDiff ? "Kho có chênh lệch, đã báo Admin." : "Kho khớp sổ, không có chênh lệch."}
           {" "}Ca đã khóa, mọi thay đổi sau này cần Admin xử lý.
         </p>
       </section>
@@ -111,6 +113,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
 
   return (
     <div className="space-y-5">
+      {confirmNode}
       <PageHero
         icon={Coins}
         eyebrow="Vận hành chi nhánh • Chốt ca"
@@ -128,10 +131,10 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
       </PageHero>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={<Banknote className="size-5" />} tone="bg-linear-to-br from-emerald-500 to-teal-600" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
-        <Stat icon={<Landmark className="size-5" />} tone="bg-linear-to-br from-sky-500 to-blue-600" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
-        <Stat icon={<Store className="size-5" />} tone="bg-linear-to-br from-violet-500 to-fuchsia-600" label="Tại quầy" value={formatVnd(t.counter)} />
-        <Stat icon={<Send className="size-5" />} tone="bg-linear-to-br from-amber-400 to-orange-500" label="Đặt từ xa" value={formatVnd(t.remote)} />
+        <Stat icon={<Banknote className="size-5" />} tone="bg-primary" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
+        <Stat icon={<Landmark className="size-5" />} tone="bg-primary" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
+        <Stat icon={<Store className="size-5" />} tone="bg-primary" label="Tại quầy" value={formatVnd(t.counter)} />
+        <Stat icon={<Send className="size-5" />} tone="bg-primary" label="Đặt online" value={formatVnd(t.remote)} />
       </div>
 
       {t.missingTxn.length > 0 && (
@@ -142,11 +145,13 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
       )}
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section className={card}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <ReceiptText className="size-5 text-primary" />
-            Giao dịch trong ca
-          </h2>
+        {/* Danh sách giao dịch chỉ để tra lại: thu gọn mặc định cho trang ngắn hơn */}
+        <details className={cn(card, "group self-start")}>
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-lg font-semibold">
+            <span className="flex items-center gap-2"><ReceiptText className="size-5 text-primary" />Giao dịch trong ca ({payments.length})</span>
+            <span className="text-xs font-medium text-primary group-open:hidden">Xem</span>
+            <span className="hidden text-xs font-medium text-muted-foreground group-open:inline">Thu gọn</span>
+          </summary>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
@@ -185,7 +190,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
 
         <section className={card}>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -244,7 +249,6 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
           <PackageCheck className="size-5 text-primary" />
           Đếm nhanh vật tư chính
         </h2>
-        <p className="text-sm text-muted-foreground">Đếm số thực tế trên kệ và nhập vào, hệ thống so với tồn theo sổ. Vật tư phụ kiểm kê theo kỳ.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[600px] text-sm">
             <thead>
@@ -293,13 +297,13 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
             rows={2}
             value={stockNote}
             onChange={(e) => setStockNote(e.target.value)}
-            placeholder="Ví dụ: 1 ram A4 xé dùng cho máy photo tự phục vụ, chưa kịp ghi phiếu…"
+            placeholder="Ví dụ: 1 ram A4 bị ẩm, đã bỏ, chưa ghi phiếu…"
             className="mt-3 w-full resize-none rounded-xl bg-muted p-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         )}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8">
+      <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-lg ring-1 ring-foreground/8 lg:bottom-4">
         <ul className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
           {problems.length === 0 ? (
             <li className="flex items-center gap-1.5 font-medium text-emerald-700"><CheckCircle2 className="size-4" />Sẵn sàng chốt ca.</li>
@@ -312,8 +316,19 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         <button
           type="button"
           disabled={problems.length > 0}
-          onClick={() => setSubmitted(true)}
-          className="inline-flex h-12 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-6 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+          onClick={() =>
+            ask({
+              title: "Chốt ca và gửi Admin?",
+              lines: [
+                <>Tiền mặt đếm được: <b>{formatVnd(counted)}</b>, theo sổ: <b>{formatVnd(t.expected)}</b>.</>,
+                stockHasDiff ? "Có vật tư lệch so với sổ, Admin sẽ xem lý do bạn đã ghi." : "Vật tư khớp với sổ.",
+                "Sau khi chốt, không sửa được số liệu của ca này.",
+              ],
+              confirmLabel: "Chốt ca",
+              onConfirm: () => setSubmitted(true),
+            })
+          }
+          className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
         >
           <Send className="size-5" />
           Chốt ca và gửi Admin

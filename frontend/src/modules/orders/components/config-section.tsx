@@ -1,20 +1,30 @@
 "use client";
 
 import { Check, Contrast, Palette } from "lucide-react";
-import type { FinishingId, OrderFile, PrintConfig } from "../dto";
+import { useMemo } from "react";
 import { formatVnd } from "@/lib/format";
-import { finishings, paperSizes, papers } from "../services";
+import type { FinishingId, OrderFile, PrintConfig } from "../dto";
+import { orderRepository } from "../repositories";
 import { IntakeSection, Segment } from "./intake-section";
 
 const labelCls = "mb-1.5 block text-sm text-muted-foreground";
 
 export function ConfigSection({
   file,
+  others,
   onChange,
+  onCopyToAll,
 }: {
   file: OrderFile | null;
+  /** Số tài liệu còn lại trong đơn */
+  others: number;
+  onCopyToAll: () => void;
   onChange: (config: PrintConfig) => void;
 }) {
+  const finishings = useMemo(() => orderRepository.listFinishings(), []);
+  const paperSizes = useMemo(() => orderRepository.listPaperSizes(), []);
+  const papers = useMemo(() => orderRepository.listPapers(), []);
+
   const c = file?.config;
   const set = (p: Partial<PrintConfig>) => c && onChange({ ...c, ...p });
   const toggleFinishing = (id: FinishingId) =>
@@ -33,6 +43,13 @@ export function ConfigSection({
         file
           ? `Đang cấu hình: ${file.name}`
           : "Chọn một tệp ở bước 02 để thiết lập quy cách"
+      }
+      aside={
+        c && others > 0 ? (
+          <button type="button" onClick={onCopyToAll} className="shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
+            Dùng cho {others} tệp còn lại
+          </button>
+        ) : undefined
       }
     >
       {!c ? (
@@ -80,7 +97,7 @@ export function ConfigSection({
                 ]}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <span className={labelCls}>Mặt in</span>
                 <Segment
@@ -116,9 +133,6 @@ export function ConfigSection({
 
           <fieldset className="-mx-5 -mb-5 rounded-b-xl bg-primary/5 p-5">
             <legend className="sr-only">Gia công sau in</legend>
-            <p className="mb-3 text-sm text-muted-foreground">
-              Gia công sau in (Chọn nhiều)
-            </p>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {finishings.map((f) => {
                 const checked = c.finishing.includes(f.id);
@@ -139,7 +153,7 @@ export function ConfigSection({
                     <span>
                       <span className="block text-sm font-medium">{f.label}</span>
                       <span className="block text-xs text-muted-foreground">
-                        +{formatVnd(f.price)}/{f.unit}
+                        {f.price ? `+${formatVnd(f.price)}/${f.unit}` : "Miễn phí"}
                       </span>
                     </span>
                   </label>

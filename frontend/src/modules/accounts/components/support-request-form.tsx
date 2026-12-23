@@ -1,8 +1,11 @@
 "use client";
 
 import { CheckCircle2, Send } from "lucide-react";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { isLive } from "@/lib/mock-config";
+import { createPublicCareRequest } from "../care-actions";
 import { addWebRequest } from "../services/care-store";
+import { rememberRequest } from "./my-requests";
 
 const field =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -12,16 +15,26 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
   const [v, setV] = useState({ customer: defaultName, phone: defaultPhone, order: "", content: "" });
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
 
   const submit = () => {
     if (!v.customer.trim() || v.phone.replace(/\D/g, "").length < 9 || v.content.trim().length < 10) {
       setError("Cần nhập họ tên, số điện thoại hợp lệ và nội dung ít nhất 10 ký tự.");
       return;
     }
-    const r = addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
     setError(null);
-    setSent(r.id);
-    setV({ ...v, order: "", content: "" });
+    startTransition(async () => {
+      try {
+        const r = isLive("accounts")
+          ? await createPublicCareRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() })
+          : addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
+        rememberRequest(r.id);
+        setSent(r.id);
+        setV({ ...v, order: "", content: "" });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Không gửi được yêu cầu. Vui lòng thử lại.");
+      }
+    });
   };
 
   return (
@@ -29,7 +42,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       {sent && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-900 ring-1 ring-emerald-200">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          Đã gửi yêu cầu {sent}. Nhân viên sẽ phản hồi trong 1 ngày làm việc.
+          Đã gửi yêu cầu {sent}. Câu trả lời sẽ hiện ở mục Yêu cầu của bạn.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -43,7 +56,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
         </div>
       </div>
       <div>
-        <label htmlFor="sr-order" className="mb-1.5 block text-sm font-medium">Mã đơn liên quan (không bắt buộc)</label>
+        <label htmlFor="sr-order" className="mb-1.5 block text-sm font-medium">Mã đơn liên quan</label>
         <input id="sr-order" placeholder="DH-250524-012" value={v.order} onChange={(e) => setV({ ...v, order: e.target.value })} className={field} />
       </div>
       <div>
@@ -54,10 +67,11 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
       <button
         type="button"
         onClick={submit}
-        className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5"
+        disabled={pending}
+        className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all"
       >
         <Send className="size-4" />
-        Gửi yêu cầu hỗ trợ
+        {pending ? "Đang gửi…" : "Gửi yêu cầu hỗ trợ"}
       </button>
     </div>
   );

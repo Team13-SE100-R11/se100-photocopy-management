@@ -57,7 +57,7 @@ function JobDispatchCard({
           </p>
           <h3 className="mt-1 text-sm leading-snug font-semibold">{job.title}</h3>
           <p className="text-xs text-muted-foreground">
-            {job.customer ?? "Khách"} • {job.source === "remote" ? "Từ xa" : "Tại quầy"}
+            {job.customer ?? "Khách"} • {job.source === "remote" ? "Online" : "Tại quầy"}
             {failedPrinter && <> • Máy lỗi: <b className="text-red-700">{failedPrinter.name}</b></>}
           </p>
         </div>
@@ -79,7 +79,7 @@ function JobDispatchCard({
 
       <div className="mt-3">
         <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div className="bg-linear-to-r from-primary to-violet-500" style={{ width: `${printedPct}%` }} />
+          <div className="bg-primary" style={{ width: `${printedPct}%` }} />
         </div>
         <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
           <ShieldAlert className="size-3.5" />
@@ -88,7 +88,7 @@ function JobDispatchCard({
       </div>
 
       <fieldset className="mt-4">
-        <legend className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Máy thay thế (hệ thống chỉ gợi ý, bạn quyết định)</legend>
+        <legend className="mb-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Chọn máy thay thế</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {ready.map((p, i) => (
             <label
@@ -127,7 +127,7 @@ function JobDispatchCard({
       </fieldset>
 
       <div className="mt-3">
-        <label htmlFor={`reason-${job.id}`} className="mb-1 block text-xs font-semibold text-muted-foreground">Lý do điều phối (bắt buộc)</label>
+        <label htmlFor={`reason-${job.id}`} className="mb-1 block text-xs font-semibold text-muted-foreground">Lý do điều phối</label>
         <input
           id={`reason-${job.id}`}
           value={reason}
@@ -141,7 +141,7 @@ function JobDispatchCard({
           type="button"
           disabled={!effectivePick || !reasonOk}
           onClick={() => effectivePick && onReassign(job.id, effectivePick, reason.trim())}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30 transition-all hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none"
         >
           <ArrowRight className="size-4" />
           Chuyển sang máy đã chọn
@@ -206,10 +206,10 @@ export function DispatchPanel({
   return (
     <section className="space-y-4" aria-label="Điều phối khi máy lỗi">
       {affected.length > 0 && (
-        <div className="rounded-2xl bg-linear-to-br from-red-50 to-amber-50 p-5 ring-1 ring-red-200">
+        <div className="rounded-2xl bg-red-50 p-5 ring-1 ring-red-200">
           <header className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-xl bg-linear-to-br from-red-500 to-orange-500 text-white shadow-md"><AlertTriangle className="size-6" /></span>
+              <span className="grid size-11 place-items-center rounded-xl bg-red-600 text-white"><AlertTriangle className="size-6" /></span>
               <div>
                 <h2 className="text-lg font-bold text-red-800">Điều phối khi máy lỗi</h2>
                 <p className="text-sm text-red-900/80">{affected.length} lệnh in cần xử lý ngay để không trễ hạn giao.</p>

@@ -1,4 +1,4 @@
-import { Coins, LogIn, MapPin, Printer, ShieldCheck, Store, type LucideIcon } from "lucide-react";
+import { LogIn, MapPin, Printer, ShieldCheck, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { CurrentDate } from "@/components/current-date";
 import { AUTH_ENABLED } from "@/lib/auth-config";
@@ -10,7 +10,7 @@ import { UserMenu } from "./user-menu";
 
 export function PortalHeader({ user }: { user: SessionUser | null }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/80 shadow-sm shadow-primary/5 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-border bg-card/80 shadow-sm backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <BrandMark />
         <p className="hidden items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm 2xl:flex">
@@ -22,7 +22,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
         <div className="ml-auto flex items-center gap-3">
           {user ? (
             <>
-              <PortalNotifications userId={user.id} />
+              <PortalNotifications userId={user.id} phone={user.phone} />
               <div className="flex items-center gap-2.5">
                 <div className="hidden text-right text-xs leading-tight sm:block">
                   <p className="font-semibold">{user.name}</p>
@@ -41,7 +41,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
               <span className="hidden text-xs text-muted-foreground sm:block">Đặt in với tư cách khách vãng lai</span>
               <Link
                 href="/login?next=/order"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-linear-to-r from-primary to-violet-600 px-4 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/30"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm"
               >
                 <LogIn className="size-4" />
                 Đăng nhập
@@ -62,12 +62,12 @@ const cols: { title: string; icon: LucideIcon; items: string[] }[] = [
 
 export function PortalFooter() {
   return (
-    <footer className="mt-10 border-t border-border bg-linear-to-b from-card to-primary/5">
+    <footer className="mt-10 border-t border-border bg-card">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 md:grid-cols-[1.2fr_repeat(3,1fr)]">
         <div>
           <BrandMark />
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">
-            Đặt in trực tuyến, nhận báo giá tức thì và nhận hàng tại quầy.
+            Đặt in online, nhận tại quầy.
           </p>
         </div>
         {cols.map((c) => (
@@ -84,7 +84,7 @@ export function PortalFooter() {
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">
           <span>© <CurrentDate format="year" /> PrintFlow. Đã đăng ký bản quyền.</span>
-          <span>Giữ thành phẩm tại quầy 7 ngày</span>
+          <Link href="/login" className="hover:text-primary hover:underline">Dành cho nhân viên tiệm</Link>
         </div>
       </div>
     </footer>

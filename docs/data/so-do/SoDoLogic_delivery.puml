@@ -1,0 +1,92 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #E0F7FA
+ BorderColor #2F4858
+}
+entity deliveries {
+  {field} *id : uuid <<PK>>
+  {field} delivery_code : varchar(30) 
+  {field} order_id : uuid 
+  {field} handover_at : timestamptz 
+  {field} delivered_by : uuid <<FK>>
+  {field} receiver_name : varchar(150) 
+  {field} receiver_phone : varchar(20) 
+  {field} status : varchar(30) 
+  {field} confirmation_key : varchar(100) 
+  {field} confirmation_method : varchar(30) 
+  {field} confirmed_at : timestamptz 
+  {field} issue_note : text 
+  {field} note : text 
+  {field} version : integer 
+  {field} created_at : timestamptz 
+  {field} updated_at : timestamptz 
+}
+entity delivery_items {
+  {field} *id : uuid <<PK>>
+  {field} delivery_id : uuid <<FK>>
+  {field} config_id : uuid 
+  {field} quantity : integer 
+  {field} created_at : timestamptz 
+}
+entity notifications {
+  {field} *id : uuid <<PK>>
+  {field} customer_id : uuid <<FK>>
+  {field} order_id : uuid 
+  {field} notification_type : varchar(30) 
+  {field} title : varchar(200) 
+  {field} event_key : varchar(150) 
+  {field} content : text 
+  {field} is_read : boolean 
+  {field} read_at : timestamptz 
+  {field} created_at : timestamptz 
+}
+entity delivery_contact_logs {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid 
+  {field} customer_id : uuid <<FK>>
+  {field} overdue_kind : varchar(30) 
+  {field} action_type : varchar(30) 
+  {field} attempt_no : smallint 
+  {field} contact_result : varchar(30) 
+  {field} rescheduled_pickup_at : timestamptz 
+  {field} note : text 
+  {field} acted_by : uuid <<FK>>
+  {field} event_key : varchar(150) 
+  {field} created_at : timestamptz 
+}
+entity notification_outbox {
+  {field} *id : uuid <<PK>>
+  {field} event_key : varchar(150) 
+  {field} event_type : varchar(60) 
+  {field} order_id : uuid 
+  {field} customer_id : uuid <<FK>>
+  {field} payload : jsonb 
+  {field} status : varchar(20) 
+  {field} retry_count : smallint 
+  {field} last_error : text 
+  {field} created_at : timestamptz 
+  {field} processed_at : timestamptz 
+}
+entity accounts #FFFFFF
+entity customers #FFFFFF
+entity print_configs #FFFFFF
+entity print_orders #FFFFFF
+accounts ||--o{ deliveries : delivered_by
+print_orders ||--o{ deliveries : order_id
+deliveries ||--o{ delivery_items : delivery_id
+print_configs ||--o{ delivery_items : config_id
+customers ||--o{ notifications : customer_id
+print_orders ||--o{ notifications : order_id
+customers ||--o{ delivery_contact_logs : customer_id
+accounts ||--o{ delivery_contact_logs : acted_by
+print_orders ||--o{ delivery_contact_logs : order_id
+customers ||--o{ notification_outbox : customer_id
+print_orders ||--o{ notification_outbox : order_id
+@enduml

@@ -1,10 +1,12 @@
 "use client";
 
-import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Minus, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
-import { useRef, useState } from "react";
+import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig } from "../../services";
+import { countFilePages, countRange } from "../../services/page-count";
+import { mergeImagesToPdf } from "../../services/pdf-merge";
 import { IntakeSection } from "../intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -26,11 +28,11 @@ const paperBox: Record<string, string> = {
 };
 
 const iconBtn =
-  "grid size-8 place-items-center rounded-lg bg-muted text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  "grid size-9 place-items-center rounded-lg bg-muted text-foreground/80 transition-colors hover:bg-primary/10 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const kindStyle: Record<PortalFile["kind"], string> = {
-  pdf: "from-rose-100 to-rose-200 text-rose-600",
-  doc: "from-indigo-100 to-indigo-200 text-indigo-600",
+  pdf: "bg-red-50 text-red-700",
+  doc: "bg-primary/10 text-primary",
 };
 
 export function UploadSection({
@@ -44,13 +46,20 @@ export function UploadSection({
 }) {
   const addRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
+  const filesRef = useRef(files);
+  const seqRef = useRef(0);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState("");
 
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
   const toFile = (f: File): PortalFile => ({
-    id: `${Date.now()}-${f.name}`,
+    id: `${Date.now()}-${++seqRef.current}-${f.name}`,
     name: f.name,
     kind: kindOf(f.name),
     pages: 1,
@@ -58,15 +67,30 @@ export function UploadSection({
     nativeSize: "Đang chờ nhận diện",
     verdict: "Nhân viên sẽ kiểm tra khổ giấy khi duyệt",
     previewUrl: URL.createObjectURL(f),
-    config: { ...defaultPortalConfig },
+    rawFile: f,
+    config: { ...defaultPortalConfig, finishing: [] },
   });
 
-  const accept = (list: FileList | null) => {
+  /** Đọc số trang thật cho PDF (kể cả nén), DOCX, PPTX và ảnh (#67) */
+  const withPages = async (f: File): Promise<PortalFile> => {
+    const base = toFile(f);
+    const res = await countFilePages(f);
+    return {
+      ...base,
+      pages: res.pages ?? 1,
+      ...(res.pages ? { filePages: res.pages } : {}),
+      ...(res.note ? { pageNote: res.note } : {}),
+      counting: false,
+    };
+  };
+
+  const accept = async (list: FileList | null) => {
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
     const okSize = okType.filter((f) => f.size <= MAX_MB * 1024 * 1024);
-    const room = Math.max(0, MAX_FILES - files.length);
+    const current = filesRef.current;
+    const room = Math.max(0, MAX_FILES - current.length);
     const ok = okSize.slice(0, room);
     const problems: string[] = [];
     if (okType.length < all.length) problems.push("Có tệp sai định dạng (chỉ nhận PDF, DOCX, PPTX, JPG, PNG)");
@@ -74,14 +98,40 @@ export function UploadSection({
     if (ok.length < okSize.length) problems.push(`mỗi đơn tối đa ${MAX_FILES} tệp`);
     setError(problems.length ? `${problems.join("; ")}. Các tệp đó đã bị bỏ qua.` : null);
     if (!ok.length) return;
-    const added = ok.map(toFile);
-    onChange([...files, ...added]);
-    onAdded(added[0].id);
+
+    // Nhiều ảnh chụp chọn cùng lúc được gộp thành 1 tệp PDF thật (#174)
+    const imgs = ok.filter((f) => /\.(jpe?g|png)$/i.test(f.name));
+    const rest = imgs.length > 1 ? ok.filter((f) => !imgs.includes(f)) : ok;
+
+    setBusy(imgs.length > 1 ? `Đang gộp ${imgs.length} ảnh thành PDF...` : "Đang đọc số trang tài liệu...");
+    try {
+      const added = await Promise.all(rest.map(withPages));
+      if (imgs.length > 1) {
+        const merged = await mergeImagesToPdf(imgs, `Anh_chup_${imgs.length}_trang.pdf`);
+        added.unshift({
+          ...toFile(merged),
+          name: merged.name,
+          kind: "pdf",
+          pages: imgs.length,
+          filePages: imgs.length,
+          sizeMb: Math.round((merged.size / 1024 / 1024) * 10) / 10,
+          verdict: `Đã gộp ${imgs.length} ảnh thành 1 tài liệu PDF`,
+        });
+      }
+      const next = [...filesRef.current, ...added].slice(0, MAX_FILES);
+      filesRef.current = next;
+      onChange(next);
+      if (added[0]) onAdded(added[0].id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Không xử lý được tệp vừa chọn. Vui lòng thử lại.");
+    } finally {
+      setBusy(null);
+    }
   };
 
   const addLink = () => {
     const url = link.trim();
-    if (files.length >= MAX_FILES) {
+    if (filesRef.current.length >= MAX_FILES) {
       setError(`Mỗi đơn tối đa ${MAX_FILES} tệp.`);
       return;
     }
@@ -96,7 +146,7 @@ export function UploadSection({
       return;
     }
     const f: PortalFile = {
-      id: `${Date.now()}-link`,
+      id: `${Date.now()}-${++seqRef.current}-link`,
       name: `Tài liệu từ link ${new URL(url).hostname.replace(/^www\./, "")}`,
       kind: "doc",
       pages: 1,
@@ -105,31 +155,48 @@ export function UploadSection({
       nativeSize: "Đang chờ nhận diện",
       verdict: "Nhân viên sẽ kiểm tra quyền truy cập link khi duyệt",
       previewUrl: url,
-      config: { ...defaultPortalConfig },
+      config: { ...defaultPortalConfig, finishing: [] },
     };
-    onChange([...files, f]);
+    const next = [...filesRef.current, f];
+    filesRef.current = next;
+    onChange(next);
     onAdded(f.id);
     setLink("");
     setError(null);
   };
 
-  const replace = (list: FileList | null) => {
+  const replace = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f || !replacing) return;
-    const old = files.find((x) => x.id === replacing);
-    if (old?.previewUrl) URL.revokeObjectURL(old.previewUrl);
-    onChange(files.map((x) => (x.id === replacing ? { ...toFile(f), id: x.id, config: x.config } : x)));
-    setReplacing(null);
+    if (!EXT.test(f.name) || f.size > MAX_MB * 1024 * 1024) {
+      setError(`Tệp thay thế phải đúng định dạng và tối đa ${MAX_MB}MB.`);
+      setReplacing(null);
+      return;
+    }
+    setBusy("Đang đọc số trang tài liệu...");
+    try {
+      const nextFile = await withPages(f);
+      const old = filesRef.current.find((x) => x.id === replacing);
+      if (old?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(old.previewUrl);
+      const next = filesRef.current.map((x) => (x.id === replacing ? { ...nextFile, id: x.id, config: x.config } : x));
+      filesRef.current = next;
+      onChange(next);
+      setError(null);
+    } catch {
+      setError("Không thể thay thế tệp này. Vui lòng thử lại.");
+    } finally {
+      setBusy(null);
+      setReplacing(null);
+    }
   };
 
   const remove = (id: string) => {
-    const f = files.find((x) => x.id === id);
-    if (f?.previewUrl) URL.revokeObjectURL(f.previewUrl);
-    onChange(files.filter((x) => x.id !== id));
+    const f = filesRef.current.find((x) => x.id === id);
+    if (f?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(f.previewUrl);
+    const next = filesRef.current.filter((x) => x.id !== id);
+    filesRef.current = next;
+    onChange(next);
   };
-
-  const setCopies = (id: string, n: number) =>
-    onChange(files.map((x) => (x.id === id ? { ...x, config: { ...x.config, copies: Math.max(1, Math.floor(n) || 1) } } : x)));
 
   const totalPages = files.reduce((s, f) => s + f.pages, 0);
 
@@ -155,33 +222,44 @@ export function UploadSection({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          accept(e.dataTransfer.files);
+          void accept(e.dataTransfer.files);
         }}
         className={cn(
           "group flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed px-5 py-5 transition-all",
-          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-linear-to-br from-primary/5 to-violet-500/5 hover:border-primary/50",
+          dragging ? "scale-[1.01] border-primary bg-primary/10" : "border-primary/25 bg-primary/5 hover:border-primary/50",
         )}
       >
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-lg shadow-primary/30 transition-transform group-hover:-translate-y-0.5">
-          <UploadCloud className="size-7" />
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+          {busy ? <Loader2 className="size-7 animate-spin" /> : <UploadCloud className="size-7" />}
         </span>
         <div className="min-w-0 flex-1 basis-56">
           <p className="font-semibold">
-            <span className="hidden md:inline">Kéo thả tệp vào đây hoặc{" "}</span>
-            <button
-              type="button"
-              onClick={() => addRef.current?.click()}
-              className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              <span className="md:hidden">Chọn tệp hoặc chụp ảnh</span>
-              <span className="hidden md:inline">chọn tệp</span>
-            </button>
+            {busy ? (
+              <span>{busy}</span>
+            ) : (
+              <>
+                <span className="hidden md:inline">Kéo thả tệp vào đây hoặc{" "}</span>
+                <button
+                  type="button"
+                  onClick={() => addRef.current?.click()}
+                  className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <span className="md:hidden">Chọn tệp hoặc chụp ảnh</span>
+                  <span className="hidden md:inline">chọn tệp</span>
+                </button>
+              </>
+            )}
           </p>
+          {!busy && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Chọn nhiều ảnh JPG/PNG cùng lúc sẽ tự động gộp thành 1 tệp PDF.
+            </p>
+          )}
         </div>
         <input ref={addRef} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Chọn tệp tài liệu"
-          onChange={(e) => { accept(e.target.files); e.target.value = ""; }} />
+          onChange={(e) => { void accept(e.target.files); e.target.value = ""; }} />
         <input ref={replaceRef} type="file" accept={ACCEPT} className="sr-only" aria-label="Chọn tệp thay thế"
-          onChange={(e) => { replace(e.target.files); e.target.value = ""; }} />
+          onChange={(e) => { void replace(e.target.files); e.target.value = ""; }} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 p-2.5">
         <Link2 className="ml-1 size-4 shrink-0 text-primary" />
@@ -191,7 +269,7 @@ export function UploadSection({
           onChange={(e) => setLink(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } }}
           placeholder={`Tệp lớn hơn ${MAX_MB}MB? Dán link Google Drive / OneDrive`}
-          className="h-9 min-w-48 flex-1 rounded-lg bg-card px-3 text-sm outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-9 min-w-0 flex-1 basis-48 rounded-lg bg-card px-3 text-sm outline-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-ring"
         />
         <button type="button" onClick={addLink} disabled={!link.trim()} className="h-9 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 disabled:opacity-50">
           Thêm link
@@ -212,7 +290,6 @@ export function UploadSection({
         {files.map((f) => {
           const sizeKey = /^A[0-4]\b/.exec(f.nativeSize)?.[0];
           const recognized = f.nativeSize !== "Đang chờ nhận diện";
-          const total = f.pages * f.config.copies;
           return (
             <li
               key={f.id}
@@ -220,7 +297,7 @@ export function UploadSection({
             >
               <div
                 className={cn(
-                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg bg-linear-to-br shadow-md ring-1 ring-black/5 transition-transform group-hover:-rotate-3 group-hover:scale-105",
+                  "relative grid shrink-0 place-items-center self-center justify-self-center rounded-lg ring-1 ring-black/5",
                   (sizeKey && paperBox[sizeKey]) || paperBox.A4,
                   kindStyle[f.kind],
                 )}
@@ -253,6 +330,9 @@ export function UploadSection({
                   )}
                   <li className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium text-muted-foreground">{f.link ? <><Link2 className="size-3.5" />Link</> : <><HardDrive className="size-3.5" />{f.sizeMb} MB</>}</li>
                 </ul>
+                {f.pageNote && (
+                  <p className="mt-1.5 text-xs text-amber-800">{f.pageNote}</p>
+                )}
                 <div className="mt-3 flex items-center gap-1.5">
                   {f.previewUrl ? (
                     <a href={f.previewUrl} target="_blank" rel="noreferrer" title="Xem trước" aria-label={`Xem trước ${f.name}`} className={iconBtn}>
@@ -272,43 +352,44 @@ export function UploadSection({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56">
-                <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  Số trang
-                  <input
-                    type="number"
-                    min={1}
-                    value={f.pages}
-                    onChange={(e) =>
-                      onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Number(e.target.value) || 1) } : x)))
-                    }
-                    className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                </label>
-                <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  <span id={`copies-${f.id}`}>Số bản</span>
-                  <div role="group" aria-labelledby={`copies-${f.id}`} className="flex h-9 items-center rounded-lg bg-card shadow-sm">
-                    <button type="button" aria-label={`Giảm số bản ${f.name}`} onClick={() => setCopies(f.id, f.config.copies - 1)}
-                      className="grid h-full w-8 place-items-center rounded-l-lg text-foreground hover:bg-primary/10">
-                      <Minus className="size-3.5" />
-                    </button>
+              <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56 [&>*:only-child]:col-span-2">
+                {f.filePages ? (
+                  <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    Số trang
+                    <span className="grid h-9 place-items-center rounded-lg bg-card text-sm font-semibold text-foreground tabular-nums shadow-sm normal-case" title="Đọc từ tệp">
+                      {f.pages === f.filePages ? f.filePages : `${f.pages}/${f.filePages}`}
+                    </span>
+                  </div>
+                ) : (
+                  <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    Số trang (ước tính)
                     <input
                       type="number"
                       min={1}
-                      aria-label={`Số bản ${f.name}`}
-                      value={f.config.copies}
-                      onChange={(e) => setCopies(f.id, Number(e.target.value))}
-                      className="h-full min-w-0 flex-1 bg-transparent text-center text-sm font-semibold text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                      value={f.pages}
+                      onChange={(e) =>
+                        onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Number(e.target.value) || 1) } : x)))
+                      }
+                      className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
-                    <button type="button" aria-label={`Tăng số bản ${f.name}`} onClick={() => setCopies(f.id, f.config.copies + 1)}
-                      className="grid h-full w-8 place-items-center rounded-r-lg text-foreground hover:bg-primary/10">
-                      <Plus className="size-3.5" />
-                    </button>
-                  </div>
-                </div>
-                <p className="col-span-2 text-center text-xs font-medium text-muted-foreground">
-                  = <b className="text-primary">{total.toLocaleString("vi-VN")}</b> lượt in
-                </p>
+                  </label>
+                )}
+                {f.filePages && f.filePages > 1 && (
+                  <label className="col-span-2 flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    In trang
+                    <input
+                      value={f.range ?? ""}
+                      placeholder={`Tất cả (vd: 2-5, 8)`}
+                      onChange={(e) => {
+                        const range = e.target.value;
+                        const n = range.trim() ? countRange(range, f.filePages) : f.filePages;
+                        onChange(files.map((x) => (x.id === f.id ? { ...x, range, pages: n ?? x.pages } : x)));
+                      }}
+                      aria-invalid={!!f.range?.trim() && countRange(f.range, f.filePages) === null}
+                      className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-medium text-foreground normal-case shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:ring-2 aria-invalid:ring-red-500"
+                    />
+                  </label>
+                )}
               </div>
             </li>
           );
@@ -321,8 +402,8 @@ export function UploadSection({
       </ul>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => addRef.current?.click()}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <button type="button" disabled={!!busy} onClick={() => addRef.current?.click()}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50">
           <Plus className="size-4" />
           Thêm tệp tài liệu khác
         </button>

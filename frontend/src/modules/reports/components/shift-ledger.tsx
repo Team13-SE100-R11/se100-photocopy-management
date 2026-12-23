@@ -34,7 +34,6 @@ export function ShiftLedger({
             <ClipboardCheck className="size-5 text-primary" />
             Sổ chốt ca
           </h2>
-          <p className="text-sm text-muted-foreground">Tiền mặt phải có so với tiền nhân viên đếm được cuối mỗi ca.</p>
         </div>
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold", pending ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700")}>
           {pending ? <AlertTriangle className="size-3.5" /> : <CheckCircle2 className="size-3.5" />}

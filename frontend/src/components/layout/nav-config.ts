@@ -2,6 +2,7 @@ import {
   ClipboardList,
   Coins,
   CalendarCog,
+  ChartColumn,
   FileCheck2,
   Headset,
   LayoutDashboard,
@@ -36,7 +37,7 @@ const navs: Record<StaffRole, NavGroup[]> = {
     {
       title: "Vận hành",
       items: [
-        { href: "/admin", label: "Tổng quan & Báo cáo", icon: LayoutDashboard },
+        { href: "/admin", label: "Tổng quan", icon: LayoutDashboard },
         { href: "/admin/orders", label: "Tiếp nhận & Lập đơn", icon: ClipboardList },
         { href: "/admin/printing", label: "Hàng đợi & Máy in", icon: Printer },
         { href: "/admin/customers", label: "Khách hàng", icon: Users },
@@ -46,6 +47,7 @@ const navs: Record<StaffRole, NavGroup[]> = {
     {
       title: "Tài chính & kho",
       items: [
+        { href: "/admin/reports", label: "Báo cáo", icon: ChartColumn },
         { href: "/admin/inventory", label: "Kho vật tư & Thanh toán", icon: Package },
         { href: "/admin/billing", label: "Hoàn tiền & Hóa đơn", icon: ReceiptText },
         { href: "/admin/reconcile", label: "Đối chiếu & Chốt kỳ", icon: Scale },

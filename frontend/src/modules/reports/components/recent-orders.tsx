@@ -19,7 +19,7 @@ const paymentCls: Record<PaymentState, string> = {
 };
 
 const sourceLabel: Record<OrderSource, string> = {
-  remote: "Từ xa",
+  remote: "Online",
   counter: "Tại quầy",
 };
 
@@ -40,10 +40,10 @@ export function RecentOrders({ orders }: { orders: RecentOrder[] }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">
-            Đơn hàng gần đây & Cảnh báo vận hành
+            Đơn gần đây
           </h2>
           <p className="text-sm text-muted-foreground">
-            Theo dõi tiến độ xử lý tại quầy và đơn đặt từ xa
+            
           </p>
         </div>
         <div role="tablist" className="flex flex-wrap gap-1.5">

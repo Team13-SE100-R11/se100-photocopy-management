@@ -15,7 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { cannotPrint } from "../services/queue-mock";
 import { dueInfo } from "../services";
+import { OrderItems } from "@/modules/orders/components/order-items";
 import { cn } from "@/lib/utils";
 import type { FinishingKind, PrinterUnit, QueueJob } from "../dto";
 
@@ -33,6 +35,7 @@ export function JobCard({
   availablePrinters,
   onPush,
   onFinishPrint,
+  onRecordProgress,
   onPassKcs,
   onHandoff,
 }: {
@@ -41,10 +44,13 @@ export function JobCard({
   availablePrinters: PrinterUnit[];
   onPush: (printerId: string) => void;
   onFinishPrint: () => void;
+  onRecordProgress: (completed: number, wasted: number) => void;
   onPassKcs: () => void;
   onHandoff: () => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const [completedBatch, setCompletedBatch] = useState("");
+  const [wastedBatch, setWastedBatch] = useState("0");
   const pct = job.total ? Math.round(((job.printed ?? 0) / job.total) * 100) : 0;
 
   return (
@@ -68,7 +74,7 @@ export function JobCard({
             </span>
           ) : (
             <span className={cn(tag, "bg-primary/10 text-primary")}>
-              {job.source === "remote" ? "Từ xa" : "Tại quầy"}
+              {job.source === "remote" ? "Online" : "Tại quầy"}
             </span>
           )}
         </div>
@@ -76,7 +82,7 @@ export function JobCard({
 
       <h3 className="mt-2 leading-snug font-semibold">{job.title}</h3>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-        {job.reprint && <span className={cn(tag, "bg-violet-100 text-violet-700")}>In lại • Ưu tiên đầu hàng đợi</span>}
+        {job.reprint && <span className={cn(tag, "bg-orange-100 text-orange-800")}>In lại • Ưu tiên đầu hàng đợi</span>}
         {(() => {
           const d = dueInfo(job);
           return (
@@ -89,26 +95,35 @@ export function JobCard({
           );
         })()}
       </p>
+      {job.reprintReason && <p className="mt-1 text-xs text-muted-foreground">Lý do in lại: {job.reprintReason}</p>}
 
       {job.status === "waiting" && (
         <>
-          <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <FileText className="size-4" />
-              {job.quantityLabel}
-            </li>
-            <li className="flex items-center gap-2">
-              <ImageIcon className="size-4" />
-              {job.paperLabel}
-            </li>
-          </ul>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">Khách: {job.customer}</span>
+          {/* Thẻ chỉ hiện mã, hạn và mức gấp; số trang, giấy, khách xem khi mở Chi tiết */}
+          <div className="mt-3 flex items-start justify-between gap-2">
+            <details className="group min-w-0 flex-1 text-sm">
+              <summary className="cursor-pointer list-none py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+                <span className="group-open:hidden">{job.items && job.items.length > 1 ? `${job.items.length} tài liệu` : "Chi tiết"} ▾</span>
+                <span className="hidden group-open:inline">Thu gọn ▴</span>
+              </summary>
+              {job.items?.length ? (
+                <div className="space-y-2">
+                  <OrderItems items={job.items} />
+                  <p className="text-xs text-muted-foreground">Khách: {job.customer}</p>
+                </div>
+              ) : (
+              <ul className="space-y-1 text-muted-foreground">
+                <li className="flex items-center gap-2"><FileText className="size-4 shrink-0" />{job.quantityLabel}</li>
+                <li className="flex items-center gap-2"><ImageIcon className="size-4 shrink-0" />{job.paperLabel}</li>
+                <li className="text-xs">Khách: {job.customer}</li>
+              </ul>
+              )}
+            </details>
             <button
               type="button"
               aria-expanded={picking}
               onClick={() => setPicking((v) => !v)}
-              className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="shrink-0 rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               Đẩy vào máy
             </button>
@@ -119,15 +134,16 @@ export function JobCard({
                 <li key={p.id}>
                   <button
                     type="button"
+                    disabled={!!cannotPrint(job, p)}
                     onClick={() => {
                       setPicking(false);
                       onPush(p.id);
                     }}
-                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-card"
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-card disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <span>{p.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {p.state === "idle" ? "Rảnh" : "Đang chạy"}
+                      {cannotPrint(job, p) ?? (p.state === "idle" ? "Rảnh" : "Đang chạy")}
                     </span>
                   </button>
                 </li>
@@ -144,6 +160,7 @@ export function JobCard({
 
       {job.status === "printing" && (
         <>
+          {job.items && job.items.length > 0 && <div className="mt-3"><OrderItems items={job.items} /></div>}
           <div className="mt-3 flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm">
             <Printer className="size-4 text-primary" />
             {printerName}
@@ -165,12 +182,34 @@ export function JobCard({
           >
             <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="text-xs font-medium text-muted-foreground">Bản đạt vừa in
+              <input type="number" min={1} step={1} inputMode="numeric" value={completedBatch} onChange={(event) => setCompletedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+            <label className="text-xs font-medium text-muted-foreground">Bản hỏng
+              <input type="number" min={0} step={1} inputMode="numeric" value={wastedBatch} onChange={(event) => setWastedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+            </label>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">Tổng bản hỏng: {(job.wasted ?? 0).toLocaleString("vi-VN")}</p>
           <button
             type="button"
-            onClick={onFinishPrint}
-            className="mt-3 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            disabled={!Number.isInteger(Number(completedBatch)) || Number(completedBatch) < 1 || !Number.isInteger(Number(wastedBatch)) || Number(wastedBatch) < 0 || (job.printed ?? 0) + Number(completedBatch) > (job.total ?? 0)}
+            onClick={() => {
+              onRecordProgress(Number(completedBatch), Number(wastedBatch));
+              setCompletedBatch("");
+              setWastedBatch("0");
+            }}
+            className="mt-2 h-9 w-full rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-50"
           >
-            Hoàn tất in →
+            Lưu sản lượng
+          </button>
+          <button
+            type="button"
+            disabled={(job.printed ?? 0) < (job.total ?? 0)}
+            onClick={onFinishPrint}
+            className="mt-3 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+          >
+            {(job.printed ?? 0) < (job.total ?? 0) ? `Còn ${((job.total ?? 0) - (job.printed ?? 0)).toLocaleString("vi-VN")} bản cần in` : "Hoàn tất in →"}
           </button>
         </>
       )}

@@ -1,8 +1,6 @@
 "use client";
 
-import { Coins, LogIn, User, UserRound } from "lucide-react";
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { UserRound } from "lucide-react";
 import { IntakeSection } from "../intake-section";
 
 export interface BuyerAccount {
@@ -14,11 +12,10 @@ export interface BuyerAccount {
 const field =
   "h-10 w-full rounded-lg bg-primary/5 px-3 text-sm outline-none ring-1 ring-transparent focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Khách chọn đặt bằng tài khoản (được tích điểm) hoặc tiếp tục với tư cách khách vãng lai (nhập họ tên, số điện thoại). */
+/** Đã đăng nhập: hiện tài khoản. Chưa đăng nhập: nhập họ tên, số điện thoại. */
 export function BuyerSection({
   account,
   asGuest,
-  onAsGuest,
   name,
   onName,
   phone,
@@ -27,64 +24,33 @@ export function BuyerSection({
   /** Tài khoản đang đăng nhập; null nếu chưa đăng nhập */
   account: BuyerAccount | null;
   asGuest: boolean;
-  onAsGuest: (v: boolean) => void;
   name: string;
   onName: (v: string) => void;
   phone: string;
   onPhone: (v: string) => void;
 }) {
-  const option = (on: boolean) =>
-    cn(
-      "flex cursor-pointer items-start gap-3 rounded-xl p-3.5 ring-1 transition-all has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-      on ? "bg-primary/10 ring-2 ring-primary" : "bg-muted/50 ring-foreground/8 hover:bg-primary/5",
-    );
-
   return (
     <IntakeSection step="1" title="Người đặt" subtitle="">
-      <div role="radiogroup" aria-label="Người đặt" className="grid gap-3 md:grid-cols-2">
-        <label className={cn(option(!asGuest), !account && "opacity-80")}>
-          <input type="radio" name="buyer" checked={!asGuest} disabled={!account} onChange={() => onAsGuest(false)} className="sr-only" />
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-primary to-violet-500 text-primary-foreground shadow-sm">
+      {account && !asGuest && (
+        <div className="flex items-center gap-3 rounded-xl bg-primary/5 p-3.5 ring-1 ring-foreground/8">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <UserRound className="size-5" />
           </span>
           <span className="min-w-0 text-sm">
-            {account ? (
-              <>
-                <span className="block font-semibold">{account.name}</span>
-                <span className="block text-xs text-muted-foreground">{account.company ?? "Tài khoản khách hàng"}</span>
-              </>
-            ) : (
-              <>
-                <span className="block font-semibold">Đăng nhập tài khoản</span>
-                <span className="block text-xs text-muted-foreground">Xem lại lịch sử đơn</span>
-                <Link href="/login?next=/order" className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
-                  <LogIn className="size-3.5" />
-                  Đăng nhập ngay
-                </Link>
-              </>
-            )}
+            <span className="block font-semibold">{account.name}</span>
+            <span className="block text-xs text-muted-foreground">{account.company ?? "Tài khoản khách hàng"}</span>
           </span>
-        </label>
-        <label className={option(asGuest)}>
-          <input type="radio" name="buyer" checked={asGuest} onChange={() => onAsGuest(true)} className="sr-only" />
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-primary shadow-sm">
-            <User className="size-5" />
-          </span>
-          <span className="min-w-0 text-sm">
-            <span className="block font-semibold">Khách vãng lai</span>
-            <span className="block text-xs text-muted-foreground">Chỉ cần họ tên, số điện thoại</span>
-          </span>
-        </label>
-      </div>
+        </div>
+      )}
 
       {asGuest && (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="guest-name" className="mb-1.5 block text-sm font-medium">Họ tên</label>
+            <label htmlFor="guest-name" className="mb-1.5 block text-sm font-medium">Họ tên <span className="text-red-600">*</span></label>
             <input id="guest-name" value={name} onChange={(e) => onName(e.target.value)} autoComplete="name" placeholder="Nguyễn Văn A" className={field} />
           </div>
           <div>
-            <label htmlFor="guest-phone" className="mb-1.5 block text-sm font-medium">Số điện thoại</label>
+            <label htmlFor="guest-phone" className="mb-1.5 block text-sm font-medium">Số điện thoại <span className="text-red-600">*</span></label>
             <input id="guest-phone" value={phone} onChange={(e) => onPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" className={field} />
           </div>
         </div>

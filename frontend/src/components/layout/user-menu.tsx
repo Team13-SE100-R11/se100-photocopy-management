@@ -110,7 +110,7 @@ export function UserMenu({
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-primary/5"
               >
                 <Home className="size-4 text-muted-foreground" />
-                Trang chọn khu vực
+                Trang chủ
               </Link>
             </nav>
           )}

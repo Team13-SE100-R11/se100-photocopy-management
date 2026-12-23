@@ -26,10 +26,49 @@ export interface CareRequest {
 }
 
 const KEY = "printflow.care-requests";
+const STAFF_KEY = "printflow.staff-care-requests";
 const listeners = new Set<() => void>();
 let cacheRaw: string | null = null;
 let cacheVal: CareRequest[] = [];
 const EMPTY: CareRequest[] = [];
+let staffCacheRaw: string | null = null;
+let staffCacheVal: CareRequest[] = EMPTY;
+
+export function getStaffRequests(): CareRequest[] {
+  try {
+    const raw = localStorage.getItem(STAFF_KEY);
+    if (raw === staffCacheRaw) return staffCacheVal;
+    staffCacheRaw = raw;
+    const value: unknown = raw ? JSON.parse(raw) : [];
+    staffCacheVal = Array.isArray(value) ? value as CareRequest[] : EMPTY;
+    return staffCacheVal;
+  } catch {
+    return EMPTY;
+  }
+}
+
+export function loadStaffRequests(fallback: CareRequest[]): CareRequest[] {
+  try {
+    const raw = localStorage.getItem(STAFF_KEY);
+    if (!raw) return fallback;
+    const value = JSON.parse(raw);
+    return Array.isArray(value) ? value as CareRequest[] : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveStaffRequests(requests: CareRequest[]) {
+  const raw = JSON.stringify(requests.slice(0, 100));
+  try {
+    localStorage.setItem(STAFF_KEY, raw);
+  } catch {
+    // Keep in-memory work usable when storage is unavailable.
+  }
+  staffCacheRaw = raw;
+  staffCacheVal = requests.slice(0, 100);
+  listeners.forEach((listener) => listener());
+}
 
 export function getWebRequests(): CareRequest[] {
   try {

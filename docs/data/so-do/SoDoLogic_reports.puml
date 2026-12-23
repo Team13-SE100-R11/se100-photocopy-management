@@ -1,0 +1,118 @@
+@startuml
+skinparam defaultFontName "Times New Roman"
+skinparam defaultFontSize 12
+skinparam shadowing false
+skinparam dpi 130
+hide circle
+skinparam linetype ortho
+!pragma layout smetana
+skinparam class {
+ BackgroundColor #EFEBE9
+ BorderColor #2F4858
+}
+entity business_policies {
+  {field} *id : uuid <<PK>>
+  {field} code : varchar(30) 
+  {field} status : varchar(20) 
+  {field} effective_from : timestamptz 
+  {field} effective_to : timestamptz 
+  {field} reason : text 
+  {field} based_on_id : uuid <<FK>>
+  {field} issued_by : uuid <<FK>>
+  {field} issued_at : timestamptz 
+  {field} created_at : timestamptz 
+}
+entity policy_rules {
+  {field} *id : uuid <<PK>>
+  {field} policy_id : uuid <<FK>>
+  {field} rule_key : varchar(60) 
+  {field} value_type : varchar(10) 
+  {field} value : numeric(14,2) 
+  {field} unit : varchar(20) 
+  {field} description : text 
+}
+entity policy_applications {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} policy_id : uuid <<FK>>
+  {field} case_type : varchar(20) 
+  {field} event_key : varchar(100) 
+  {field} printed_qty : integer 
+  {field} base_amount : numeric(12,0) 
+  {field} fee_amount : numeric(12,0) 
+  {field} refund_amount : numeric(12,0) 
+  {field} due_amount : numeric(12,0) 
+  {field} is_exception : boolean 
+  {field} exception_reason : text 
+  {field} status : varchar(20) 
+  {field} confirmed_by : uuid <<FK>>
+  {field} confirmed_at : timestamptz 
+  {field} created_at : timestamptz 
+}
+entity restricted_materials {
+  {field} *id : uuid <<PK>>
+  {field} title : varchar(255) 
+  {field} keywords : text[] 
+  {field} restriction : varchar(20) 
+  {field} max_ratio : numeric(5,2) 
+  {field} note : text 
+  {field} is_active : boolean 
+  {field} created_by : uuid <<FK>>
+  {field} created_at : timestamptz 
+}
+entity copyright_reviews {
+  {field} *id : uuid <<PK>>
+  {field} order_id : uuid <<FK>>
+  {field} file_id : uuid <<FK>>
+  {field} material_id : uuid <<FK>>
+  {field} source_type : varchar(20) 
+  {field} requested_pages : integer 
+  {field} total_pages : integer 
+  {field} ratio : numeric(5,2) 
+  {field} license_ref : varchar(100) 
+  {field} result : varchar(20) 
+  {field} reviewed_by : uuid <<FK>>
+  {field} reviewed_at : timestamptz 
+  {field} approved_by : uuid <<FK>>
+  {field} approved_at : timestamptz 
+  {field} note : text 
+}
+entity report_snapshots {
+  {field} *id : uuid <<PK>>
+  {field} report_type : varchar(20) 
+  {field} period_from : date 
+  {field} period_to : date 
+  {field} filters : jsonb 
+  {field} status : varchar(20) 
+  {field} adjusts_snapshot_id : uuid <<FK>>
+  {field} closed_by : uuid <<FK>>
+  {field} closed_at : timestamptz 
+}
+entity report_items {
+  {field} *id : uuid <<PK>>
+  {field} snapshot_id : uuid <<FK>>
+  {field} metric_code : varchar(50) 
+  {field} dimension : varchar(100) 
+  {field} value : numeric(14,2) 
+  {field} unit : varchar(20) 
+  {field} note : text 
+}
+entity accounts #FFFFFF
+entity print_files #FFFFFF
+entity print_orders #FFFFFF
+business_policies ||--o{ business_policies : based_on_id
+accounts ||--o{ business_policies : issued_by
+business_policies ||--o{ policy_rules : policy_id
+print_orders ||--o{ policy_applications : order_id
+business_policies ||--o{ policy_applications : policy_id
+accounts ||--o{ policy_applications : confirmed_by
+accounts ||--o{ restricted_materials : created_by
+print_orders ||--o{ copyright_reviews : order_id
+print_files ||--o{ copyright_reviews : file_id
+restricted_materials ||--o{ copyright_reviews : material_id
+accounts ||--o{ copyright_reviews : reviewed_by
+accounts ||--o{ copyright_reviews : approved_by
+report_snapshots ||--o{ report_snapshots : adjusts_snapshot_id
+accounts ||--o{ report_snapshots : closed_by
+report_snapshots ||--o{ report_items : snapshot_id
+@enduml

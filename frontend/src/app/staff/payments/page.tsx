@@ -6,5 +6,5 @@ export const metadata: Metadata = {
 };
 
 export default function StaffPaymentsPage() {
-  return <InventoryWorkspace view="payments" />;
+  return <InventoryWorkspace view="payments" role="staff" />;
 }
