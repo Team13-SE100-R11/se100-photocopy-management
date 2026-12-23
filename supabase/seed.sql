@@ -90,24 +90,24 @@ on conflict (id) do nothing;
 -- -----------------------------------------------------------------------------
 insert into public.print_orders
   (id, order_code, customer_id, created_by, channel, status, is_priority, total_amount, due_at, note,
-   cancelled_at, completed_at, delivered_at, created_at)
+   cancelled_at, completed_at, delivered_at, created_at, cancel_reason)
 values
   ('55555555-5555-4555-8555-000000000001', 'DH-261222-001', '33333333-3333-4333-8333-000000000001', null,
-   'online',  'pending',   false,  45000, now() + interval '1 day',   'Đơn mới chờ báo giá', null, null, null, now() - interval '30 minutes'),
+   'online',  'pending',   false,  45000, now() + interval '1 day',   'Đơn mới chờ báo giá', null, null, null, now() - interval '30 minutes', null),
   ('55555555-5555-4555-8555-000000000002', 'DH-261222-002', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
-   'counter', 'quoted',    false, 120000, now() + interval '1 day',   'Đã báo giá, chờ khách xác nhận', null, null, null, now() - interval '2 hours'),
+   'counter', 'quoted',    false, 120000, now() + interval '1 day',   'Đã báo giá, chờ khách xác nhận', null, null, null, now() - interval '2 hours', null),
   ('55555555-5555-4555-8555-000000000003', 'DH-261222-003', '33333333-3333-4333-8333-000000000001', null,
-   'online',  'confirmed', false, 250000, now() + interval '2 days',  'Đã xác nhận và cọc 50%', null, null, null, now() - interval '5 hours'),
+   'online',  'confirmed', false, 250000, now() + interval '2 days',  'Đã xác nhận và cọc 50%', null, null, null, now() - interval '5 hours', null),
   ('55555555-5555-4555-8555-000000000004', 'DH-261222-004', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000002',
-   'counter', 'queued',    false,  80000, now() + interval '6 hours', 'Trong hàng đợi', null, null, null, now() - interval '3 hours'),
+   'counter', 'queued',    false,  80000, now() + interval '6 hours', 'Trong hàng đợi', null, null, null, now() - interval '3 hours', null),
   ('55555555-5555-4555-8555-000000000005', 'DH-261222-005', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000003',
-   'counter', 'printing',  true,  300000, now() + interval '3 hours', 'Đơn in lại, ưu tiên', null, null, null, now() - interval '1 day'),
+   'counter', 'printing',  true,  300000, now() + interval '3 hours', 'Đơn in lại, ưu tiên', null, null, null, now() - interval '1 day', null),
   ('55555555-5555-4555-8555-000000000006', 'DH-261222-006', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
-   'counter', 'completed', false,  60000, now() - interval '1 hour',  'Đã in xong, chờ khách nhận', null, now() - interval '2 hours', null, now() - interval '1 day'),
+   'counter', 'completed', false,  60000, now() - interval '1 hour',  'Đã in xong, chờ khách nhận', null, now() - interval '2 hours', null, now() - interval '1 day', null),
   ('55555555-5555-4555-8555-000000000007', 'DH-261222-007', '33333333-3333-4333-8333-000000000001', null,
-   'online',  'delivered', false,  95000, now() - interval '2 days',  'Đã giao', null, now() - interval '3 days', now() - interval '2 days', now() - interval '4 days'),
+   'online',  'delivered', false,  95000, now() - interval '2 days',  'Đã giao', null, now() - interval '3 days', now() - interval '2 days', now() - interval '4 days', null),
   ('55555555-5555-4555-8555-000000000008', 'DH-261222-008', '33333333-3333-4333-8333-000000000004', null,
-   'online',  'cancelled', false,  70000, now() + interval '1 day',   'Khách hủy đơn', now() - interval '1 hour', null, null, now() - interval '1 day')
+   'online',  'cancelled', false,  70000, now() + interval '1 day',   'Khách hủy đơn', now() - interval '1 hour', null, null, now() - interval '1 day', 'Khách đổi ý trước khi in')
 on conflict (id) do nothing;
 
 -- =============================================================================

@@ -12,7 +12,6 @@ import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { getClaims, getServerClaims, subscribeClaims, createQualityClaim, updateQualityClaim, type ClaimCause, type ClaimResolution, type QualityClaim } from "@/modules/accounts/services/claims-store";
 import { trackedOrders, createReprintOrder, type TrackedOrder } from "@/modules/orders/services";
-import { isLive } from "@/lib/mock-config";
 import { createStaffQualityClaim, decideQualityClaim, listDeliveredOrdersForStaff, listQualityClaimsForStaff, setQualityClaimCause } from "@/modules/accounts/claim-actions";
 
 type Role = "admin" | "staff";
