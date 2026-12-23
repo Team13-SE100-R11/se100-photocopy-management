@@ -3,6 +3,7 @@ import {
   Banknote,
   CheckCircle2,
   Printer,
+  TrendingDown,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -33,7 +34,7 @@ function KpiCard({
   value: string;
   suffix?: string;
   badge?: ReactNode;
-  progress: number;
+  progress?: number;
   barClass: string;
   footer: string;
   footerClass?: string;
@@ -60,12 +61,14 @@ function KpiCard({
         )}
         {badge}
       </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-        <div
-          className={cn("h-full rounded-full transition-[width] duration-1000", barClass)}
-          style={{ width: `${Math.min(100, progress)}%` }}
-        />
-      </div>
+      {progress !== undefined && (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className={cn("h-full rounded-full transition-[width] duration-1000", barClass)}
+            style={{ width: `${Math.min(100, progress)}%` }}
+          />
+        </div>
+      )}
       <p className={cn("mt-3 text-sm text-muted-foreground", footerClass)}>
         {footer}
       </p>
@@ -74,7 +77,9 @@ function KpiCard({
 }
 
 export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
-  const donePct = (kpi.ordersDone / kpi.ordersTotal) * 100;
+  const pct = (a: number, b: number) => (b > 0 ? Math.max(0, (a / b) * 100) : 0);
+  const donePct = pct(kpi.ordersDone, kpi.ordersTotal);
+  const growth = kpi.revenueGrowthPct;
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
@@ -84,13 +89,16 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
         iconClass="bg-primary/10 text-primary"
         value={formatVnd(kpi.revenueToday)}
         badge={
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-            <TrendingUp className="size-3" />+{formatPct(kpi.revenueGrowthPct)}
-          </span>
+          growth !== null && (
+            <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", growth >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-red-50 text-red-600")}>
+              {growth >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
+              {growth >= 0 ? "+" : "−"}{formatPct(Math.abs(growth))}
+            </span>
+          )
         }
-        progress={(kpi.revenueToday / kpi.revenueTarget) * 100}
+        progress={pct(kpi.revenueToday, kpi.revenueTarget)}
         barClass="bg-primary"
-        footer={`Mục tiêu ngày: ${formatVnd(kpi.revenueTarget)}`}
+        footer={`${kpi.revenueTargetLabel ?? "Mục tiêu ngày"}: ${formatVnd(kpi.revenueTarget)}`}
       />
       <KpiCard
         href="/admin/printing"
@@ -123,10 +131,10 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
             </span>
           )
         }
-        progress={(kpi.printersActive / kpi.printersTotal) * 100}
+        progress={pct(kpi.printersActive, kpi.printersTotal)}
         barClass="bg-emerald-700"
-        footer={kpi.printerAlertText}
-        footerClass="text-red-600"
+        footer={kpi.printerAlertText || "Không có máy gặp sự cố"}
+        footerClass={kpi.printerAlerts > 0 ? "text-red-600" : undefined}
       />
       <KpiCard
         href="/admin/billing"
@@ -139,7 +147,6 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
             {kpi.debtCustomers} khách
           </span>
         }
-        progress={30}
         barClass="bg-primary"
         footer={`${kpi.debtOverdueOrders} đơn thanh toán một phần, chưa nhận hàng`}
       />

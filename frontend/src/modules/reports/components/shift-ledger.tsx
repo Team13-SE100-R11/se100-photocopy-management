@@ -103,6 +103,11 @@ export function ShiftLedger({
                 </tr>
               );
             })}
+            {shifts.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">Chưa có ca nào được chốt trong kỳ này.</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

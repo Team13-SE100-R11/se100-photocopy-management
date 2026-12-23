@@ -5,13 +5,17 @@
 ## Sơ đồ màn hình
 
 ```
-/                         Chọn khu vực (bản xem trước, khi chưa bật đăng nhập)
-/login                    Đăng nhập (chỉ khi bật AUTH_ENABLED)
+/                         Chuyển đến /order
+/login                    Đăng nhập
+/register                 Đăng ký tài khoản khách hàng
+/forgot-password          Quên mật khẩu
+/reset-password           Đặt lại mật khẩu
 
 /order                    Khu vực khách hàng (mở cho khách vãng lai)
 ├─ /order                 Đặt in & báo giá tức thì
 ├─ /order/tracking        Theo dõi đơn (mã đơn + số điện thoại)
 ├─ /order/pricing         Bảng giá dịch vụ
+├─ /order/account         Hồ sơ khách hàng
 └─ /order/support         Hỗ trợ: câu hỏi thường gặp, gửi yêu cầu hỗ trợ
 
 /staff                    Khu vực nhân viên
@@ -26,7 +30,8 @@
 └─ /staff/compliance      Kiểm tra bản quyền & khiếu nại
 
 /admin                    Khu vực quản trị (có đủ mục của nhân viên, thêm các mục dưới)
-├─ /admin                 Tổng quan & báo cáo
+├─ /admin                 Tổng quan
+├─ /admin/reports         Báo cáo, xuất Excel và PDF
 ├─ /admin/inventory       Kho vật tư & thanh toán
 ├─ /admin/reconcile       Đối chiếu kho & chốt kỳ báo cáo
 ├─ /admin/pricing         Cấu hình bảng giá theo phiên bản

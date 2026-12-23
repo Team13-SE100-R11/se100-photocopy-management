@@ -13,6 +13,8 @@ export type DepositState = "unpaid" | "reported" | "confirmed";
 
 /** Một tài liệu trong đơn với cấu hình in riêng (bảng print_files + print_configs) */
 export interface OrderItem {
+  /** Mã tệp trong database, dùng để mở tệp */
+  fileId?: string;
   name: string;
   pages: number;
   /** Khoảng trang cần in; bỏ trống là in cả tệp */

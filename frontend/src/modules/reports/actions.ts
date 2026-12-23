@@ -3,8 +3,10 @@
 import { isLive } from "@/lib/mock-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import type { DashboardData, ShiftClosingInput, ShiftState } from "./dto";
 import type { ActionResult, DayStat } from "./dto/report";
 import { materialRepository } from "./repositories/material-repository";
+import { operationsRepository, type ReconcileState } from "./repositories/operations-repository";
 import { queryDays } from "./repositories/report-queries";
 import { reviewRepository, type ReviewInput } from "./repositories/review-repository";
 import { resultLabel, sourceLabel, type CopyrightReview } from "./services/copyright-review";
@@ -13,12 +15,19 @@ import { matchMaterial, validateMaterial, type MaterialMatch, type NewMaterial, 
 /** Lỗi có nội dung hiện được cho người dùng; lỗi khác chỉ ghi log ở server */
 class UserError extends Error {}
 
+/** Mã lỗi do hàm trong database chủ động báo, nội dung đã viết cho người dùng */
+const EXPECTED = ["23514", "42501", "P0002"];
+/** Thao tác gọi thẳng hàm database có kiểm tra nghiệp vụ */
+const raised = new Set(["closeShift", "resolveShift", "adjustStock", "closePeriod"]);
+
 async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
     if (!isLive("reports")) throw new UserError("Phân hệ báo cáo chưa bật kết nối Supabase.");
     return { ok: true, data: await fn() };
   } catch (e) {
     if (e instanceof UserError) return { ok: false, error: e.message };
+    const { code, message } = (e ?? {}) as { code?: string; message?: string };
+    if (code && EXPECTED.includes(code) && raised.has(name)) return { ok: false, error: `${message}.` };
     console.error(`[reports] ${name}`, e);
     return { ok: false, error: "Không kết nối được dữ liệu. Vui lòng thử lại." };
   }
@@ -94,9 +103,6 @@ export async function listReviewsAction(): Promise<ActionResult<CopyrightReview[
   return run("listReviews", async () => reviewRepository.list(await dbFor(["admin", "staff"])));
 }
 
-/** Mã lỗi do decide_copyright_review() chủ động báo, nội dung đã viết cho người dùng */
-const EXPECTED = ["23514", "42501", "P0002"];
-
 export async function decideReviewAction(v: ReviewInput): Promise<ActionResult> {
   return run("decideReview", async () => {
     const pages = v.totalPages;
@@ -115,5 +121,56 @@ export async function reportDaysAction(from: string, to: string): Promise<Action
     if (!isDay(from) || !isDay(to) || from > to) throw new UserError("Khoảng ngày không hợp lệ.");
     if (Date.parse(to) - Date.parse(from) > 366 * 86_400_000) throw new UserError("Chỉ xem được tối đa 1 năm mỗi lần.");
     return queryDays(await dbFor(["admin"]), from, to);
+  });
+}
+
+export async function dashboardAction(): Promise<ActionResult<DashboardData>> {
+  return run("dashboard", async () => operationsRepository.dashboard(await dbFor(["admin"])));
+}
+
+export async function shiftStateAction(): Promise<ActionResult<ShiftState>> {
+  return run("shiftState", async () => operationsRepository.shift(await dbFor(["admin", "staff"])));
+}
+
+const isMoney = (v: unknown) => typeof v === "number" && Number.isInteger(v) && Math.abs(v) < 1e12;
+
+export async function closeShiftAction(openedAt: string, v: ShiftClosingInput): Promise<ActionResult<string>> {
+  return run("closeShift", async () => {
+    if (typeof openedAt !== "string" || Number.isNaN(Date.parse(openedAt)) || !isMoney(v.openingFloat) || !isMoney(v.expectedCash) || !Array.isArray(v.stock) || v.stock.length > 200) {
+      throw new UserError("Dữ liệu chốt ca không hợp lệ.");
+    }
+    if (v.cashNote.length > 500 || v.stockNote.length > 500) throw new UserError("Lý do quá dài.");
+    return operationsRepository.closeShift(await dbFor(["admin", "staff"]), openedAt, v);
+  });
+}
+
+const isMonth = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(v);
+
+export async function reconcileAction(month: string): Promise<ActionResult<ReconcileState>> {
+  return run("reconcile", async () => {
+    if (!isMonth(month)) throw new UserError("Kỳ báo cáo không hợp lệ.");
+    return operationsRepository.reconcile(await dbFor(["admin"]), month);
+  });
+}
+
+export async function resolveShiftAction(code: string, reason: string): Promise<ActionResult> {
+  return run("resolveShift", async () => {
+    await operationsRepository.resolveShift(await dbFor(["admin"]), code, reason.slice(0, 500));
+    return null;
+  });
+}
+
+export async function adjustStockAction(closingCode: string, supplyCode: string, reason: string): Promise<ActionResult> {
+  return run("adjustStock", async () => {
+    await operationsRepository.adjustStock(await dbFor(["admin"]), closingCode, supplyCode, reason.slice(0, 500));
+    return null;
+  });
+}
+
+export async function closePeriodAction(month: string): Promise<ActionResult> {
+  return run("closePeriod", async () => {
+    if (!isMonth(month)) throw new UserError("Kỳ báo cáo không hợp lệ.");
+    await operationsRepository.closePeriod(await dbFor(["admin"]), month);
+    return null;
   });
 }

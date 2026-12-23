@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
+import { Notice } from "@/components/ui-kit";
 import { formatSignedVnd, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { closingStock, initialStock } from "@/modules/inventory/services";
-import type { ShiftInfo, ShiftPayment } from "../dto";
+import type { ShiftClosingInput, ShiftInfo, ShiftPayment, ShiftStockItem } from "../dto";
+import type { ActionResult } from "../dto/report";
 
 const DENOMS = [500_000, 200_000, 100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000];
 const num = (n: number) => n.toLocaleString("vi-VN");
@@ -27,8 +28,9 @@ const card = "rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8";
 const field =
   "h-10 w-full rounded-lg bg-muted px-3 text-right text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Chỉ đếm các vật tư chính (giấy và mực); vật tư phụ kiểm kê theo kỳ. */
-const countItems = initialStock.filter((i) => i.kind !== "supply");
+/** Số đếm có tối đa 2 chữ số lẻ, nhận cả dấu phẩy */
+const cleanQty = (v: string) => v.replace(",", ".").replace(/[^\d.]/g, "").slice(0, 9);
+const isQty = (v: string | undefined): v is string => /^\d+(\.\d{1,2})?$/.test(v ?? "");
 
 function Stat({ icon, label, value, tone, sub }: { icon: React.ReactNode; label: string; value: string; tone: string; sub?: string }) {
   return (
@@ -41,12 +43,29 @@ function Stat({ icon, label, value, tone, sub }: { icon: React.ReactNode; label:
   );
 }
 
-export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: ShiftPayment[] }) {
+export function ShiftClosing({
+  shift,
+  payments,
+  stock,
+  onClose,
+}: {
+  /** Chưa có mã khi ca lấy từ database: mã được cấp lúc chốt */
+  shift: Omit<ShiftInfo, "code"> & { code?: string };
+  payments: ShiftPayment[];
+  /** Chỉ đếm vật tư chính (giấy và mực); vật tư phụ kiểm kê theo kỳ */
+  stock: ShiftStockItem[];
+  /** Lưu phiếu chốt ca, trả về mã phiếu */
+  onClose: (v: ShiftClosingInput) => Promise<ActionResult<string>>;
+}) {
+  const [floatText, setFloatText] = useState(String(shift.openingFloat));
+  const openingFloat = Number(floatText) || 0;
   const [qty, setQty] = useState<Record<number, string>>({});
   const [stockCount, setStockCount] = useState<Record<string, string>>({});
   const [cashNote, setCashNote] = useState("");
   const [stockNote, setStockNote] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [closedCode, setClosedCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [confirmNode, ask] = useConfirm();
 
   const t = useMemo(() => {
@@ -57,18 +76,17 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
     const counter = sum((p) => p.channel === "counter" && !p.refund);
     const remote = sum((p) => p.channel === "remote" && !p.refund);
     const missingTxn = payments.filter((p) => p.method === "transfer" && !p.refund && !p.txnId);
-    return { cashIn, cashRefund, transfer, counter, remote, missingTxn, expected: shift.openingFloat + cashIn - cashRefund };
-  }, [payments, shift.openingFloat]);
+    return { cashIn, cashRefund, transfer, counter, remote, missingTxn, expected: openingFloat + cashIn - cashRefund };
+  }, [payments, openingFloat]);
 
   const counted = DENOMS.reduce((s, d) => s + d * (Number(qty[d]) || 0), 0);
   const cashEntered = Object.values(qty).some((v) => v !== "" && Number(v) > 0);
   const cashDiff = counted - t.expected;
 
-  const stockRows = countItems.map((i) => {
+  const stockRows = stock.map((i) => {
     const raw = stockCount[i.code];
-    const entered = raw !== undefined && raw !== "";
-    const system = closingStock(i);
-    return { item: i, system, entered, diff: entered ? Number(raw) - system : 0 };
+    const entered = isQty(raw);
+    return { item: i, system: i.system, entered, diff: entered ? Math.round((Number(raw) - i.system) * 100) / 100 : 0 };
   });
   const stockAllEntered = stockRows.every((r) => r.entered);
   const stockHasDiff = stockRows.some((r) => r.entered && r.diff !== 0);
@@ -79,7 +97,23 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
   if (!stockAllEntered) problems.push("Chưa nhập số đếm của tất cả vật tư.");
   if (stockHasDiff && stockNote.trim().length < 5) problems.push("Kho lệch, cần ghi rõ lý do.");
 
-  if (submitted) {
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    const r = await onClose({
+      openingFloat,
+      expectedCash: t.expected,
+      denominations: Object.fromEntries(DENOMS.filter((d) => Number(qty[d]) > 0).map((d) => [String(d), Number(qty[d])])),
+      cashNote: cashDiff !== 0 ? cashNote.trim() : "",
+      stock: stockRows.map((r) => ({ code: r.item.code, counted: Number(stockCount[r.item.code]) })),
+      stockNote: stockHasDiff ? stockNote.trim() : "",
+    }).catch(() => ({ ok: false as const, error: "Không kết nối được máy chủ. Vui lòng thử lại." }));
+    setBusy(false);
+    if (r.ok) setClosedCode(r.data);
+    else setError(r.error);
+  };
+
+  if (closedCode) {
     return (
       <section className={cn(card, "mx-auto max-w-2xl text-center")}>
         <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-primary text-white shadow-lg">
@@ -87,7 +121,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         </span>
         <h2 className="mt-4 text-2xl font-extrabold tracking-tight">Đã chốt ca và gửi Admin</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Phiếu <b className="font-mono text-foreground">#{shift.code}</b> • {shift.date} • {shift.window}
+          Phiếu <b className="font-mono text-foreground">#{closedCode}</b> • {shift.date} • {shift.window}
         </p>
         <dl className="mt-5 grid gap-3 text-left text-sm sm:grid-cols-3">
           <div className="rounded-xl bg-primary/5 p-3">
@@ -127,7 +161,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         }
       >
         <HeroChip icon={Store}>{shift.staff}</HeroChip>
-        <HeroChip icon={ReceiptText}>{shift.code}</HeroChip>
+        {shift.code && <HeroChip icon={ReceiptText}>{shift.code}</HeroChip>}
       </PageHero>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -164,8 +198,8 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
                 </tr>
               </thead>
               <tbody>
-                {payments.map((p) => (
-                  <tr key={p.code + p.time} className="border-b border-border/60 transition-colors last:border-0 hover:bg-primary/5">
+                {payments.map((p, i) => (
+                  <tr key={i} className="border-b border-border/60 transition-colors last:border-0 hover:bg-primary/5">
                     <td className="px-3 py-2.5 tabular-nums text-muted-foreground">{p.time}</td>
                     <td className="px-3 py-2.5">
                       <p className="font-mono text-xs font-medium">{p.code}</p>
@@ -198,7 +232,18 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
             Kiểm đếm tiền mặt
           </h2>
           <dl className="mt-3 space-y-1.5 rounded-xl bg-primary/5 p-3 text-sm">
-            <div className="flex justify-between"><dt>Tiền lẻ đầu ca</dt><dd className="tabular-nums">{formatVnd(shift.openingFloat)}</dd></div>
+            <div className="flex items-center justify-between gap-3">
+              <dt><label htmlFor="opening-float">Tiền lẻ đầu ca</label></dt>
+              <dd>
+                <input
+                  id="opening-float"
+                  inputMode="numeric"
+                  value={floatText && num(openingFloat)}
+                  onChange={(e) => setFloatText(e.target.value.replace(/\D/g, "").slice(0, 9))}
+                  className={cn(field, "h-8 w-32 bg-card tabular-nums")}
+                />
+              </dd>
+            </div>
             <div className="flex justify-between"><dt>+ Thu tiền mặt</dt><dd className="tabular-nums">{formatVnd(t.cashIn)}</dd></div>
             <div className="flex justify-between"><dt>− Hoàn tiền mặt</dt><dd className="tabular-nums">{formatVnd(t.cashRefund)}</dd></div>
             <div className="flex justify-between border-t border-border pt-1.5 font-bold"><dt>Phải có trong két</dt><dd className="tabular-nums text-primary">{formatVnd(t.expected)}</dd></div>
@@ -216,7 +261,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
                   inputMode="numeric"
                   value={qty[d] ?? ""}
                   placeholder="0"
-                  onChange={(e) => setQty((q) => ({ ...q, [d]: e.target.value.replace(/\D/g, "") }))}
+                  onChange={(e) => setQty((q) => ({ ...q, [d]: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
                   className={cn(field, "h-8")}
                 />
                 <span className="text-right tabular-nums text-muted-foreground">{num(d * (Number(qty[d]) || 0))}</span>
@@ -270,10 +315,10 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
                   <td className="px-3 py-2.5">
                     <input
                       aria-label={`Đếm thực tế ${item.name}`}
-                      inputMode="numeric"
+                      inputMode="decimal"
                       value={stockCount[item.code] ?? ""}
                       placeholder={String(system)}
-                      onChange={(e) => setStockCount((s) => ({ ...s, [item.code]: e.target.value.replace(/\D/g, "") }))}
+                      onChange={(e) => setStockCount((s) => ({ ...s, [item.code]: cleanQty(e.target.value) }))}
                       className={cn(field, "h-9")}
                     />
                   </td>
@@ -303,6 +348,8 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         )}
       </section>
 
+      {error && <Notice tone="error">{error}</Notice>}
+
       <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-lg ring-1 ring-foreground/8 lg:bottom-4">
         <ul className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
           {problems.length === 0 ? (
@@ -315,7 +362,7 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
         </ul>
         <button
           type="button"
-          disabled={problems.length > 0}
+          disabled={busy || problems.length > 0}
           onClick={() =>
             ask({
               title: "Chốt ca và gửi Admin?",
@@ -325,13 +372,13 @@ export function ShiftClosing({ shift, payments }: { shift: ShiftInfo; payments: 
                 "Sau khi chốt, không sửa được số liệu của ca này.",
               ],
               confirmLabel: "Chốt ca",
-              onConfirm: () => setSubmitted(true),
+              onConfirm: () => void submit(),
             })
           }
           className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
         >
           <Send className="size-5" />
-          Chốt ca và gửi Admin
+          {busy ? "Đang lưu…" : "Chốt ca và gửi Admin"}
         </button>
       </div>
     </div>

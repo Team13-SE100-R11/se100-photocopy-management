@@ -3,6 +3,8 @@ import { formatPct, formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PeriodRevenue } from "../dto";
 
+const avg = (revenue: number, orders: number) => formatVnd(orders ? Math.round(revenue / orders) : 0);
+
 function Bar({ label, value, total, tone, sub }: { label: string; value: number; total: number; tone: string; sub?: string }) {
   const pct = total ? (value / total) * 100 : 0;
   return (
@@ -44,8 +46,8 @@ export function RevenueBreakdown({ data }: { data: PeriodRevenue }) {
       <div className="mt-5 grid gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo kênh</h3>
-          <Bar label="Tại quầy" value={data.counterRevenue} total={gross} tone="bg-primary" sub={`${data.counterOrders} đơn • trung bình ${formatVnd(Math.round(data.counterRevenue / data.counterOrders))}/đơn`} />
-          <Bar label="Online" value={data.remoteRevenue} total={gross} tone="bg-brand-accent" sub={`${data.remoteOrders} đơn • trung bình ${formatVnd(Math.round(data.remoteRevenue / data.remoteOrders))}/đơn`} />
+          <Bar label="Tại quầy" value={data.counterRevenue} total={gross} tone="bg-primary" sub={`${data.counterOrders} đơn • trung bình ${avg(data.counterRevenue, data.counterOrders)}/đơn`} />
+          <Bar label="Online" value={data.remoteRevenue} total={gross} tone="bg-brand-accent" sub={`${data.remoteOrders} đơn • trung bình ${avg(data.remoteRevenue, data.remoteOrders)}/đơn`} />
         </div>
         <div className="space-y-4">
           <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Theo hình thức thu</h3>

@@ -33,9 +33,8 @@ flowchart TB
 
 | Phân hệ | `services` | `repositories` | `dto` | Ghi chú |
 | --- | --- | --- | --- | --- |
-| `accounts`, `orders`, `reports` | Có (một phần là mock) | Một phần | Có | Đã nối Supabase từng phần |
-| `delivery`, `production` | Dữ liệu mẫu/store | Chưa có | Có | Schema đã có (migration `20261221…`) |
-| `pricing`, `printers` | Dữ liệu mẫu | Chưa có | Có | Schema mới ở #14, #15 |
-| `inventory` | Dữ liệu mẫu | Chưa có | Có | Schema thiết kế ở `docs/data/inventory.md` |
+| `accounts`, `orders`, `inventory`, `reports` | Có | Có | Có | Đã nối Supabase, bật bằng `NEXT_PUBLIC_LIVE_MODULES` |
+| `delivery`, `production` | Có | Một phần | Có | Giao diện hàng đợi và giao hàng chưa gọi (#94, #96, #102) |
+| `pricing`, `printers` | Dữ liệu mẫu | Một phần | Có | Bảng đã có, giao diện chưa đọc (#74, #77, #89, #90) |
 
 Interface service và DTO rỗng cho từng phân hệ thuộc #10.

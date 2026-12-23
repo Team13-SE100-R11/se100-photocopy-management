@@ -3,8 +3,8 @@
 import { isLive } from "@/lib/mock-config";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/modules/reports/dto/report";
-import { listOrdersFromDb, transitionOrderInDb, type TransitionOrderParams } from "./repositories/supabase";
-import type { TrackedOrder } from "./services";
+import { getOrderByCodeFromDb, listOrdersFromDb, transitionOrderInDb, type TransitionOrderParams } from "./repositories/supabase";
+import { confirmBlocker, type TrackedOrder } from "./services";
 
 class UserError extends Error {}
 
@@ -48,6 +48,12 @@ export async function transitionOrderAction(
 ): Promise<ActionResult<Awaited<ReturnType<typeof transitionOrderInDb>>>> {
   return run("transitionOrder", async () => {
     const { db, role, accountId } = await dbFor(["admin", "staff"]);
+    if (input.action === "confirm") {
+      const order = await getOrderByCodeFromDb(db, input.orderCode);
+      if (!order) throw new UserError("Không tìm thấy đơn hàng.");
+      const blocker = confirmBlocker(order);
+      if (blocker) throw new UserError(`${blocker}.`);
+    }
     return transitionOrderInDb(db, {
       ...input,
       actorId: accountId,

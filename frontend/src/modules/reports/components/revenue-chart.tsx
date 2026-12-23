@@ -10,13 +10,13 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
   const slot = innerW / data.length;
   // Số đơn và doanh thu dùng hai thang riêng: trục trái là số đơn, đường doanh thu co theo giá trị lớn nhất
   const MAX = Math.max(10, Math.ceil((Math.max(...data.map((d) => Math.max(d.counter, d.remote))) * 1.25) / 5) * 5);
-  const MAX_REV = Math.max(...data.map((d) => d.revenueMillion)) * 1.15 || 1;
+  const MAX_REV = Math.max(0, ...data.map((d) => d.revenueMillion)) * 1.15 || 1;
   const y = (v: number) => PAD.top + innerH - (v / MAX) * innerH;
   const yRev = (v: number) => PAD.top + innerH - (v / MAX_REV) * innerH;
   const cx = (i: number) => PAD.left + slot * i + slot / 2;
   const barW = Math.min(26, slot / 3);
   const line = data
-    .map((d, i) => `${i ? "L" : "M"}${cx(i)},${yRev(d.revenueMillion)}`)
+    .map((d, i) => `${i ? "L" : "M"}${cx(i)},${yRev(Math.max(0, d.revenueMillion))}`)
     .join(" ");
 
   const totalOrders = data.reduce((s, d) => s + d.counter + d.remote, 0);
@@ -107,7 +107,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
           <circle
             key={d.label}
             cx={cx(i)}
-            cy={yRev(d.revenueMillion)}
+            cy={yRev(Math.max(0, d.revenueMillion))}
             r={4}
             className="fill-card stroke-emerald-700"
             strokeWidth={2}
@@ -129,7 +129,7 @@ export function RevenueChart({ data }: { data: DailyStat[] }) {
             Tỷ lệ đơn online
           </dt>
           <dd className="mt-1 text-lg font-semibold text-sky-700">
-            {((totalRemote / totalOrders) * 100).toLocaleString("vi-VN", {
+            {(totalOrders ? (totalRemote / totalOrders) * 100 : 0).toLocaleString("vi-VN", {
               maximumFractionDigits: 1,
             })}
             % ({totalRemote} đơn)

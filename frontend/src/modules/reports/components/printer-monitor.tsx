@@ -10,6 +10,7 @@ const stateStyle: Record<
   ready: { card: "bg-primary/5", badge: "bg-emerald-100 text-emerald-700", danger: false },
   out_of_ink: { card: "bg-primary/5", badge: "bg-red-100 text-red-600", danger: false },
   jam: { card: "bg-red-50", badge: "bg-red-700 text-white", danger: true },
+  stopped: { card: "bg-muted/60", badge: "bg-muted text-muted-foreground", danger: false },
 };
 
 function Supply({ label, percent }: { label: string; percent: number }) {
@@ -53,7 +54,7 @@ export function PrinterMonitor({ printers }: { printers: PrinterStatus[] }) {
           <h2 className="text-lg font-semibold">Giám sát máy in</h2>
         </div>
         <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          {printers.length} máy chính
+          {printers.length} máy
         </span>
       </div>
       <ul className="mt-4 space-y-3">
@@ -76,11 +77,13 @@ export function PrinterMonitor({ printers }: { printers: PrinterStatus[] }) {
                   {p.stateLabel}
                 </span>
               </div>
-              <div className="mt-3 flex gap-4">
-                {p.supplies.map((sp) => (
-                  <Supply key={sp.label} {...sp} />
-                ))}
-              </div>
+              {p.supplies.length > 0 && (
+                <div className="mt-3 flex gap-4">
+                  {p.supplies.map((sp) => (
+                    <Supply key={sp.label} {...sp} />
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}

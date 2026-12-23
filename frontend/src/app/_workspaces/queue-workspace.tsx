@@ -18,6 +18,7 @@ import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/s
 import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
 import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
 import { transitionOrderAction } from "@/modules/orders/actions";
+import { PendingOrders } from "@/modules/orders/components/pending-orders";
 import { orderRepository } from "@/modules/orders/repositories";
 import { canCancelOrder, canPauseOrder, type TrackedOrder } from "@/modules/orders/services";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
@@ -135,6 +136,9 @@ export function QueueWorkspace() {
         (o) =>
           o.step < 3 &&
           o.dbStatus !== "cancelled" &&
+          // Đơn thật phải được xác nhận mới vào hàng đợi (#200)
+          o.dbStatus !== "pending" &&
+          o.dbStatus !== "quoted" &&
           !o.isPaused &&
           (!o.deposit || o.depositState === "confirmed") &&
           (!o.copyright || o.copyright === "allowed") &&
@@ -389,7 +393,7 @@ export function QueueWorkspace() {
     setMessage(`${job.code} tiếp tục in trên ${printer.name}.`);
   };
 
-  const submitOrderTransition = async (code: string, action: "pause" | "resume" | "cancel", reason?: string) => {
+  const submitOrderTransition = async (code: string, action: "pause" | "resume" | "cancel" | "confirm", reason?: string) => {
     const target = liveOrders.find((o) => o.code === code);
     if (!target) return;
     setActionBusy(true);
@@ -425,7 +429,9 @@ export function QueueWorkspace() {
           ? `Đã tạm dừng đơn ${code}.`
           : action === "resume"
             ? `Đã tiếp tục đơn ${code}.`
-            : `Đã hủy đơn ${code}.`,
+            : action === "confirm"
+              ? `Đơn ${code} đã vào hàng đợi in.`
+              : `Đã hủy đơn ${code}.`,
       );
     } finally {
       setActionBusy(false);
@@ -467,6 +473,8 @@ export function QueueWorkspace() {
           {message}
         </div>
       )}
+
+      <PendingOrders orders={liveOrders} busy={actionBusy} onConfirm={(code) => void submitOrderTransition(code, "confirm")} />
 
       <DispatchPanel jobs={jobs} printers={printers} log={dispatchLog} onReassign={reassign} onWait={waitForPrinter} onResume={resumeOnSame} />
 

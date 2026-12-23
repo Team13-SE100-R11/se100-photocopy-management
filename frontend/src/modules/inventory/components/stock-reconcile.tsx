@@ -97,14 +97,17 @@ export function StockReconcile({
                     {num(r.waste)}
                     <span className="block text-[11px] text-muted-foreground">{formatPct(wasteRate(r))}</span>
                   </td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{num(r.theoretical)}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{num(r.counted)}</td>
-                  <td className={cn("px-3 py-3 text-right font-bold tabular-nums", dq === 0 ? "text-emerald-700" : dq < 0 ? "text-red-600" : "text-amber-700")}>
-                    {dq === 0 ? "Khớp" : sign(dq)}
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums">
+                    {num(r.theoretical)}
+                    {!!r.adjusted && <span className="block text-[11px] font-normal text-muted-foreground">Điều chỉnh {sign(r.adjusted)}</span>}
+                  </td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums">{r.counted === null ? "—" : num(r.counted)}</td>
+                  <td className={cn("px-3 py-3 text-right font-bold tabular-nums", r.counted === null ? "text-muted-foreground" : dq === 0 ? "text-emerald-700" : dq < 0 ? "text-red-600" : "text-amber-700")}>
+                    {r.counted === null ? "Chưa đếm" : dq === 0 ? "Khớp" : sign(dq)}
                     {dq !== 0 && <span className="block text-[11px] font-medium">{formatSignedVnd(diffValue(r))}</span>}
                   </td>
                   <td className="px-3 py-3">
-                    {dq === 0 ? (
+                    {r.counted === null ? null : dq === 0 ? (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-4" />Không cần</span>
                     ) : reason ? (
                       <p className="flex max-w-60 items-start gap-1 text-xs text-sky-800">
