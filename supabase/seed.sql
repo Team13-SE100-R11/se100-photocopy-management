@@ -10,6 +10,7 @@
 --
 -- Chưa có trong seed (chờ migration của phân hệ tương ứng):
 --   bảng giá, báo giá, thanh toán (#14); hàng đợi, bảo trì (#15).
+-- Mã đơn theo dạng DH-YYMMDD-NNN (ràng buộc chk_print_orders_code_format ở #13).
 -- Seed idempotent ở mức `on conflict do nothing`; muốn nạp lại sạch dùng db:reset.
 -- =============================================================================
 
@@ -91,21 +92,21 @@ insert into public.print_orders
   (id, order_code, customer_id, created_by, channel, status, is_priority, total_amount, due_at, note,
    cancelled_at, completed_at, delivered_at, created_at)
 values
-  ('55555555-5555-4555-8555-000000000001', 'DH0001', '33333333-3333-4333-8333-000000000001', null,
+  ('55555555-5555-4555-8555-000000000001', 'DH-261222-001', '33333333-3333-4333-8333-000000000001', null,
    'online',  'pending',   false,  45000, now() + interval '1 day',   'Đơn mới chờ báo giá', null, null, null, now() - interval '30 minutes'),
-  ('55555555-5555-4555-8555-000000000002', 'DH0002', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
+  ('55555555-5555-4555-8555-000000000002', 'DH-261222-002', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
    'counter', 'quoted',    false, 120000, now() + interval '1 day',   'Đã báo giá, chờ khách xác nhận', null, null, null, now() - interval '2 hours'),
-  ('55555555-5555-4555-8555-000000000003', 'DH0003', '33333333-3333-4333-8333-000000000001', null,
+  ('55555555-5555-4555-8555-000000000003', 'DH-261222-003', '33333333-3333-4333-8333-000000000001', null,
    'online',  'confirmed', false, 250000, now() + interval '2 days',  'Đã xác nhận và cọc 50%', null, null, null, now() - interval '5 hours'),
-  ('55555555-5555-4555-8555-000000000004', 'DH0004', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000002',
+  ('55555555-5555-4555-8555-000000000004', 'DH-261222-004', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000002',
    'counter', 'queued',    false,  80000, now() + interval '6 hours', 'Trong hàng đợi', null, null, null, now() - interval '3 hours'),
-  ('55555555-5555-4555-8555-000000000005', 'DH0005', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000003',
+  ('55555555-5555-4555-8555-000000000005', 'DH-261222-005', '33333333-3333-4333-8333-000000000003', '22222222-2222-4222-8222-000000000003',
    'counter', 'printing',  true,  300000, now() + interval '3 hours', 'Đơn in lại, ưu tiên', null, null, null, now() - interval '1 day'),
-  ('55555555-5555-4555-8555-000000000006', 'DH0006', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
+  ('55555555-5555-4555-8555-000000000006', 'DH-261222-006', '33333333-3333-4333-8333-000000000002', '22222222-2222-4222-8222-000000000002',
    'counter', 'completed', false,  60000, now() - interval '1 hour',  'Đã in xong, chờ khách nhận', null, now() - interval '2 hours', null, now() - interval '1 day'),
-  ('55555555-5555-4555-8555-000000000007', 'DH0007', '33333333-3333-4333-8333-000000000001', null,
+  ('55555555-5555-4555-8555-000000000007', 'DH-261222-007', '33333333-3333-4333-8333-000000000001', null,
    'online',  'delivered', false,  95000, now() - interval '2 days',  'Đã giao', null, now() - interval '3 days', now() - interval '2 days', now() - interval '4 days'),
-  ('55555555-5555-4555-8555-000000000008', 'DH0008', '33333333-3333-4333-8333-000000000004', null,
+  ('55555555-5555-4555-8555-000000000008', 'DH-261222-008', '33333333-3333-4333-8333-000000000004', null,
    'online',  'cancelled', false,  70000, now() + interval '1 day',   'Khách hủy đơn', now() - interval '1 hour', null, null, now() - interval '1 day')
 on conflict (id) do nothing;
 
