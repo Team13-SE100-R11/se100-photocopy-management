@@ -3,10 +3,12 @@
 import { AlertTriangle, BookCopy, CheckCircle2, FileCheck2, MessageSquareWarning, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSavedOrders, getServerSavedOrders, setCopyright, subscribeOrders } from "@/modules/orders/services";
+import { CopyrightReviews } from "@/modules/reports/components/copyright-reviews";
 import { RestrictedMaterials } from "@/modules/reports/components/restricted-materials";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Table, Tabs, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { getClaims, getServerClaims, subscribeClaims, createQualityClaim, updateQualityClaim, type ClaimCause, type ClaimResolution, type QualityClaim } from "@/modules/accounts/services/claims-store";
 import { trackedOrders, createReprintOrder, type TrackedOrder } from "@/modules/orders/services";
@@ -271,7 +273,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "copyright", label: "Kiểm tra bản quyền", icon: BookCopy, badge: pendingOrders.length + (role === "admin" ? pendingAdmin : 0) },
+          { id: "copyright", label: "Kiểm tra bản quyền", icon: BookCopy, badge: isLive("reports") ? 0 : pendingOrders.length + (role === "admin" ? pendingAdmin : 0) },
           { id: "materials", label: "Danh mục hạn chế", icon: ShieldAlert },
           { id: "claims", label: "Khiếu nại in sai", icon: MessageSquareWarning, badge: openCount },
         ]}
@@ -282,6 +284,8 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
 
       {tab === "materials" ? (
         <RestrictedMaterials canEdit={role === "admin"} />
+      ) : tab === "copyright" && isLive("reports") ? (
+        <CopyrightReviews role={role} />
       ) : tab === "copyright" ? (
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <Panel icon={ShieldCheck} title="Đánh giá bản quyền" description="Áp dụng cho đơn ở trạng thái Chờ kiểm tra. Căn cứ Điều 25 Luật Sở hữu trí tuệ.">
