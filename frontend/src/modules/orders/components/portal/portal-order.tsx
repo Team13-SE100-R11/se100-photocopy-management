@@ -9,6 +9,7 @@ import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
 import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
+import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import { orderRepository } from "../../repositories";
 import {
@@ -50,7 +51,7 @@ function newOrderCode(now = new Date()) {
   return `DH-${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}-${seq}`;
 }
 
-export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
+export function PortalOrder({ customer, prices }: { customer: PortalCustomer | null; prices: PriceConfig }) {
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -95,8 +96,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
   const quote = useMemo(
-    () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }),
-    [files, usePoints, buyer.points, buyer.noShowCount],
+    () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }, prices),
+    [prices, files, usePoints, buyer.points, buyer.noShowCount],
   );
   // Tiền in và gia công của từng tài liệu (khóa dòng báo giá bắt đầu bằng mã tệp)
   const amountOf = (id: string) =>
@@ -167,7 +168,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPhone={setGuestPhone}
           />
           <UploadSection files={files} onChange={updateFiles} onAdded={setActiveId} />
-          <SpecSection files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
+          <SpecSection prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
           <DeliverySection slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
             {forbidden && (

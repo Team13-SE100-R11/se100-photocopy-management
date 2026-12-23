@@ -3,7 +3,7 @@
 import { Check, Contrast, Palette } from "lucide-react";
 import { useMemo } from "react";
 import { formatVnd } from "@/lib/format";
-import { DEFAULT_PRICE_CONFIG } from "@/modules/pricing/services/price-engine";
+import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import type { FinishingId, OrderFile, PrintConfig } from "../dto";
 import { orderRepository } from "../repositories";
 import { IntakeSection, Segment } from "./intake-section";
@@ -11,11 +11,13 @@ import { IntakeSection, Segment } from "./intake-section";
 const labelCls = "mb-1.5 block text-sm text-muted-foreground";
 
 export function ConfigSection({
+  prices,
   file,
   others,
   onChange,
   onCopyToAll,
 }: {
+  prices: PriceConfig;
   file: OrderFile | null;
   /** Số tài liệu còn lại trong đơn */
   others: number;
@@ -154,7 +156,7 @@ export function ConfigSection({
                     <span>
                       <span className="block text-sm font-medium">{f.label}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {DEFAULT_PRICE_CONFIG.finishing[f.priceKey] ? `+${formatVnd(DEFAULT_PRICE_CONFIG.finishing[f.priceKey])}/${f.unit}` : "Miễn phí"}
+                        {prices.finishing[f.priceKey] ? `+${formatVnd(prices.finishing[f.priceKey])}/${f.unit}` : "Miễn phí"}
                       </span>
                     </span>
                   </label>

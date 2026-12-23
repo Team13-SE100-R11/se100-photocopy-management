@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import { getCustomerOrGuest } from "@/lib/auth";
+import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
 import { PortalOrder } from "@/modules/orders/components/portal";
 
 async function OrderForm() {
-  const user = await getCustomerOrGuest();
+  const [user, prices] = await Promise.all([getCustomerOrGuest(), getCurrentPrices()]);
   return (
     <PortalOrder
+      prices={prices}
       customer={
         user && {
         id: user.id,

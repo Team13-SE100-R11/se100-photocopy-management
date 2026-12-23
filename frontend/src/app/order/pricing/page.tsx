@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Banknote, Coins, Layers, Percent, Scissors, Tags, Zap } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { formatVnd } from "@/lib/format";
 import { MAX_REDEEM_PCT, POINT_EARN_PER_VND, POINT_VALUE_VND } from "@/modules/accounts/loyalty";
@@ -12,7 +13,8 @@ import {
   portalSizes,
   unitPricePerPage,
 } from "@/modules/orders/services";
-import { DEFAULT_PRICE_CONFIG, qtyDiscountLabel, type SizeKey } from "@/modules/pricing/services/price-engine";
+import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
+import { qtyDiscountLabel, type SizeKey } from "@/modules/pricing/services/price-engine";
 
 export const metadata: Metadata = {
   title: "Bảng giá dịch vụ – PrintFlow",
@@ -20,10 +22,9 @@ export const metadata: Metadata = {
 
 const card = "rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8";
 
-const price = (size: SizeKey, color: "color" | "bw") =>
-  unitPricePerPage({ size, paper: "ford80", color });
-
-export default function PricingPage() {
+async function PriceList() {
+  const prices = await getCurrentPrices();
+  const price = (size: SizeKey, color: "color" | "bw") => unitPricePerPage({ size, paper: "ford80", color }, prices);
   const stats = [
     { icon: Banknote, tone: "bg-primary", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
     { icon: Layers, tone: "bg-primary", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
@@ -88,7 +89,7 @@ export default function PricingPage() {
                     </th>
                     {portalPapers.map((p) => (
                       <td key={p.id} className="px-4 py-3 text-right tabular-nums">
-                        {formatVnd(unitPricePerPage({ size: s.id, paper: p.id, color: "color" }))}
+                        {formatVnd(unitPricePerPage({ size: s.id, paper: p.id, color: "color" }, prices))}
                       </td>
                     ))}
                   </tr>
@@ -104,7 +105,7 @@ export default function PricingPage() {
                 <li key={f.id} className="rounded-xl bg-primary/5 p-3.5 transition-all hover:bg-primary/10 hover:shadow-md">
                   <p className="flex justify-between gap-2 text-sm font-semibold">
                     {f.label}
-                    <span className={DEFAULT_PRICE_CONFIG.finishing[f.id] === 0 ? "text-emerald-700" : "text-primary"}>{finishPriceLabel(f.id)}</span>
+                    <span className={prices.finishing[f.id] === 0 ? "text-emerald-700" : "text-primary"}>{finishPriceLabel(f.id, prices)}</span>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">{f.desc}</p>
                 </li>
@@ -131,7 +132,7 @@ export default function PricingPage() {
             <h2 className="relative flex items-center gap-2 text-lg font-bold"><Percent className="size-5" />Mẹo tiết kiệm</h2>
             <ul className="relative mt-3 space-y-2 text-sm text-primary-foreground/90">
               <li>• In 2 mặt và gộp nhiều trang trên một mặt để giảm số tờ.</li>
-              {DEFAULT_PRICE_CONFIG.qtyTiers.filter((t) => t.factor < 1).map((t) => (
+              {prices.qtyTiers.filter((t) => t.factor < 1).map((t) => (
                 <li key={t.min}>• Tệp từ {t.min.toLocaleString("vi-VN")} trang in được {qtyDiscountLabel(t.factor)}.</li>
               ))}
               <li>• Chọn trắng đen cho tài liệu không cần màu.</li>
@@ -141,5 +142,13 @@ export default function PricingPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+export default function PricingPage() {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-card" aria-busy="true" />}>
+      <PriceList />
+    </Suspense>
   );
 }

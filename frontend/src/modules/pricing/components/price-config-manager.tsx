@@ -8,12 +8,10 @@ import { Notice, Panel, Pill, btnDanger, btnPrimary, btnSoft, inputCls } from "@
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  DEMO_TODAY,
   FINISH_IDS,
   PAPER_IDS,
   SIZE_IDS,
   finishLabels,
-  initialPriceVersions,
   paperLabels,
   sizeLabels,
   printPrice,
@@ -24,11 +22,12 @@ import {
   type PriceVersion,
   type SizeKey,
 } from "../services/price-config";
+import { pricingToday, usePriceVersions } from "./use-price-versions";
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const fmtDate = (iso: string) => iso.split("-").reverse().join("/");
 const tomorrow = () => {
-  const d = new Date(`${DEMO_TODAY}T00:00:00`);
+  const d = new Date(`${pricingToday()}T00:00:00`);
   d.setDate(d.getDate() + 1);
   // Định dạng theo giờ địa phương; toISOString đổi sang UTC sẽ lùi một ngày ở múi giờ Việt Nam
   const p = (n: number) => String(n).padStart(2, "0");
@@ -58,8 +57,9 @@ const statusMeta = {
 
 /** Admin tạo phiên bản bảng giá mới; nhân viên chỉ xem (readOnly). Đơn đã chốt giữ giá của phiên bản cũ. */
 export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean }) {
-  const [versions, setVersions] = useState<PriceVersion[]>(initialPriceVersions);
-  const [selectedId, setSelectedId] = useState("pv3");
+  const { versions, loading, error: loadError, create, cancel } = usePriceVersions();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<PriceConfig | null>(null);
   const [date, setDate] = useState(tomorrow());
   const [errors, setErrors] = useState<string[]>([]);
@@ -68,11 +68,9 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
   const [trial, setTrial] = useState({ size: "A4" as SizeKey, paper: "ford80" as PaperKey, color: "color" as "color" | "bw", pages: 32, copies: 10 });
 
   const sorted = useMemo(() => [...versions].sort((a, b) => b.versionNo - a.versionNo), [versions]);
-  const selected = versions.find((v) => v.id === selectedId) ?? sorted[0];
+  const selected = versions.find((v) => v.id === selectedId) ?? versions.find((v) => v.status === "active") ?? sorted[0];
   const editing = draft !== null;
-  const cfg = editing ? draft : selected.config;
   const locked = !editing;
-  const result = printPrice(cfg, trial);
 
   const set = (fn: (c: PriceConfig) => void) =>
     setDraft((d) => {
@@ -91,30 +89,26 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
     setMessage(null);
   };
 
-  const commit = (replaceId?: string) => {
-    const nextNo = Math.max(...versions.map((v) => v.versionNo)) + 1;
-    const created: PriceVersion = {
-      id: `pv${nextNo}`,
-      versionNo: nextNo,
-      effectiveFrom: date,
-      status: "scheduled",
-      createdBy: "Phạm Minh Quân",
-      createdAt: "24/05/2025 14:20",
-      ordersUsing: 0,
-      config: draft!,
-    };
-    setVersions((vs) => [...vs.filter((v) => v.id !== replaceId), created]);
-    setSelectedId(created.id);
+  const commit = async (replaceId?: string) => {
+    setSaving(true);
+    const r = await create(date, draft!, replaceId);
+    setSaving(false);
+    if (!r.ok) {
+      setErrors([r.error]);
+      setConflict(null);
+      return;
+    }
+    setSelectedId(r.data);
     setDraft(null);
     setConflict(null);
-    setMessage(`Đã lưu bảng giá phiên bản ${nextNo}, áp dụng từ ${fmtDate(date)}. Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.`);
+    setMessage(`Đã lưu bảng giá mới, áp dụng từ ${fmtDate(date)}. Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.`);
   };
 
   const [confirmNode, ask] = useConfirm();
   const [tab, setTab] = useState<"base" | "qty" | "trial">("base");
   const save = () => {
     const list = validateConfig(draft!);
-    if (!date || date <= DEMO_TODAY) list.push("Ngày hiệu lực phải sau ngày hôm nay.");
+    if (!date || date <= pricingToday()) list.push("Ngày hiệu lực phải sau ngày hôm nay.");
     setErrors(list);
     if (list.length) return;
     const clash = versions.find((v) => v.effectiveFrom === date && v.status !== "retired");
@@ -130,15 +124,25 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
         "Nhân viên thấy giá mới ở quầy và khách thấy trên web từ ngày hiệu lực.",
       ],
       confirmLabel: "Lưu bảng giá",
-      onConfirm: commit,
+      onConfirm: () => void commit(),
     });
   };
 
-  const removeScheduled = (id: string) => {
-    setVersions((vs) => vs.filter((v) => v.id !== id));
-    setSelectedId(sorted.find((v) => v.id !== id)?.id ?? "pv3");
-    setMessage("Đã hủy phiên bản chờ hiệu lực.");
+  const removeScheduled = async (id: string) => {
+    const err = await cancel(id);
+    setSelectedId(null);
+    setMessage(err ?? "Đã hủy phiên bản chờ hiệu lực.");
   };
+
+  if (!selected) {
+    return (
+      <Notice tone={loading ? undefined : "error"}>
+        {loading ? "Đang tải bảng giá…" : (loadError ?? "Chưa có bảng giá nào. Hãy nạp bảng giá khởi tạo trước.")}
+      </Notice>
+    );
+  }
+  const cfg = draft ?? selected.config;
+  const result = printPrice(cfg, trial);
 
   return (
     <>
@@ -180,7 +184,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
                   <span className="mt-0.5 block text-xs text-muted-foreground">{v.ordersUsing} đơn đã chốt • {v.createdBy}</span>
                 </button>
                 {!readOnly && v.status === "scheduled" && v.ordersUsing === 0 && (
-                  <button type="button" onClick={() => removeScheduled(v.id)} className={cn(btnDanger, "mt-2")}>
+                  <button type="button" onClick={() => void removeScheduled(v.id)} className={cn(btnDanger, "mt-2")}>
                     <Trash2 className="size-3.5" />
                     Hủy phiên bản
                   </button>
@@ -354,7 +358,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
                   <p className="flex items-start gap-2 font-medium text-amber-900"><AlertTriangle className="mt-0.5 size-4 shrink-0" />Ngày {fmtDate(date)} trùng với phiên bản {conflict.versionNo} ({statusMeta[conflict.status].label}). Bạn có muốn thay thế không?</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {conflict.ordersUsing === 0 && conflict.status === "scheduled" ? (
-                      <button type="button" onClick={() => commit(conflict.id)} className={btnPrimary}>Thay thế phiên bản {conflict.versionNo}</button>
+                      <button type="button" disabled={saving} onClick={() => void commit(conflict.id)} className={btnPrimary}>Thay thế phiên bản {conflict.versionNo}</button>
                     ) : (
                       <span className="text-xs text-amber-900">Phiên bản này đang áp dụng hoặc đã có đơn nên không thể thay thế. Hãy chọn ngày khác.</span>
                     )}
@@ -363,7 +367,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
                 </div>
               )}
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={save} className={btnPrimary}><Save className="size-4" />Lưu phiên bản mới</button>
+                <button type="button" disabled={saving} onClick={save} className={btnPrimary}><Save className="size-4" />{saving ? "Đang lưu…" : "Lưu phiên bản mới"}</button>
                 <button type="button" onClick={() => { setDraft(null); setErrors([]); setConflict(null); }} className={btnSoft}>Hủy</button>
               </div>
             </div>
