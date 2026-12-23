@@ -23,16 +23,16 @@ insert into auth.users (
   confirmation_token, recovery_token, email_change, email_change_token_new
 ) values
   ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-000000000001', 'authenticated', 'authenticated',
-   'admin@printflow.test',  crypt('Test@12345', gen_salt('bf')), now(),
+   'admin@printflow.test',  extensions.crypt('Test@12345', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-000000000002', 'authenticated', 'authenticated',
-   'staff1@printflow.test', crypt('Test@12345', gen_salt('bf')), now(),
+   'staff1@printflow.test', extensions.crypt('Test@12345', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-000000000003', 'authenticated', 'authenticated',
-   'staff2@printflow.test', crypt('Test@12345', gen_salt('bf')), now(),
+   'staff2@printflow.test', extensions.crypt('Test@12345', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', ''),
   ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-000000000004', 'authenticated', 'authenticated',
-   'khach1@printflow.test', crypt('Test@12345', gen_salt('bf')), now(),
+   'khach1@printflow.test', extensions.crypt('Test@12345', extensions.gen_salt('bf')), now(),
    '{"provider":"email","providers":["email"]}', '{}', now(), now(), '', '', '', '')
 on conflict (id) do nothing;
 
