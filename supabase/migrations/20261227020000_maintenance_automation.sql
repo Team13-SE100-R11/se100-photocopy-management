@@ -62,16 +62,23 @@ as $$
 #variable_conflict use_column
 declare
   m record;
+  v_status text;
 begin
+  -- Khóa máy rồi mới đọc trạng thái, để không ghi đè thao tác bắt đầu in đang chạy cùng lúc.
+  -- Máy đang bị giao dịch khác khóa thì bỏ qua, phút sau thử lại.
+
   -- Hết giờ trước, để lịch nối tiếp của cùng một máy bắt đầu được ngay
   for m in
     select s.id, s.printer_id from public.maintenance_schedules s
      where s.status = 'in_progress' and s.ends_at <= now()
      order by s.ends_at for update skip locked
   loop
+    perform 1 from public.printers p where p.id = m.printer_id for update skip locked;
+    continue when not found;
     update public.maintenance_schedules set status = 'done', result = coalesce(result, 'Tự kết thúc khi hết giờ') where id = m.id;
     perform set_config('app.printer_reason', 'Hết giờ bảo trì', true);
-    update public.printers set status = 'ready' where id = m.printer_id and status = 'maintenance';
+    -- Còn phiếu sự cố thì giữ Bảo trì, Admin bấm Dùng lại sau khi đóng phiếu
+    update public.printers set status = 'ready' where id = m.printer_id and status = 'maintenance' and not public.has_open_incident(m.printer_id);
     if found then
       printer_id := m.printer_id; new_status := 'ready'; return next;
     end if;
@@ -91,12 +98,13 @@ begin
   -- Đến giờ: máy đang in thì chờ in xong, lần gọi sau sẽ chuyển
   for m in
     select s.id, s.printer_id from public.maintenance_schedules s
-      join public.printers p on p.id = s.printer_id
      where s.status = 'scheduled' and s.starts_at <= now() and s.ends_at > now()
-       and p.status in ('ready', 'paused', 'maintenance')
-       and not exists (select 1 from public.queue_entries q where q.printer_id = p.id and q.status = 'printing')
-     order by s.starts_at for update of s skip locked
+     order by s.starts_at for update skip locked
   loop
+    select p.status into v_status from public.printers p where p.id = m.printer_id for update skip locked;
+    continue when not found or v_status not in ('ready', 'paused', 'maintenance')
+      or exists (select 1 from public.queue_entries q where q.printer_id = m.printer_id and q.status = 'printing')
+      or exists (select 1 from public.print_progresses g where g.printer_id = m.printer_id and g.status in ('pending', 'printing'));
     update public.maintenance_schedules set status = 'in_progress' where id = m.id;
     perform set_config('app.printer_reason', 'Đến giờ bảo trì', true);
     update public.printers set status = 'maintenance' where id = m.printer_id and status <> 'maintenance';
@@ -159,6 +167,10 @@ begin
   select * into m from public.maintenance_schedules where id = p_id for update;
   if not found or m.status <> 'in_progress' then
     raise exception 'Lịch này không ở trạng thái đang bảo trì.' using errcode = 'P0001';
+  end if;
+  perform 1 from public.printers where id = m.printer_id for update;
+  if public.has_open_incident(m.printer_id) then
+    raise exception 'Máy đang có sự cố. Hãy đóng phiếu sự cố trước.' using errcode = 'P0001';
   end if;
   -- Lập kỳ sau theo khung giờ gốc trước khi rút ngắn giờ kết thúc
   perform public.schedule_next_maintenance(p_id);
