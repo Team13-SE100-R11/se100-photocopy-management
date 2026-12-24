@@ -49,5 +49,6 @@ jobs:
       # Áp toàn bộ migration rồi seed.sql trên Postgres cục bộ; lỗi SQL làm job đỏ
       - run: npm run db:start -- -x studio,imgproxy,edge-runtime,logflare,vector,mailpit
       - run: npm run db:reset
+      - run: npm run db:test
       - if: always()
         run: npm run db:stop
