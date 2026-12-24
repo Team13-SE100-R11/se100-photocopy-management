@@ -44,7 +44,7 @@ export function rulesToConfig(rows: PriceRuleRow[]): PriceConfig {
   };
 }
 
-const finishUnit = { spiral: "đ/cuốn", glue: "đ/cuốn", plastic: "đ/tờ", trim: "đ/bản" } as const;
+const finishUnit = { spiral: "đ/cuốn", glue: "đ/cuốn", plastic: "đ/tờ", trim: "đ/tờ" } as const;
 
 export const configToRules = (c: PriceConfig): PriceRuleInput[] => [
   ...SIZE_IDS.flatMap((s) => (["color", "bw"] as const).map((m) => ({ type: "base", key: `${s}:${m}`, value: c.base[s][m], unit: "đ/trang" }))),
