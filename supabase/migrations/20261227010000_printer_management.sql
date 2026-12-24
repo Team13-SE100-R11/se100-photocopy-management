@@ -52,6 +52,16 @@ begin
 end;
 $$;
 
+-- Máy bảo trì hoặc ngừng dùng giữ nguyên trạng thái khi có sự cố, nên phải tra phiếu chứ không chỉ xem trạng thái máy
+create or replace function public.has_open_incident(p_printer_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select exists (select 1 from public.print_incidents where printer_id = p_printer_id and status in ('open', 'handling')) $$;
+revoke all on function public.has_open_incident(uuid) from public, anon, authenticated;
+
 -- Đổi trạng thái bằng tay. 'busy' và 'incident' không chọn trực tiếp: máy bận khi bắt đầu in,
 -- sự cố đi qua phiếu sự cố. Mở lại máy còn lệnh đang in thì về 'busy'.
 create or replace function public.change_printer_status(p_printer_id uuid, p_to text, p_reason text default null)
@@ -77,7 +87,7 @@ begin
   if p_to is null or p_to not in ('ready', 'paused', 'maintenance', 'offline') then
     raise exception 'Trạng thái không hợp lệ.' using errcode = 'P0001';
   end if;
-  if v_from = 'incident' then
+  if v_from = 'incident' or (p_to = 'ready' and public.has_open_incident(p_printer_id)) then
     raise exception 'Máy đang có sự cố. Hãy đóng phiếu sự cố trước.' using errcode = 'P0001';
   end if;
   if v_role <> 'admin' and 'offline' in (v_from, p_to) then
