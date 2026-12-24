@@ -88,7 +88,7 @@ export function MaintenanceWorkspace() {
   const startNow = (m: MaintenanceItem) => run(() => start(m.id), `${printerName(m.printerId)} chuyển sang "Đang bảo trì", ngừng nhận lệnh in mới.`);
 
   const finishNow = async (m: MaintenanceItem) => {
-    if (await run(() => finish(m, result.trim()), `Đã ghi kết quả và chuyển ${printerName(m.printerId)} về "Sẵn sàng".${m.repeatDays ? ` Đã lên lịch kỳ kế tiếp sau ${m.repeatDays} ngày.` : ""}`)) {
+    if (await run(() => finish(m, result.trim()), `Đã ghi kết quả và chuyển ${printerName(m.printerId)} về "Sẵn sàng".${m.repeatDays ? " Đã lên lịch kỳ kế tiếp." : ""}`)) {
       setFinishing(null);
       setResult("");
     }

@@ -5,7 +5,9 @@
 
 alter table public.maintenance_schedules
   add column repeat_days integer not null default 0 check (repeat_days between 0 and 365),
-  add column result text null;
+  add column result text null,
+  -- Giờ bắt đầu theo lịch, chỉ có khi Admin bắt đầu sớm; kỳ lặp sau tính từ giờ này
+  add column planned_starts_at timestamptz null;
 
 alter table public.maintenance_schedules drop constraint maintenance_schedules_kind_check;
 alter table public.maintenance_schedules add constraint maintenance_schedules_kind_check
@@ -19,7 +21,7 @@ create policy maintenance_admin_write on public.maintenance_schedules
   for all to authenticated
   using (public.current_role_code() = 'admin') with check (public.current_role_code() = 'admin');
 
--- Lập kỳ kế tiếp của lịch lặp; trùng lịch khác của máy thì bỏ qua kỳ đó
+-- Lập kỳ kế tiếp của lịch lặp; trùng lịch khác của máy thì lùi sang kỳ sau nữa
 create or replace function public.schedule_next_maintenance(p_id uuid)
 returns void
 language plpgsql
@@ -34,14 +36,18 @@ begin
   select * into m from public.maintenance_schedules where id = p_id;
   if m.repeat_days = 0 then return; end if;
   v_step := make_interval(days => m.repeat_days);
-  v_start := m.starts_at + v_step;
-  while v_start <= now() loop
+  v_start := coalesce(m.planned_starts_at, m.starts_at);
+  loop
     v_start := v_start + v_step;
+    continue when v_start <= now();
+    begin
+      insert into public.maintenance_schedules (printer_id, assignee_id, kind, starts_at, ends_at, note, repeat_days, created_by)
+      values (m.printer_id, m.assignee_id, m.kind, v_start, v_start + (m.ends_at - m.starts_at), m.note, m.repeat_days, m.created_by);
+      return;
+    exception when exclusion_violation then
+      null;
+    end;
   end loop;
-  insert into public.maintenance_schedules (printer_id, assignee_id, kind, starts_at, ends_at, note, repeat_days, created_by)
-  values (m.printer_id, m.assignee_id, m.kind, v_start, v_start + (m.ends_at - m.starts_at), m.note, m.repeat_days, m.created_by);
-exception when exclusion_violation then
-  null;
 end;
 $$;
 revoke all on function public.schedule_next_maintenance(uuid) from public, anon, authenticated;
@@ -126,6 +132,7 @@ begin
   perform public.change_printer_status(m.printer_id, 'maintenance', 'Bắt đầu bảo trì');
   update public.maintenance_schedules
      set status = 'in_progress',
+         planned_starts_at = case when starts_at > now() then starts_at end,
          starts_at = least(starts_at, now()),
          ends_at = case when starts_at > now() then now() + (ends_at - starts_at) else ends_at end
    where id = p_id;

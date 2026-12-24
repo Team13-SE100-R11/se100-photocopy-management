@@ -55,6 +55,15 @@ describe("giá ở quầy và cổng khách", () => {
         }
   });
 
+  it.each([
+    [1, 200_000],
+    [2, 100_000],
+  ] as const)("ép plastic tính theo tờ, in %i mặt", (sides, plastic) => {
+    const printing = 15_000 * 2 * 0.95;
+    expect(computePortalQuote([portalFile(50, { sides, copies: 2, color: "bw", finishing: ["plastic"] })], { ...noPoints, noShowCount: 0 }).subtotal).toBe(printing + plastic * 2);
+    expect(computeQuote([counterFile(50, { sides, copies: 2, color: "bw", finishing: ["laminate"] })], noPoints).subtotal).toBe(printing + plastic * 2);
+  });
+
   it("dùng bảng giá được truyền vào, kể cả giá gia công", () => {
     const next: PriceConfig = { ...cfg, base: { ...cfg.base, A4: { color: 2_000, bw: 500 } }, finishing: { ...cfg.finishing, spiral: 12_000 } };
     expect(computePortalQuote([portalFile(10, { finishing: ["spiral"] })], { ...noPoints, noShowCount: 0 }, next).subtotal).toBe(17_000);
