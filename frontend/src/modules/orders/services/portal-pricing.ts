@@ -43,13 +43,14 @@ export const portalFinishings: {
   id: FinishKey;
   label: string;
   desc: string;
-  unit: "cuốn" | "trang" | "bản";
+  /** Cùng cách đếm với quầy (pricing.ts): "tờ" là số tờ giấy của mọi bản in */
+  unit: "cuốn" | "tờ";
   badge?: string;
 }[] = [
   { id: "spiral", label: "Đóng gáy lò xo", unit: "cuốn", desc: "" },
   { id: "glue", label: "Đóng gáy keo", unit: "cuốn", desc: "" },
-  { id: "plastic", label: "Ép plastic", unit: "bản", desc: "" },
-  { id: "trim", label: "Cắt viền", unit: "bản", desc: "" },
+  { id: "plastic", label: "Ép plastic", unit: "tờ", desc: "" },
+  { id: "trim", label: "Cắt viền", unit: "tờ", desc: "" },
 ];
 
 export const defaultPortalConfig: PortalConfig = {
@@ -93,7 +94,7 @@ export const unitPricePerPage = (c: Pick<PortalConfig, "size" | "paper" | "color
 /** Giá gia công để hiện cho khách, ví dụ "10.000đ / cuốn" */
 export function finishPriceLabel(id: FinishKey, prices: PriceConfig = DEFAULT_PRICE_CONFIG) {
   const price = prices.finishing[id];
-  const unit = id === "plastic" ? "tờ" : portalFinishings.find((f) => f.id === id)!.unit;
+  const { unit } = portalFinishings.find((f) => f.id === id)!;
   return price ? `${formatVnd(price)} / ${unit}` : "Miễn phí";
 }
 
@@ -125,7 +126,7 @@ export function computePortalQuote(
     for (const id of c.finishing) {
       const fin = portalFinishings.find((x) => x.id === id)!;
       const price = prices.finishing[fin.id];
-      const qty = fin.unit === "trang" ? total : c.copies;
+      const qty = fin.unit === "tờ" ? Math.ceil(f.pages / c.sides) * c.copies : c.copies;
       finishLines.push({
         key: `${f.id}-${id}`,
         title: fin.label,
