@@ -12,6 +12,7 @@
     "db:start": "supabase --workdir .. start",
     "db:stop": "supabase --workdir .. stop",
     "db:reset": "supabase --workdir .. db reset",
+    "db:test": "supabase --workdir .. test db",
     "db:types": "supabase --workdir .. gen types typescript --local > src/lib/supabase/database.types.ts"
   },
   "dependencies": {
