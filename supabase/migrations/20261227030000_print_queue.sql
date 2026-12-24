@@ -243,6 +243,9 @@ begin
   end if;
   select * into g from public.print_progresses where queue_entry_id = p_entry_id and status = 'printing';
   if not found then raise exception 'Lệnh in này không ở trạng thái đang in.' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.printers where id = g.printer_id and status in ('ready', 'busy')) then
+    raise exception 'Máy đang tạm dừng. Hãy mở lại máy rồi ghi số bản.' using errcode = 'P0001';
+  end if;
   if g.completed_qty + p_completed > g.planned_qty then
     raise exception 'Số bản đạt vượt quá số còn phải in (% bản).', g.planned_qty - g.completed_qty using errcode = 'P0001';
   end if;

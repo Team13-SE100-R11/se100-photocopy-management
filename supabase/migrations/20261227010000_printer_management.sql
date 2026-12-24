@@ -8,6 +8,26 @@ alter table public.print_incidents drop constraint print_incidents_printer_statu
 alter table public.print_incidents add constraint print_incidents_printer_status_before_incident_check
   check (printer_status_before_incident in ('ready', 'busy', 'paused', 'maintenance', 'offline'));
 
+-- create_print_incident chỉ chuyển máy ready/busy sang 'incident'. Máy tạm dừng cũng phải chuyển,
+-- nếu không sẽ mở lại nhận việc được khi phiếu chưa đóng. Đóng phiếu thì máy về 'ready'.
+create or replace function public.stop_paused_printer_on_incident()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.printers set status = 'incident' where id = new.printer_id and status = 'paused';
+  return new;
+end;
+$$;
+revoke all on function public.stop_paused_printer_on_incident() from public, anon, authenticated;
+
+create trigger trg_print_incidents_stop_paused_printer
+  after insert on public.print_incidents
+  for each row when (new.status in ('open', 'handling'))
+  execute function public.stop_paused_printer_on_incident();
+
 -- Nhân viên không sửa thẳng bảng printers: đổi trạng thái qua change_printer_status, thông tin máy do Admin sửa
 drop policy printers_staff_write on public.printers;
 create policy printers_admin_write on public.printers
