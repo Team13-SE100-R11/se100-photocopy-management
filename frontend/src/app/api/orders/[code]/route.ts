@@ -8,6 +8,12 @@ import {
   lookupOrderPublic,
   transitionOrderInDb,
 } from "@/modules/orders/repositories/supabase";
+import { countRange } from "@/modules/orders/services";
+import { loadActivePriceConfig } from "@/modules/pricing/repositories/active-price";
+import {
+  priceOrder,
+  sanitizeCustomerUpdatePatch,
+} from "@/modules/pricing/services/order-pricing";
 
 const json = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -22,6 +28,44 @@ const ALLOWED_ACTIONS = new Set([
   "confirm_deposit",
   "advance_status",
 ]);
+
+const ALLOWED_PAPER_SIZES = new Set(["A5", "A4", "A3", "A2", "A1", "A0", "custom"]);
+const ALLOWED_PRINT_SIDES = new Set(["single", "double"]);
+const ALLOWED_COLOR_MODES = new Set(["bw", "color"]);
+const ALLOWED_PAPER_TYPES = new Set(["normal", "thick", "glossy", "decal", "cardstock"]);
+const ALLOWED_BINDING_TYPES = new Set(["none", "staple", "spiral", "thermal", "hardcover", "booklet"]);
+const ALLOWED_COVER_TYPES = new Set(["none", "clear_plastic", "colored_paper", "laminated"]);
+
+interface ExistingOrderConfigRow {
+  id: string;
+  paper_size: string;
+  print_side: string;
+  color_mode: string;
+  paper_type: string;
+  paper_gsm: number;
+  page_range: string;
+  selected_page_count: number;
+  copies: number;
+  binding_type: string;
+  cover_type: string;
+  finishing_options: Record<string, unknown> | null;
+}
+
+interface ExistingOrderForReprice {
+  id: string;
+  order_code: string;
+  status: string;
+  version: number;
+  customers:
+    | { no_show_count?: number | null; is_prepay_required?: boolean | null }
+    | { no_show_count?: number | null; is_prepay_required?: boolean | null }[]
+    | null;
+  print_files: {
+    id: string;
+    page_count: number | null;
+    print_configs: ExistingOrderConfigRow[];
+  }[];
+}
 
 export async function GET(
   request: Request,
@@ -104,6 +148,215 @@ export async function PATCH(
       const role = rRes.data as "admin" | "staff" | "customer" | null;
       const accountId = aRes.data as string | null;
       if (!role || !accountId) return json({ error: "Tài khoản không hợp lệ." }, 403);
+
+      if (role === "customer" && action === "update_config") {
+        const { hasSpecChanges, sanitizedTopPatch, configSpecPatches } =
+          sanitizeCustomerUpdatePatch(patch);
+
+        // Khách gửi trường tiền mà không đổi thông số in: bỏ qua trường tiền, giữ nguyên giá cũ (#212)
+        if (!hasSpecChanges) {
+          const order = await transitionOrderInDb(db, {
+            orderCode: code,
+            action: "update_config",
+            expectedVersion,
+            reason,
+            actorId: accountId,
+            changeSource: "customer",
+            patch: sanitizedTopPatch,
+          });
+          return json({ order });
+        }
+
+        // Khách đổi thông số in: đọc đơn bằng RLS của khách, xác thực rồi tính lại giá phía server
+        const cleanCode = code.trim().toUpperCase().replace(/^#/, "");
+        const { data: rawExisting, error: fetchErr } = await db
+          .from("print_orders")
+          .select(`
+            id, order_code, status, version,
+            customers ( no_show_count, is_prepay_required ),
+            print_files (
+              id, page_count,
+              print_configs (
+                id, paper_size, print_side, color_mode, paper_type, paper_gsm,
+                page_range, selected_page_count, copies, binding_type, cover_type,
+                finishing_options
+              )
+            )
+          `)
+          .eq("order_code", cleanCode)
+          .maybeSingle();
+
+        if (fetchErr) throw fetchErr;
+        if (!rawExisting) {
+          return json({ error: "Không tìm thấy đơn hàng." }, 404);
+        }
+
+        const existing = rawExisting as unknown as ExistingOrderForReprice;
+        if (existing.status !== "pending" && existing.status !== "quoted") {
+          return json(
+            { error: "Chỉ được sửa cấu hình khi đơn ở trạng thái chờ kiểm tra hoặc đã báo giá." },
+            400,
+          );
+        }
+
+        const configMap = new Map<string, { filePageCount: number; cfg: ExistingOrderConfigRow }>();
+        const allConfigs: { filePageCount: number; cfg: ExistingOrderConfigRow }[] = [];
+        for (const f of existing.print_files ?? []) {
+          const filePageCount = Math.max(1, f.page_count ?? 1);
+          for (const cfg of f.print_configs ?? []) {
+            const entry = { filePageCount, cfg };
+            configMap.set(cfg.id, entry);
+            allConfigs.push(entry);
+          }
+        }
+
+        const mergedById = new Map<string, ExistingOrderConfigRow>();
+        for (const item of configSpecPatches) {
+          const found = configMap.get(item.config_id);
+          if (!found) {
+            return json({ error: "Cấu hình cần sửa không thuộc đơn hàng này." }, 400);
+          }
+          const current = mergedById.get(item.config_id) ?? { ...found.cfg };
+          const s = item.spec;
+
+          if ("paper_size" in s) {
+            if (typeof s.paper_size !== "string" || !ALLOWED_PAPER_SIZES.has(s.paper_size)) {
+              return json({ error: "Khổ giấy không hợp lệ." }, 400);
+            }
+            current.paper_size = s.paper_size;
+          }
+          if ("print_side" in s) {
+            if (typeof s.print_side !== "string" || !ALLOWED_PRINT_SIDES.has(s.print_side)) {
+              return json({ error: "Chế độ mặt in không hợp lệ." }, 400);
+            }
+            current.print_side = s.print_side;
+          }
+          if ("color_mode" in s) {
+            if (typeof s.color_mode !== "string" || !ALLOWED_COLOR_MODES.has(s.color_mode)) {
+              return json({ error: "Chế độ màu không hợp lệ." }, 400);
+            }
+            current.color_mode = s.color_mode;
+          }
+          if ("paper_type" in s) {
+            if (typeof s.paper_type !== "string" || !ALLOWED_PAPER_TYPES.has(s.paper_type)) {
+              return json({ error: "Loại giấy không hợp lệ." }, 400);
+            }
+            current.paper_type = s.paper_type;
+          }
+          if ("paper_gsm" in s) {
+            const gsm = Number(s.paper_gsm);
+            if (!Number.isInteger(gsm) || gsm < 1 || gsm > 32767) {
+              return json({ error: "Định lượng giấy không hợp lệ." }, 400);
+            }
+            current.paper_gsm = gsm;
+          }
+          if ("copies" in s) {
+            const copies = Number(s.copies);
+            if (!Number.isInteger(copies) || copies < 1) {
+              return json({ error: "Số bản in không hợp lệ." }, 400);
+            }
+            current.copies = copies;
+          }
+          if ("binding_type" in s) {
+            if (typeof s.binding_type !== "string" || !ALLOWED_BINDING_TYPES.has(s.binding_type)) {
+              return json({ error: "Kiểu đóng gáy không hợp lệ." }, 400);
+            }
+            current.binding_type = s.binding_type;
+          }
+          if ("cover_type" in s) {
+            if (typeof s.cover_type !== "string" || !ALLOWED_COVER_TYPES.has(s.cover_type)) {
+              return json({ error: "Loại bìa không hợp lệ." }, 400);
+            }
+            current.cover_type = s.cover_type;
+          }
+          if ("finishing_options" in s) {
+            if (
+              !s.finishing_options ||
+              typeof s.finishing_options !== "object" ||
+              Array.isArray(s.finishing_options)
+            ) {
+              return json({ error: "Tùy chọn gia công không hợp lệ." }, 400);
+            }
+            current.finishing_options = s.finishing_options as Record<string, unknown>;
+          }
+          if ("page_range" in s) {
+            const nextRange = typeof s.page_range === "string" ? s.page_range.trim() : "";
+            if (!nextRange) {
+              return json({ error: "Khoảng trang không hợp lệ." }, 400);
+            }
+            if (nextRange === "all") {
+              current.page_range = "all";
+              current.selected_page_count = found.filePageCount;
+            } else {
+              const counted = countRange(nextRange, found.filePageCount);
+              if (counted === null) {
+                return json({ error: `Khoảng trang "${nextRange}" không hợp lệ.` }, 400);
+              }
+              current.page_range = nextRange;
+              current.selected_page_count = counted;
+            }
+          }
+
+          mergedById.set(item.config_id, current);
+        }
+
+        const cust = Array.isArray(existing.customers) ? existing.customers[0] : existing.customers;
+        const prepayRequired =
+          cust?.is_prepay_required === true || (cust?.no_show_count ?? 0) >= 2;
+
+        const mergedList = allConfigs.map((entry) => mergedById.get(entry.cfg.id) ?? entry.cfg);
+        const admin = createAdminClient();
+        const priceConfig = await loadActivePriceConfig(admin);
+        const priced = priceOrder(
+          priceConfig,
+          mergedList.map((c) => ({
+            paperSize: c.paper_size,
+            printSide: c.print_side,
+            colorMode: c.color_mode,
+            paperType: c.paper_type,
+            paperGsm: c.paper_gsm,
+            selectedPages: c.selected_page_count,
+            copies: c.copies,
+            bindingType: c.binding_type,
+            coverType: c.cover_type,
+            finishingOptions: c.finishing_options,
+          })),
+          { prepayRequired },
+        );
+
+        const serverPatch: Record<string, unknown> = {
+          ...(sanitizedTopPatch ?? {}),
+          total_amount: priced.totalAmount,
+          deposit_required: priced.depositRequired,
+          configs: mergedList.map((c, idx) => ({
+            config_id: c.id,
+            paper_size: c.paper_size,
+            print_side: c.print_side,
+            color_mode: c.color_mode,
+            paper_type: c.paper_type,
+            paper_gsm: c.paper_gsm,
+            page_range: c.page_range,
+            selected_page_count: c.selected_page_count,
+            copies: c.copies,
+            binding_type: c.binding_type,
+            cover_type: c.cover_type,
+            finishing_options: c.finishing_options ?? {},
+            unit_price: priced.files[idx].unitPrice,
+            line_total: priced.files[idx].lineTotal,
+          })),
+        };
+
+        const order = await transitionOrderInDb(admin, {
+          orderCode: code,
+          action: "update_config",
+          expectedVersion,
+          reason,
+          actorId: accountId,
+          changeSource: "customer",
+          patch: serverPatch,
+        });
+        return json({ order });
+      }
 
       const order = await transitionOrderInDb(db, {
         orderCode: code,

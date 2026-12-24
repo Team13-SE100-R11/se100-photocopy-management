@@ -206,6 +206,7 @@ export async function transitionOrderInDb(
     order_code: string;
     status: string;
     version: number;
+    total_amount: number;
     is_paused: boolean;
     pause_reason: string | null;
     cancel_reason: string | null;

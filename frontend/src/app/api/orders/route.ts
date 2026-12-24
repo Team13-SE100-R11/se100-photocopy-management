@@ -14,6 +14,8 @@ import {
   countRange,
   inferFileFormat,
 } from "@/modules/orders/services";
+import { loadActivePriceConfig } from "@/modules/pricing/repositories/active-price";
+import { priceOrder, type OrderFilePricingInput } from "@/modules/pricing/services/order-pricing";
 
 const json = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -140,6 +142,7 @@ export async function POST(request: Request) {
   }
 
   const files: CreateOrderFileInput[] = [];
+  const pricingInputs: OrderFilePricingInput[] = [];
   for (const rf of rawFiles) {
     const originalName = typeof rf.originalName === "string" ? rf.originalName.trim() : "";
     if (!originalName) return json({ error: "Tên tệp không hợp lệ." }, 400);
@@ -164,7 +167,8 @@ export async function POST(request: Request) {
     const cfg = rf.config ?? {};
     const pageRange =
       typeof cfg.pageRange === "string" && cfg.pageRange.trim() ? cfg.pageRange.trim() : "all";
-    let selectedPages = Math.max(1, Math.trunc(Number(cfg.selectedPageCount ?? pageCount) || pageCount));
+    // Không tin selectedPageCount từ trình duyệt (#213): "all" lấy đúng pageCount, khoảng trang tự đếm lại
+    let selectedPages = pageCount;
     if (pageRange !== "all") {
       const counted = countRange(pageRange, pageCount);
       if (counted === null) {
@@ -175,6 +179,30 @@ export async function POST(request: Request) {
 
     const paperSizeRaw = typeof cfg.paperSize === "string" ? cfg.paperSize : "A4";
     const paperSize = ALLOWED_PAPER_SIZES.has(paperSizeRaw) ? paperSizeRaw : "custom";
+    const printSide = cfg.printSide === "single" ? "single" : "double";
+    const colorMode = cfg.colorMode === "color" ? "color" : "bw";
+    const paperType = typeof cfg.paperType === "string" ? cfg.paperType : "normal";
+    const paperGsm = Math.max(1, Math.trunc(Number(cfg.paperGsm ?? 70) || 70));
+    const copies = Math.max(1, Math.trunc(Number(cfg.copies ?? 1) || 1));
+    const bindingType = typeof cfg.bindingType === "string" ? cfg.bindingType : "none";
+    const coverType = typeof cfg.coverType === "string" ? cfg.coverType : "none";
+    const finishingOptions =
+      cfg.finishingOptions && typeof cfg.finishingOptions === "object" && !Array.isArray(cfg.finishingOptions)
+        ? (cfg.finishingOptions as Record<string, unknown>)
+        : {};
+
+    pricingInputs.push({
+      paperSize,
+      printSide,
+      colorMode,
+      paperType,
+      paperGsm,
+      selectedPages,
+      copies,
+      bindingType,
+      coverType,
+      finishingOptions,
+    });
 
     files.push({
       source_type: sourceType,
@@ -192,43 +220,78 @@ export async function POST(request: Request) {
           : "auto",
       config: {
         paper_size: paperSize,
-        print_side: cfg.printSide === "single" ? "single" : "double",
-        color_mode: cfg.colorMode === "color" ? "color" : "bw",
-        paper_type: typeof cfg.paperType === "string" ? cfg.paperType : "normal",
-        paper_gsm: Math.max(1, Math.trunc(Number(cfg.paperGsm ?? 70) || 70)),
+        print_side: printSide,
+        color_mode: colorMode,
+        paper_type: paperType,
+        paper_gsm: paperGsm,
         page_range: pageRange,
         pages_per_sheet: [1, 2, 4, 6, 8].includes(Number(cfg.pagesPerSheet))
           ? Number(cfg.pagesPerSheet)
           : 1,
         selected_page_count: selectedPages,
-        copies: Math.max(1, Math.trunc(Number(cfg.copies ?? 1) || 1)),
-        binding_type: typeof cfg.bindingType === "string" ? cfg.bindingType : "none",
-        cover_type: typeof cfg.coverType === "string" ? cfg.coverType : "none",
-        finishing_options:
-          cfg.finishingOptions && typeof cfg.finishingOptions === "object"
-            ? (cfg.finishingOptions as Record<string, unknown>)
-            : {},
-        unit_price: Math.max(0, Math.round(Number(cfg.unitPrice ?? 0) || 0)),
-        line_total: Math.max(0, Math.round(Number(cfg.lineTotal ?? 0) || 0)),
+        copies,
+        binding_type: bindingType,
+        cover_type: coverType,
+        finishing_options: finishingOptions,
+        // Sẽ ghi đè bằng giá tính phía server ngay bên dưới
+        unit_price: 0,
+        line_total: 0,
         note: typeof cfg.note === "string" ? cfg.note.trim() : null,
       },
     });
   }
 
-  const totalAmount = Math.max(0, Math.round(Number(body?.totalAmount ?? 0) || 0));
-  const rawDeposit = Math.max(0, Math.round(Number(body?.depositAmount ?? 0) || 0));
-  const depositRequired = Math.min(rawDeposit, totalAmount);
-
   const admin = createAdminClient();
+  const isStaff = role === "staff" || role === "admin";
   let customerId: string | null = null;
+  let prepayRequired = false;
+
+  const [priceConfig, customerRes] = await Promise.all([
+    loadActivePriceConfig(admin),
+    channel === "online" && role === "customer" && accountId
+      ? admin
+          .from("customers")
+          .select("id, no_show_count, is_prepay_required")
+          .eq("account_id", accountId)
+          .maybeSingle()
+      : channel === "online"
+        ? admin
+            .from("customers")
+            .select("no_show_count, is_prepay_required")
+            .eq("phone", phone)
+        : Promise.resolve({ data: null, error: null }),
+  ]);
+
   if (channel === "online" && role === "customer" && accountId) {
-    const { data: ownCustomer } = await admin
-      .from("customers")
-      .select("id")
-      .eq("account_id", accountId)
-      .maybeSingle();
+    const ownCustomer = customerRes.data as
+      | { id: string; no_show_count?: number | null; is_prepay_required?: boolean | null }
+      | null;
     customerId = ownCustomer?.id ?? null;
+    prepayRequired =
+      ownCustomer?.is_prepay_required === true || (ownCustomer?.no_show_count ?? 0) >= 2;
+  } else if (channel === "online" && Array.isArray(customerRes.data)) {
+    const matches = customerRes.data as {
+      no_show_count?: number | null;
+      is_prepay_required?: boolean | null;
+    }[];
+    prepayRequired = matches.some(
+      (c) => c.is_prepay_required === true || (c.no_show_count ?? 0) >= 2,
+    );
   }
+
+  // Server tự tính lại toàn bộ đơn giá, thành tiền, tổng tiền và tiền cọc (#213)
+  const priced = priceOrder(priceConfig, pricingInputs, { prepayRequired });
+  files.forEach((file, i) => {
+    file.config.unit_price = priced.files[i].unitPrice;
+    file.config.line_total = priced.files[i].lineTotal;
+  });
+
+  const totalAmount = priced.totalAmount;
+  const rawCounterDeposit = Math.max(0, Math.round(Number(body?.depositAmount ?? 0) || 0));
+  const depositRequired =
+    channel === "counter" && isStaff
+      ? Math.min(rawCounterDeposit, totalAmount)
+      : priced.depositRequired;
 
   try {
     const created = await createOrderInDb(admin, {
@@ -240,7 +303,7 @@ export async function POST(request: Request) {
       email,
       note,
       due_at: dueAt,
-      is_priority: body?.isPriority === true,
+      is_priority: isStaff && body?.isPriority === true,
       total_amount: totalAmount,
       deposit_required: depositRequired,
       // Khách online không được tự đánh dấu đã xác nhận cọc

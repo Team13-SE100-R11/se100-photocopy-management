@@ -258,7 +258,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                           : f.config.finishing.includes("spiral")
                             ? "spiral"
                             : "none",
-                        coverType: f.config.finishing.includes("laminate") ? "laminated" : "none",
+                        coverType: f.config.finishing.includes("plastic") ? "laminated" : "none",
                         finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
                         unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
                         lineTotal: amountOf(f.id),
@@ -280,6 +280,12 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                         pageRange: validRange,
                         selectedPageCount: f.pages,
                         copies: f.config.copies,
+                        bindingType: f.config.finishing.includes("glue")
+                          ? "thermal"
+                          : f.config.finishing.includes("spiral")
+                            ? "spiral"
+                            : "none",
+                        coverType: f.config.finishing.includes("plastic") ? "laminated" : "none",
                         finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
                         unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
                         lineTotal: amountOf(f.id),
@@ -306,7 +312,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                   }),
                 });
                 const body = (await res.json().catch(() => null)) as {
-                  order?: { order_code: string };
+                  order?: { order_code: string; deposit_required?: number | string };
                   error?: string;
                 } | null;
                 if (!res.ok || !body?.order?.order_code) {
@@ -314,14 +320,22 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                 }
 
                 const serverCode = body.order.order_code;
+                const parsedDeposit = Number(body.order.deposit_required);
+                const serverDeposit =
+                  body.order.deposit_required !== undefined && Number.isFinite(parsedDeposit)
+                    ? Math.max(0, parsedDeposit)
+                    : needDeposit
+                      ? quote.deposit
+                      : 0;
+                const serverNeedDeposit = serverDeposit > 0;
                 setLastOrderPhone(buyer.phone ?? "");
                 setFiles([]);
                 setActiveId(null);
                 setNote("");
                 setAgreed(false);
                 window.scrollTo({ top: 0, behavior: "smooth" });
-                if (needDeposit) {
-                  setDeposit({ code: serverCode, amount: quote.deposit });
+                if (serverNeedDeposit) {
+                  setDeposit({ code: serverCode, amount: serverDeposit });
                   setMessage(<>Đã gửi đơn #{serverCode}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);
                 } else {
                   setMessage(<>Đã gửi đơn #{serverCode}. Đơn không cần đặt cọc, nhân viên sẽ kiểm tra tệp rồi báo giá chốt. {trackingLink}</>);
