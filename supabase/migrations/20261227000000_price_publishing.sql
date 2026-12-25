@@ -100,6 +100,7 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_missing text;
 begin
   if public.current_role_code() is distinct from 'admin' then
     raise exception 'Chỉ Admin được thiết lập bảng giá.' using errcode = '42501';
@@ -107,8 +108,24 @@ begin
   if p_effective_from is null or p_effective_from <= public.vn_today() then
     raise exception 'Ngày hiệu lực phải sau ngày hôm nay.' using errcode = 'P0001';
   end if;
-  if (select count(distinct r ->> 'type') from jsonb_array_elements(p_rules) r) <> 6 then
-    raise exception 'Bảng giá thiếu nhóm quy tắc.' using errcode = 'P0001';
+  if p_rules is null or jsonb_typeof(p_rules) <> 'array' then
+    raise exception 'Bảng giá không hợp lệ.' using errcode = 'P0001';
+  end if;
+  -- Khớp rulesToConfig (price-rules.ts): thiếu một quy tắc thì trang đặt in không đọc được bảng giá
+  select string_agg(k, ', ' order by k) into v_missing
+    from unnest(array[
+      'base/A4:color', 'base/A4:bw', 'base/A3:color', 'base/A3:bw',
+      'paper/ford80', 'paper/couche150', 'paper/couche300',
+      'finishing/spiral', 'finishing/glue', 'finishing/plastic', 'finishing/trim',
+      'surcharge/urgent_pct', 'surcharge/file_edit_fee',
+      'setting/rounding_unit', 'setting/quote_hold_minutes'
+    ]) k
+   where not exists (select 1 from jsonb_array_elements(p_rules) r where (r ->> 'type') || '/' || (r ->> 'key') = k);
+  if v_missing is not null then
+    raise exception 'Bảng giá thiếu quy tắc: %.', v_missing using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from jsonb_array_elements(p_rules) r where r ->> 'type' = 'qty_tier') then
+    raise exception 'Bảng giá thiếu bậc số lượng.' using errcode = 'P0001';
   end if;
 
   perform pg_advisory_xact_lock(hashtext('price_versions'));
