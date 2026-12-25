@@ -7,7 +7,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
   }) => {
     await page.goto("/order");
     await clearMockStorage(page);
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
 
     await expect(page.locator("#guest-name")).toBeVisible();
     await expect(page.locator("#guest-phone")).toBeVisible();
@@ -70,7 +70,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
   }) => {
     await page.goto("/order");
     await clearMockStorage(page);
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
 
     await page.locator("#guest-name").fill("Phạm Gia Hân");
     await page.locator("#guest-phone").fill("0938 445 566");

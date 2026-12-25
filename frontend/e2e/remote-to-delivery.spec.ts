@@ -7,7 +7,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
   }) => {
     await page.goto("/order");
     await clearMockStorage(page);
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
 
     await expect(page.getByRole("main").getByText("Trần Thị Mai")).toBeVisible();
     await expect(page.getByRole("button", { name: "chọn tệp", exact: true })).toBeVisible();
@@ -134,7 +134,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
   }) => {
     await page.goto("/order");
     await clearMockStorage(page);
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByRole("main").getByText("Trần Thị Mai")).toBeVisible();
 
     const pdf = await createPdfFile("Slide_E2E.pdf", 5);
@@ -209,7 +209,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
   test("kiểm tra ràng buộc định dạng tệp và đường link Google Drive / OneDrive", async ({ page }) => {
     await page.goto("/order");
     await clearMockStorage(page);
-    await page.reload();
+    await page.reload({ waitUntil: "networkidle" });
 
     // Tệp sai định dạng
     await page.locator('input[aria-label="Chọn tệp tài liệu"]').setInputFiles({
