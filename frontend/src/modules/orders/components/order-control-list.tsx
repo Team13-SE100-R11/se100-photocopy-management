@@ -5,6 +5,9 @@ import { useState } from "react";
 import { canCancelOrder, canPauseOrder, type TrackedOrder } from "../services";
 import type { OrderControl } from "./use-order-controls";
 
+/** Số đơn hiện trong danh sách */
+const SHOWN = 15;
+
 /** Tạm dừng, tiếp tục hoặc hủy đơn thật; dùng chung cho màn hình hàng đợi */
 export function OrderControlList({ orders, busy, onSubmit }: { orders: TrackedOrder[]; busy: boolean; onSubmit: (code: string, action: OrderControl, reason?: string) => Promise<boolean> }) {
   const [pending, setPending] = useState<{ code: string; type: "pause" | "cancel" } | null>(null);
@@ -18,8 +21,9 @@ export function OrderControlList({ orders, busy, onSubmit }: { orders: TrackedOr
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
       <h2 className="text-lg font-semibold">Điều phối đơn trực tuyến & tại quầy ({orders.length})</h2>
+      {orders.length > SHOWN && <p className="text-xs text-muted-foreground">Hiển thị {SHOWN} đơn gần nhất.</p>}
       <ul className="mt-3 divide-y divide-border text-sm">
-        {orders.slice(0, 15).map((o) => (
+        {orders.slice(0, SHOWN).map((o) => (
           <li key={o.code} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <p className="font-mono font-semibold text-primary">
