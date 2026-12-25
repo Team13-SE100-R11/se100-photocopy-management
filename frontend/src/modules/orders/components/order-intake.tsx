@@ -467,8 +467,20 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
                       paperSize: f.config.size === "Decal" ? "custom" : f.config.size,
                       printSide: f.config.sides === 1 ? "single" : "double",
                       colorMode: f.config.color,
-                      paperType: f.config.size === "Decal" ? "decal" : "normal",
-                      paperGsm: 70,
+                      paperType:
+                        f.config.size === "Decal"
+                          ? "decal"
+                          : f.config.paperId === "plain70"
+                            ? "normal"
+                            : "thick",
+                      paperGsm:
+                        f.config.size === "Decal"
+                          ? 70
+                          : f.config.paperId === "couche150"
+                            ? 300
+                            : f.config.paperId === "plain80"
+                              ? 150
+                              : 80,
                       pageRange: validRange,
                       selectedPageCount: f.pages,
                       copies: f.config.copies,
