@@ -46,3 +46,14 @@ export const targetLabels: Record<ManualStatus, string> = {
   maintenance: "Bảo trì",
   offline: "Ngừng dùng",
 };
+
+export interface StatusChange {
+  to: ManualStatus;
+  reason: string;
+}
+
+/** Mở ô nhập lý do: luôn bắt đầu trống để không mang lý do của lần trước sang nhật ký mới */
+export const startChange = (to: ManualStatus): StatusChange => ({ to, reason: "" });
+
+/** Lý do tối thiểu 3 ký tự, khớp hàm change_printer_status trong database */
+export const canConfirmChange = (c: StatusChange) => c.reason.trim().length >= 3;
