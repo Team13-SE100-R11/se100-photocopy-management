@@ -8,6 +8,7 @@ import {
   type PriceConfig,
   type SizeKey,
 } from "@/modules/pricing/services/price-engine";
+import { computeDeposit } from "@/modules/pricing/services/quote-rules";
 import { maxRedeemable, pointsEarned, pointsToVnd } from "@/modules/accounts/loyalty";
 import type {
   PortalConfig,
@@ -18,9 +19,7 @@ import type {
 } from "../dto/portal";
 
 export const PORTAL_VAT_PCT = 0;
-export const DEPOSIT_PCT = 50;
-/** Đơn có tổng tiền trên ngưỡng này mới phải đặt cọc */
-export const DEPOSIT_THRESHOLD = 200_000;
+export { DEPOSIT_PCT, DEPOSIT_THRESHOLD } from "@/modules/pricing/services/quote-rules";
 
 export const portalSizes: { id: SizeKey; label: string; sub: string; tag?: boolean }[] = [
   { id: "A4", label: "A4", sub: "" },
@@ -146,11 +145,9 @@ export function computePortalQuote(
   const taxable = subtotal - pointsDiscount;
   const vat = Math.round((taxable * PORTAL_VAT_PCT) / 100);
   // Làm tròn lên 1.000đ để thu tiền mặt không phải thối tiền lẻ
-  const round = (v: number) => Math.ceil(v / 1000) * 1000;
-  const total = round(taxable + vat);
+  const total = Math.ceil((taxable + vat) / 1000) * 1000;
   const prepayAll = opts.noShowCount >= 2;
-  // Đơn trên 200.000đ đặt cọc 50%; khách đã bỏ đơn từ 2 lần trả trước 100%
-  const deposit = total <= DEPOSIT_THRESHOLD ? 0 : prepayAll ? total : round((total * DEPOSIT_PCT) / 100);
+  const deposit = computeDeposit({ total, prepayRequired: prepayAll });
 
   return {
     printLines,

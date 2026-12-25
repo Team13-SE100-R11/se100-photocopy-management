@@ -1,8 +1,10 @@
-import { DEPOSIT_PCT, DEPOSIT_THRESHOLD } from "@/modules/orders/services";
-
 /** Quy tắc báo giá và cọc (#76, #77). Hàm thuần, không đụng DB, để test và dùng ở cả server lẫn giao diện. */
 
 export const DEFAULT_QUOTE_HOLD_MINUTES = 30;
+
+export const DEPOSIT_PCT = 50;
+/** Đơn có tổng tiền trên ngưỡng này mới phải đặt cọc */
+export const DEPOSIT_THRESHOLD = 200_000;
 
 /** Thời điểm hết hiệu lực của báo giá tạo lúc `createdAt` */
 export function quoteValidUntil(createdAt: Date, holdMinutes = DEFAULT_QUOTE_HOLD_MINUTES): Date {

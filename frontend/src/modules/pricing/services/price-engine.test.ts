@@ -64,6 +64,17 @@ describe("giá ở quầy và cổng khách", () => {
     expect(computeQuote([counterFile(50, { sides, copies: 2, color: "bw", finishing: ["laminate"] })], noPoints).subtotal).toBe(printing + plastic * 2);
   });
 
+  it.each([
+    // [số trang trắng đen, số lần bỏ đơn, tổng tiền, cọc]
+    [20, 1, 6_000, 0],
+    [20, 2, 6_000, 6_000],
+    [1_000, 1, 270_000, 135_000],
+    [1_000, 2, 270_000, 270_000],
+  ])("cổng khách: %i trang, bỏ đơn %i lần thì tổng %i, cọc %i", (pages, noShowCount, total, deposit) => {
+    const quote = computePortalQuote([portalFile(pages, { color: "bw" })], { ...noPoints, noShowCount });
+    expect([quote.total, quote.deposit]).toEqual([total, deposit]);
+  });
+
   it("dùng bảng giá được truyền vào, kể cả giá gia công", () => {
     const next: PriceConfig = { ...cfg, base: { ...cfg.base, A4: { color: 2_000, bw: 500 } }, finishing: { ...cfg.finishing, spiral: 12_000 } };
     expect(computePortalQuote([portalFile(10, { finishing: ["spiral"] })], { ...noPoints, noShowCount: 0 }, next).subtotal).toBe(17_000);
