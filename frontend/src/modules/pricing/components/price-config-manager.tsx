@@ -64,7 +64,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
   const [date, setDate] = useState(tomorrow());
   const [errors, setErrors] = useState<string[]>([]);
   const [conflict, setConflict] = useState<PriceVersion | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [trial, setTrial] = useState({ size: "A4" as SizeKey, paper: "ford80" as PaperKey, color: "color" as "color" | "bw", pages: 32, copies: 10 });
 
   const sorted = useMemo(() => [...versions].sort((a, b) => b.versionNo - a.versionNo), [versions]);
@@ -101,7 +101,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
     setSelectedId(r.data);
     setDraft(null);
     setConflict(null);
-    setMessage(`Đã lưu bảng giá mới, áp dụng từ ${fmtDate(date)}. Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.`);
+    setMessage({ text: `Đã lưu bảng giá mới, áp dụng từ ${fmtDate(date)}. Đơn đã xác nhận trước ngày này vẫn giữ giá cũ.` });
   };
 
   const [confirmNode, ask] = useConfirm();
@@ -131,7 +131,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
   const removeScheduled = async (id: string) => {
     const err = await cancel(id);
     setSelectedId(null);
-    setMessage(err ?? "Đã hủy phiên bản chờ hiệu lực.");
+    setMessage({ text: err ?? "Đã hủy phiên bản chờ hiệu lực.", error: err !== null });
   };
 
   if (!selected) {
@@ -162,7 +162,7 @@ export function PriceConfigManager({ readOnly = false }: { readOnly?: boolean })
         }
       />
 
-      {message && <Notice>{message}</Notice>}
+      {message && <Notice tone={message.error ? "error" : undefined}>{message.text}</Notice>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
         <aside className="space-y-3">
