@@ -143,7 +143,7 @@ export function LiveQueueWorkspace() {
 
       <PendingOrders orders={orders.orders} busy={orders.busy} onConfirm={async (code) => { if (await orders.submit(code, "confirm")) await queue.reload(); }} />
 
-      {!queue.loading && !queue.error && <DispatchPanel jobs={jobs} printers={printers} log={queue.log} onReassign={(id, pid, reason) => void start(id, pid, reason)} onWait={() => {}} onResume={resumeOnSame} />}
+      {!queue.loading && !queue.error && <DispatchPanel jobs={jobs} printers={printers} log={queue.log} onReassign={(id, pid, reason) => void start(id, pid, reason)} onResume={resumeOnSame} />}
 
       <QueueBoard
         jobs={visible}
