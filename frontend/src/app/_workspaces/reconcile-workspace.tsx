@@ -107,6 +107,12 @@ function MockReconcile() {
   );
 }
 
+/** Kỳ đã qua không đếm bù được nên chỉ báo cho Admin biết, không chặn chốt kỳ */
+const uncountedNote = (rows: ReconcileRow[]) => {
+  const names = rows.filter((r) => r.counted === null).map((r) => r.name);
+  return names.length ? [`${names.length} vật tư chưa kiểm đếm trong kỳ: ${names.join(", ")}.`] : [];
+};
+
 /** Tháng hiện tại theo giờ Việt Nam, dạng yyyy-mm */
 const thisMonth = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date()).slice(0, 7);
 
@@ -158,7 +164,7 @@ function LiveReconcile() {
           onClosePeriod={() =>
             ask({
               title: `Chốt kỳ ${data.label.toLowerCase()}?`,
-              lines: ["Doanh thu của kỳ được lưu lại và không tính lại nữa.", "Không mở lại được kỳ đã chốt."],
+              lines: ["Doanh thu của kỳ được lưu lại và không tính lại nữa.", "Không mở lại được kỳ đã chốt.", ...uncountedNote(data.stock)],
               confirmLabel: "Chốt kỳ",
               onConfirm: () => void act(() => closePeriodAction(month)),
             })

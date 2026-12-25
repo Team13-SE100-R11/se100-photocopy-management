@@ -73,10 +73,11 @@ export function ShiftClosing({
     const cashIn = sum((p) => p.method === "cash" && !p.refund);
     const cashRefund = sum((p) => p.method === "cash" && !!p.refund);
     const transfer = sum((p) => p.method === "transfer" && !p.refund);
+    const transferRefund = sum((p) => p.method === "transfer" && !!p.refund);
     const counter = sum((p) => p.channel === "counter" && !p.refund);
     const remote = sum((p) => p.channel === "remote" && !p.refund);
     const missingTxn = payments.filter((p) => p.method === "transfer" && !p.refund && !p.txnId);
-    return { cashIn, cashRefund, transfer, counter, remote, missingTxn, expected: openingFloat + cashIn - cashRefund };
+    return { cashIn, cashRefund, transfer, transferRefund, counter, remote, missingTxn, expected: openingFloat + cashIn - cashRefund };
   }, [payments, openingFloat]);
 
   const counted = DENOMS.reduce((s, d) => s + d * (Number(qty[d]) || 0), 0);
@@ -166,7 +167,7 @@ export function ShiftClosing({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={<Banknote className="size-5" />} tone="bg-primary" label="Thu tiền mặt" value={formatVnd(t.cashIn)} sub={`Hoàn tiền mặt: ${formatVnd(t.cashRefund)}`} />
-        <Stat icon={<Landmark className="size-5" />} tone="bg-primary" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub="Đối chiếu sao kê ngân hàng" />
+        <Stat icon={<Landmark className="size-5" />} tone="bg-primary" label="Thu chuyển khoản" value={formatVnd(t.transfer)} sub={`Hoàn chuyển khoản: ${formatVnd(t.transferRefund)}`} />
         <Stat icon={<Store className="size-5" />} tone="bg-primary" label="Tại quầy" value={formatVnd(t.counter)} />
         <Stat icon={<Send className="size-5" />} tone="bg-primary" label="Đặt online" value={formatVnd(t.remote)} />
       </div>

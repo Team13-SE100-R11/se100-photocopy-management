@@ -148,7 +148,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
           </span>
         }
         barClass="bg-primary"
-        footer={`${kpi.debtOverdueOrders} đơn thanh toán một phần, chưa nhận hàng`}
+        footer={`${kpi.debtOverdueOrders} đơn quá giờ hẹn lấy chưa thu đủ`}
       />
     </div>
   );
