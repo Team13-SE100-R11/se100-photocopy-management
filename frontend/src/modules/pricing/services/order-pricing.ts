@@ -153,8 +153,32 @@ export function parsePriceRulesWithFallback(
   };
 }
 
+export class OrderPricingValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OrderPricingValidationError";
+  }
+}
+
+export const SUPPORTED_PAPER_SIZES = new Set<OrderSizeKey>(["A4", "A3"]);
+export const SUPPORTED_PAPER_TYPES = new Set(["normal", "thick", "glossy", "cardstock"]);
+export const SUPPORTED_BINDING_TYPES = new Set(["none", "spiral", "thermal"]);
+export const SUPPORTED_COVER_TYPES = new Set(["none", "laminated"]);
+
+export const FINISH_LABELS: Record<OrderFinishKey, string> = {
+  spiral: "Đóng gáy lò xo",
+  glue: "Đóng gáy keo",
+  plastic: "Ép plastic",
+  trim: "Cắt viền",
+};
+
 export function resolveSizeKey(paperSize: string | null | undefined): OrderSizeKey {
-  return paperSize === "A3" ? "A3" : "A4";
+  if (paperSize === "A4" || paperSize === "A3") {
+    return paperSize;
+  }
+  throw new OrderPricingValidationError(
+    `Khổ giấy "${paperSize ?? ""}" không có trong bảng giá hiện hành (chỉ hỗ trợ A4, A3).`,
+  );
 }
 
 export function resolveColorKey(colorMode: string | null | undefined): OrderColorKey {
@@ -169,8 +193,13 @@ export function resolvePaperKey(input: {
   paperType?: string | null;
   paperGsm?: number | null;
 }): OrderPaperKey {
-  const gsm = Number(input.paperGsm ?? 0);
   const type = input.paperType ?? "normal";
+  if (!SUPPORTED_PAPER_TYPES.has(type)) {
+    throw new OrderPricingValidationError(
+      `Loại giấy "${type}" không có trong bảng giá hiện hành.`,
+    );
+  }
+  const gsm = Number(input.paperGsm ?? 0);
   if (type === "cardstock" || gsm >= 200 || (type === "thick" && gsm === 160)) {
     return "couche300";
   }
@@ -203,19 +232,68 @@ export function resolveFinishKeys(input: {
   bindingType?: string | null;
   coverType?: string | null;
 }): OrderFinishKey[] {
+  if (input.bindingType != null && !SUPPORTED_BINDING_TYPES.has(input.bindingType)) {
+    throw new OrderPricingValidationError(
+      `Kiểu đóng gáy "${input.bindingType}" không có trong bảng giá hiện hành.`,
+    );
+  }
+  if (input.coverType != null && !SUPPORTED_COVER_TYPES.has(input.coverType)) {
+    throw new OrderPricingValidationError(
+      `Loại bìa "${input.coverType}" không có trong bảng giá hiện hành.`,
+    );
+  }
+
   const result = new Set<OrderFinishKey>();
-  const rawIds = input.finishingOptions?.ids;
-  if (Array.isArray(rawIds)) {
+  if (
+    input.finishingOptions != null &&
+    "ids" in input.finishingOptions &&
+    input.finishingOptions.ids !== undefined
+  ) {
+    const rawIds = input.finishingOptions.ids;
+    if (!Array.isArray(rawIds)) {
+      throw new OrderPricingValidationError("Danh sách mã gia công không hợp lệ.");
+    }
     for (const id of rawIds) {
       const mapped = mapFinishId(id);
-      if (mapped) result.add(mapped);
+      if (!mapped) {
+        throw new OrderPricingValidationError(
+          `Mã gia công "${String(id)}" không có trong bảng giá hiện hành.`,
+        );
+      }
+      result.add(mapped);
     }
-    return [...result];
   }
+
+  // Luôn hợp thêm từ bindingType và coverType để chặn lách giá bằng ids: []
   if (input.bindingType === "spiral") result.add("spiral");
   else if (input.bindingType === "thermal") result.add("glue");
   if (input.coverType === "laminated") result.add("plastic");
   return [...result];
+}
+
+export interface CanonicalFinishing {
+  bindingType: "none" | "spiral" | "thermal";
+  coverType: "none" | "laminated";
+  finishingOptions: {
+    ids: OrderFinishKey[];
+    labels: string[];
+  };
+}
+
+/** Chuẩn hóa trường gia công và tự sinh labels phía server từ các mã đã xác thực */
+export function canonicalizeFinishing(keys: OrderFinishKey[]): CanonicalFinishing {
+  return {
+    bindingType: keys.includes("glue")
+      ? "thermal"
+      : keys.includes("spiral")
+        ? "spiral"
+        : "none",
+    coverType: keys.includes("plastic") ? "laminated" : "none",
+    finishingOptions: {
+      ids: [...keys],
+      labels: keys.map((k) => FINISH_LABELS[k]),
+    },
+  };
 }
 
 export interface OrderFilePricingInput {
@@ -237,6 +315,8 @@ export interface PricedOrderFile {
   printTotal: number;
   finishingTotal: number;
   lineTotal: number;
+  finishes: OrderFinishKey[];
+  canonicalFinishing: CanonicalFinishing;
 }
 
 export function priceOrderFile(
@@ -270,6 +350,8 @@ export function priceOrderFile(
     printTotal: printed.total,
     finishingTotal,
     lineTotal: printed.total + finishingTotal,
+    finishes,
+    canonicalFinishing: canonicalizeFinishing(finishes),
   };
 }
 

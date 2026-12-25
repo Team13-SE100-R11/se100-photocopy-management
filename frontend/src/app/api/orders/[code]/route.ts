@@ -9,8 +9,16 @@ import {
   transitionOrderInDb,
 } from "@/modules/orders/repositories/supabase";
 import { countRange } from "@/modules/orders/services";
-import { loadActivePriceConfig } from "@/modules/pricing/repositories/active-price";
 import {
+  PriceConfigUnavailableError,
+  loadActivePriceConfig,
+} from "@/modules/pricing/repositories/active-price";
+import {
+  OrderPricingValidationError,
+  SUPPORTED_BINDING_TYPES,
+  SUPPORTED_COVER_TYPES,
+  SUPPORTED_PAPER_SIZES,
+  SUPPORTED_PAPER_TYPES,
   priceOrder,
   sanitizeCustomerUpdatePatch,
 } from "@/modules/pricing/services/order-pricing";
@@ -29,12 +37,12 @@ const ALLOWED_ACTIONS = new Set([
   "advance_status",
 ]);
 
-const ALLOWED_PAPER_SIZES = new Set(["A5", "A4", "A3", "A2", "A1", "A0", "custom"]);
+const ALLOWED_PAPER_SIZES = new Set<string>(SUPPORTED_PAPER_SIZES);
 const ALLOWED_PRINT_SIDES = new Set(["single", "double"]);
 const ALLOWED_COLOR_MODES = new Set(["bw", "color"]);
-const ALLOWED_PAPER_TYPES = new Set(["normal", "thick", "glossy", "decal", "cardstock"]);
-const ALLOWED_BINDING_TYPES = new Set(["none", "staple", "spiral", "thermal", "hardcover", "booklet"]);
-const ALLOWED_COVER_TYPES = new Set(["none", "clear_plastic", "colored_paper", "laminated"]);
+const ALLOWED_PAPER_TYPES = SUPPORTED_PAPER_TYPES;
+const ALLOWED_BINDING_TYPES = SUPPORTED_BINDING_TYPES;
+const ALLOWED_COVER_TYPES = SUPPORTED_COVER_TYPES;
 
 interface ExistingOrderConfigRow {
   id: string;
@@ -338,9 +346,9 @@ export async function PATCH(
             page_range: c.page_range,
             selected_page_count: c.selected_page_count,
             copies: c.copies,
-            binding_type: c.binding_type,
-            cover_type: c.cover_type,
-            finishing_options: c.finishing_options ?? {},
+            binding_type: priced.files[idx].canonicalFinishing.bindingType,
+            cover_type: priced.files[idx].canonicalFinishing.coverType,
+            finishing_options: priced.files[idx].canonicalFinishing.finishingOptions,
             unit_price: priced.files[idx].unitPrice,
             line_total: priced.files[idx].lineTotal,
           })),
@@ -349,7 +357,7 @@ export async function PATCH(
         const order = await transitionOrderInDb(admin, {
           orderCode: code,
           action: "update_config",
-          expectedVersion,
+          expectedVersion: expectedVersion ?? existing.version,
           reason,
           actorId: accountId,
           changeSource: "customer",
@@ -392,6 +400,12 @@ export async function PATCH(
     });
     return json({ order });
   } catch (e) {
+    if (e instanceof PriceConfigUnavailableError) {
+      return json({ error: e.message }, 503);
+    }
+    if (e instanceof OrderPricingValidationError) {
+      return json({ error: e.message }, 400);
+    }
     const pgCode = (e as { code?: string } | null)?.code;
     const msg = e instanceof Error ? e.message : "Không cập nhật được đơn hàng.";
     if (pgCode === "40001") {

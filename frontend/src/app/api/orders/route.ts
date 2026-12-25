@@ -14,13 +14,23 @@ import {
   countRange,
   inferFileFormat,
 } from "@/modules/orders/services";
-import { loadActivePriceConfig } from "@/modules/pricing/repositories/active-price";
-import { priceOrder, type OrderFilePricingInput } from "@/modules/pricing/services/order-pricing";
+import {
+  PriceConfigUnavailableError,
+  loadActivePriceConfig,
+} from "@/modules/pricing/repositories/active-price";
+import {
+  OrderPricingValidationError,
+  SUPPORTED_BINDING_TYPES,
+  SUPPORTED_COVER_TYPES,
+  SUPPORTED_PAPER_SIZES,
+  SUPPORTED_PAPER_TYPES,
+  priceOrder,
+  type OrderFilePricingInput,
+  type OrderSizeKey,
+} from "@/modules/pricing/services/order-pricing";
 
 const json = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
-
-const ALLOWED_PAPER_SIZES = new Set(["A5", "A4", "A3", "A2", "A1", "A0", "custom"]);
 
 interface RawFilePayload {
   sourceType?: unknown;
@@ -177,15 +187,54 @@ export async function POST(request: Request) {
       selectedPages = counted;
     }
 
-    const paperSizeRaw = typeof cfg.paperSize === "string" ? cfg.paperSize : "A4";
-    const paperSize = ALLOWED_PAPER_SIZES.has(paperSizeRaw) ? paperSizeRaw : "custom";
+    const paperSizeRaw = cfg.paperSize;
+    let paperSize: OrderSizeKey = "A4";
+    if (paperSizeRaw !== undefined && paperSizeRaw !== null) {
+      if (typeof paperSizeRaw !== "string" || !SUPPORTED_PAPER_SIZES.has(paperSizeRaw as OrderSizeKey)) {
+        return json(
+          { error: `Khổ giấy "${String(paperSizeRaw)}" không có trong bảng giá hiện hành (chỉ hỗ trợ A4, A3).` },
+          400,
+        );
+      }
+      paperSize = paperSizeRaw as OrderSizeKey;
+    }
     const printSide = cfg.printSide === "single" ? "single" : "double";
     const colorMode = cfg.colorMode === "color" ? "color" : "bw";
-    const paperType = typeof cfg.paperType === "string" ? cfg.paperType : "normal";
+    const paperTypeRaw = cfg.paperType;
+    let paperType = "normal";
+    if (paperTypeRaw !== undefined && paperTypeRaw !== null) {
+      if (typeof paperTypeRaw !== "string" || !SUPPORTED_PAPER_TYPES.has(paperTypeRaw)) {
+        return json(
+          { error: `Loại giấy "${String(paperTypeRaw)}" không có trong bảng giá hiện hành.` },
+          400,
+        );
+      }
+      paperType = paperTypeRaw;
+    }
     const paperGsm = Math.max(1, Math.trunc(Number(cfg.paperGsm ?? 70) || 70));
     const copies = Math.max(1, Math.trunc(Number(cfg.copies ?? 1) || 1));
-    const bindingType = typeof cfg.bindingType === "string" ? cfg.bindingType : "none";
-    const coverType = typeof cfg.coverType === "string" ? cfg.coverType : "none";
+    const bindingTypeRaw = cfg.bindingType;
+    let bindingType = "none";
+    if (bindingTypeRaw !== undefined && bindingTypeRaw !== null) {
+      if (typeof bindingTypeRaw !== "string" || !SUPPORTED_BINDING_TYPES.has(bindingTypeRaw)) {
+        return json(
+          { error: `Kiểu đóng gáy "${String(bindingTypeRaw)}" không có trong bảng giá hiện hành.` },
+          400,
+        );
+      }
+      bindingType = bindingTypeRaw;
+    }
+    const coverTypeRaw = cfg.coverType;
+    let coverType = "none";
+    if (coverTypeRaw !== undefined && coverTypeRaw !== null) {
+      if (typeof coverTypeRaw !== "string" || !SUPPORTED_COVER_TYPES.has(coverTypeRaw)) {
+        return json(
+          { error: `Loại bìa "${String(coverTypeRaw)}" không có trong bảng giá hiện hành.` },
+          400,
+        );
+      }
+      coverType = coverTypeRaw;
+    }
     const finishingOptions =
       cfg.finishingOptions && typeof cfg.finishingOptions === "object" && !Array.isArray(cfg.finishingOptions)
         ? (cfg.finishingOptions as Record<string, unknown>)
@@ -246,44 +295,59 @@ export async function POST(request: Request) {
   let customerId: string | null = null;
   let prepayRequired = false;
 
-  const [priceConfig, customerRes] = await Promise.all([
-    loadActivePriceConfig(admin),
-    channel === "online" && role === "customer" && accountId
-      ? admin
-          .from("customers")
-          .select("id, no_show_count, is_prepay_required")
-          .eq("account_id", accountId)
-          .maybeSingle()
-      : channel === "online"
+  let priced: ReturnType<typeof priceOrder>;
+  try {
+    const [priceConfig, customerRes] = await Promise.all([
+      loadActivePriceConfig(admin),
+      channel === "online" && role === "customer" && accountId
         ? admin
             .from("customers")
-            .select("no_show_count, is_prepay_required")
-            .eq("phone", phone)
-        : Promise.resolve({ data: null, error: null }),
-  ]);
+            .select("id, no_show_count, is_prepay_required")
+            .eq("account_id", accountId)
+            .maybeSingle()
+        : channel === "online"
+          ? admin
+              .from("customers")
+              .select("no_show_count, is_prepay_required")
+              .eq("phone", phone)
+          : Promise.resolve({ data: null, error: null }),
+    ]);
 
-  if (channel === "online" && role === "customer" && accountId) {
-    const ownCustomer = customerRes.data as
-      | { id: string; no_show_count?: number | null; is_prepay_required?: boolean | null }
-      | null;
-    customerId = ownCustomer?.id ?? null;
-    prepayRequired =
-      ownCustomer?.is_prepay_required === true || (ownCustomer?.no_show_count ?? 0) >= 2;
-  } else if (channel === "online" && Array.isArray(customerRes.data)) {
-    const matches = customerRes.data as {
-      no_show_count?: number | null;
-      is_prepay_required?: boolean | null;
-    }[];
-    prepayRequired = matches.some(
-      (c) => c.is_prepay_required === true || (c.no_show_count ?? 0) >= 2,
-    );
+    if (channel === "online" && role === "customer" && accountId) {
+      const ownCustomer = customerRes.data as
+        | { id: string; no_show_count?: number | null; is_prepay_required?: boolean | null }
+        | null;
+      customerId = ownCustomer?.id ?? null;
+      prepayRequired =
+        ownCustomer?.is_prepay_required === true || (ownCustomer?.no_show_count ?? 0) >= 2;
+    } else if (channel === "online" && Array.isArray(customerRes.data)) {
+      const matches = customerRes.data as {
+        no_show_count?: number | null;
+        is_prepay_required?: boolean | null;
+      }[];
+      prepayRequired = matches.some(
+        (c) => c.is_prepay_required === true || (c.no_show_count ?? 0) >= 2,
+      );
+    }
+
+    // Server tự tính lại toàn bộ đơn giá, thành tiền, tổng tiền, tiền cọc và chuẩn hóa gia công (#213)
+    priced = priceOrder(priceConfig, pricingInputs, { prepayRequired });
+  } catch (e) {
+    if (e instanceof PriceConfigUnavailableError) {
+      return json({ error: e.message }, 503);
+    }
+    if (e instanceof OrderPricingValidationError) {
+      return json({ error: e.message }, 400);
+    }
+    throw e;
   }
 
-  // Server tự tính lại toàn bộ đơn giá, thành tiền, tổng tiền và tiền cọc (#213)
-  const priced = priceOrder(priceConfig, pricingInputs, { prepayRequired });
   files.forEach((file, i) => {
     file.config.unit_price = priced.files[i].unitPrice;
     file.config.line_total = priced.files[i].lineTotal;
+    file.config.binding_type = priced.files[i].canonicalFinishing.bindingType;
+    file.config.cover_type = priced.files[i].canonicalFinishing.coverType;
+    file.config.finishing_options = priced.files[i].canonicalFinishing.finishingOptions;
   });
 
   const totalAmount = priced.totalAmount;

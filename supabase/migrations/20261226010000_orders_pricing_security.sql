@@ -1,6 +1,7 @@
 -- =============================================================================
 -- #212 – Bảo vệ giá đơn phía server:
---   1. Thu hồi quyền sửa trực tiếp print_configs của khách (RLS).
+--   1. Thu hồi quyền ghi trực tiếp print_orders / print_files / print_configs của khách (RLS).
+--      Toàn bộ luồng tạo và sửa đơn đều đi qua API server + RPC SECURITY DEFINER.
 --   2. Cập nhật transition_print_order:
 --      - Kiểm tra quyền sở hữu khi service_role truyền v_source = 'customer' và v_actor khác null.
 --      - Nhánh update_config: bỏ qua mọi trường tiền (total_amount, deposit_required,
@@ -11,6 +12,9 @@
 --      - Trả thêm total_amount trong jsonb kết quả để API/test đối chiếu.
 -- =============================================================================
 
+drop policy if exists print_orders_insert_own on public.print_orders;
+drop policy if exists print_files_write_own_open on public.print_files;
+drop policy if exists print_files_delete_own_open on public.print_files;
 drop policy if exists print_configs_write_own_open on public.print_configs;
 
 create or replace function public.transition_print_order(

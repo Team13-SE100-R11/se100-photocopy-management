@@ -1,14 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   DEFAULT_ORDER_PRICE_CONFIG,
+  OrderPricingValidationError,
+  canonicalizeFinishing,
   parsePriceRulesWithFallback,
   priceOrder,
   priceOrderFile,
   printPrice,
   resolveFinishKeys,
   resolvePaperKey,
+  resolveSizeKey,
   sanitizeCustomerUpdatePatch,
 } from "./order-pricing";
+
+vi.mock("server-only", () => ({}));
+import {
+  PriceConfigUnavailableError,
+  loadActivePriceConfig,
+} from "../repositories/active-price";
 
 describe("printPrice khớp quy tắc #75", () => {
   it("tính A4 trắng đen 50 / 100 / 500 trang ra 15.000đ / 28.500đ / 135.000đ", () => {
@@ -195,5 +205,120 @@ describe("sanitizeCustomerUpdatePatch (#212)", () => {
     expect(res.configSpecPatches).toEqual([
       { config_id: "cfg-1", spec: { copies: 5, color_mode: "color" } },
     ]);
+  });
+});
+
+describe("chặn lách giá theo review PR #221", () => {
+  it("hợp ids với bindingType/coverType và tự sinh labels, không bị lách bằng ids: []", () => {
+    const priced = priceOrderFile(DEFAULT_ORDER_PRICE_CONFIG, {
+      paperSize: "A4",
+      printSide: "double",
+      colorMode: "bw",
+      paperType: "normal",
+      paperGsm: 80,
+      selectedPages: 10,
+      copies: 2,
+      bindingType: "thermal",
+      coverType: "none",
+      finishingOptions: { ids: [], labels: ["Đóng gáy keo"] },
+    });
+    expect(priced.finishingTotal).toBe(30_000);
+    expect(priced.canonicalFinishing).toEqual({
+      bindingType: "thermal",
+      coverType: "none",
+      finishingOptions: {
+        ids: ["glue"],
+        labels: ["Đóng gáy keo"],
+      },
+    });
+  });
+
+  it("bỏ hoàn toàn labels giả khi không có mã gia công nào", () => {
+    const priced = priceOrderFile(DEFAULT_ORDER_PRICE_CONFIG, {
+      paperSize: "A4",
+      printSide: "double",
+      colorMode: "bw",
+      paperType: "normal",
+      paperGsm: 80,
+      selectedPages: 10,
+      copies: 1,
+      bindingType: "none",
+      coverType: "none",
+      finishingOptions: { ids: [], labels: ["Đóng gáy keo"] },
+    });
+    expect(priced.finishingTotal).toBe(0);
+    expect(priced.canonicalFinishing).toEqual({
+      bindingType: "none",
+      coverType: "none",
+      finishingOptions: {
+        ids: [],
+        labels: [],
+      },
+    });
+    expect(canonicalizeFinishing(["spiral", "plastic"])).toEqual({
+      bindingType: "spiral",
+      coverType: "laminated",
+      finishingOptions: {
+        ids: ["spiral", "plastic"],
+        labels: ["Đóng gáy lò xo", "Ép plastic"],
+      },
+    });
+  });
+
+  it("từ chối mã gia công lạ, ids không phải mảng, binding/cover chưa có giá", () => {
+    expect(() =>
+      resolveFinishKeys({ finishingOptions: { ids: ["gold-foil"] } }),
+    ).toThrow(OrderPricingValidationError);
+    expect(() =>
+      resolveFinishKeys({ finishingOptions: { ids: "spiral" } }),
+    ).toThrow(OrderPricingValidationError);
+    for (const bindingType of ["hardcover", "staple", "booklet"]) {
+      expect(() => resolveFinishKeys({ bindingType })).toThrow(OrderPricingValidationError);
+    }
+    for (const coverType of ["clear_plastic", "colored_paper"]) {
+      expect(() => resolveFinishKeys({ coverType })).toThrow(OrderPricingValidationError);
+    }
+  });
+
+  it("từ chối khổ giấy ngoài bảng giá và loại giấy decal", () => {
+    for (const size of ["A2", "A1", "A0", "A5", "custom", ""]) {
+      expect(() => resolveSizeKey(size)).toThrow(OrderPricingValidationError);
+    }
+    expect(() => resolvePaperKey({ paperType: "decal", paperGsm: 70 })).toThrow(
+      OrderPricingValidationError,
+    );
+  });
+
+  it("loadActivePriceConfig ném PriceConfigUnavailableError khi DB lỗi hoặc rỗng", async () => {
+    const mockDbWith = (result: { data: unknown; error: { message: string } | null }) =>
+      ({
+        from: () => ({
+          select: () => ({
+            in: () => ({
+              lte: () => ({
+                order: () => ({
+                  order: () => ({
+                    limit: () => ({
+                      maybeSingle: async () => result,
+                    }),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      }) as unknown as SupabaseClient;
+
+    await expect(
+      loadActivePriceConfig(mockDbWith({ data: null, error: { message: "db down" } })),
+    ).rejects.toThrow(PriceConfigUnavailableError);
+
+    await expect(
+      loadActivePriceConfig(mockDbWith({ data: { id: "v1", price_rules: [] }, error: null })),
+    ).rejects.toThrow(PriceConfigUnavailableError);
+
+    await expect(
+      loadActivePriceConfig(mockDbWith({ data: null, error: null })),
+    ).rejects.toThrow(PriceConfigUnavailableError);
   });
 });
