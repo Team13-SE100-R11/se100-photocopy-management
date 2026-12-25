@@ -56,6 +56,8 @@ export {
   mapDbOrderToTracked,
   mapOrderStatusToStep,
   sanitizeStorageFileName,
+  isGuestStoragePath,
+  canAttachStoragePath,
   validateUploadRequest,
 } from "./order-rules";
 export type { DbOrderRow, OrderDbStatus } from "./order-rules";

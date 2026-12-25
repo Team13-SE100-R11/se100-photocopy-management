@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   mapDbOrderToTracked,
   sanitizeStorageFileName,
+  isGuestStoragePath,
   validateUploadRequest,
   type DbOrderRow,
   type TrackedOrder,
@@ -242,7 +243,7 @@ export async function getPrintFileUrl(db: SupabaseClient, fileId: string): Promi
     return /^https?:\/\//i.test(data.external_url ?? "") ? data.external_url : null;
   }
   if (data.storage_bucket !== "print-files" || !data.storage_path) return null;
-  const signer = data.storage_path.startsWith("guests/") ? createAdminClient() : db;
+  const signer = isGuestStoragePath(data.storage_path) ? createAdminClient() : db;
   const signed = await signer.storage.from(data.storage_bucket).createSignedUrl(data.storage_path, 300);
   if (signed.error) throw signed.error;
   return signed.data.signedUrl;
