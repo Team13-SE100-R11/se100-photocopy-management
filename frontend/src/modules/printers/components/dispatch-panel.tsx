@@ -27,7 +27,8 @@ function JobDispatchCard({
   printers: PrinterUnit[];
   failedPrinter?: PrinterUnit;
   onReassign: (jobId: string, printerId: string, reason: string) => void;
-  onWait: (jobId: string, reason: string) => void;
+  /** Bỏ trống khi lệnh tự chuyển sang chờ máy lúc có sự cố */
+  onWait?: (jobId: string, reason: string) => void;
   onResume: (jobId: string) => void;
 }) {
   const ready = printers.filter((p) => p.state === "idle" && !cannotPrint(job, p));
@@ -122,7 +123,9 @@ function JobDispatchCard({
         {ready.length === 0 && (
           <p role="alert" className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-900 ring-1 ring-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            Không có máy rảnh để thay thế. Chuyển đơn sang &quot;Chờ máy&quot;: đơn giữ ở đầu hàng đợi và được ưu tiên khi có máy rảnh, có nguy cơ trễ hạn giao.
+            {job.awaitingPrinter
+              ? "Chưa có máy rảnh để thay thế. Lệnh đang chờ máy ở đầu hàng đợi và được ưu tiên khi có máy rảnh, có nguy cơ trễ hạn giao."
+              : 'Không có máy rảnh để thay thế. Chuyển đơn sang "Chờ máy": đơn giữ ở đầu hàng đợi và được ưu tiên khi có máy rảnh, có nguy cơ trễ hạn giao.'}
           </p>
         )}
       </fieldset>
@@ -147,7 +150,7 @@ function JobDispatchCard({
           <ArrowRight className="size-4" />
           Chuyển sang máy đã chọn
         </button>
-        {!job.awaitingPrinter && (
+        {onWait && !job.awaitingPrinter && (
           <button
             type="button"
             disabled={!reasonOk}
@@ -187,7 +190,8 @@ export function DispatchPanel({
   printers: PrinterUnit[];
   log: DispatchLogEntry[];
   onReassign: (jobId: string, printerId: string, reason: string) => void;
-  onWait: (jobId: string, reason: string) => void;
+  /** Bỏ trống khi lệnh tự chuyển sang chờ máy lúc có sự cố */
+  onWait?: (jobId: string, reason: string) => void;
   onResume: (jobId: string) => void;
 }) {
   const failedOf = (j: QueueJob) => printers.find((p) => p.id === j.printerId && p.state === "error");
