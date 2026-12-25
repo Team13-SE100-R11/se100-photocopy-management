@@ -4,6 +4,7 @@ import { Check, ChevronDown, Contrast, Copy, FileText, Minus, Palette, Plus } fr
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PortalConfig, PortalFile, PortalFinishId } from "../../dto/portal";
+import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import { finishPriceLabel, portalFinishings, portalPapers, portalSizes } from "../../services";
 import { IntakeSection, Segment } from "../intake-section";
 
@@ -22,6 +23,7 @@ export const finishLabels = (c: PortalConfig) => c.finishing.map((id) => portalF
 
 /** Mỗi tài liệu một thẻ với cấu hình in và gia công riêng; thẻ đang mở thì sửa được. */
 export function SpecSection({
+  prices,
   files,
   activeId,
   onActive,
@@ -29,6 +31,7 @@ export function SpecSection({
   onCopyToAll,
   amountOf,
 }: {
+  prices: PriceConfig;
   files: PortalFile[];
   activeId: string | null;
   onActive: (id: string | null) => void;
@@ -132,7 +135,7 @@ export function SpecSection({
                                 {on && <Check className="size-3.5" strokeWidth={3} />}
                               </span>
                               <span className="flex-1 text-sm font-medium">{x.label}</span>
-                              <span className="text-xs text-muted-foreground">{finishPriceLabel(x.id)}</span>
+                              <span className="text-xs text-muted-foreground">{finishPriceLabel(x.id, prices)}</span>
                             </label>
                           );
                         })}

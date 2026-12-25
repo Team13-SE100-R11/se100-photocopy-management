@@ -131,7 +131,7 @@ from (values
   ('finishing', 'spiral',            10000,          'đ/cuốn',   null, null, 'Đóng gáy lò xo'),
   ('finishing', 'glue',              15000,          'đ/cuốn',   null, null, 'Đóng gáy keo'),
   ('finishing', 'plastic',            4000,          'đ/tờ',     null, null, 'Ép plastic'),
-  ('finishing', 'trim',                  0,          'đ/bản',    null, null, 'Cắt viền (miễn phí)'),
+  ('finishing', 'trim',                  0,          'đ/tờ',     null, null, 'Cắt viền (miễn phí)'),
   ('qty_tier',  'tier1',                 1,          'hệ số',    1,    99,   'Dưới 100 trang'),
   ('qty_tier',  'tier2',              0.95,          'hệ số',    100,  499,  '100–499 trang'),
   ('qty_tier',  'tier3',               0.9,          'hệ số',    500,  null, 'Từ 500 trang'),

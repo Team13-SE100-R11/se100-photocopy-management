@@ -23,6 +23,9 @@ import {
   replaceInvoiceInDb,
   type PendingDepositRow,
 } from "./repositories/supabase";
+import { cancelPriceVersionInDb, createPriceVersionInDb, listPriceVersionsFromDb } from "./repositories/price-versions";
+import { validateConfig, type PriceVersion } from "./services/price-config";
+import type { PriceConfig } from "./services/price-engine";
 
 class UserError extends Error {}
 
@@ -177,6 +180,30 @@ export async function replaceInvoiceAction(
   return run("replaceInvoice", async () => {
     const { db, accountId } = await dbFor(["admin", "staff"]);
     await replaceInvoiceInDb(db, invoiceId, reason, accountId);
+    return null;
+  });
+}
+
+export async function listPriceVersionsAction(): Promise<ActionResult<PriceVersion[]>> {
+  return run("listPriceVersions", async () => {
+    const { db } = await dbFor(["admin", "staff"]);
+    return listPriceVersionsFromDb(db);
+  });
+}
+
+export async function createPriceVersionAction(input: { effectiveFrom: string; config: PriceConfig; replaceId?: string }): Promise<ActionResult<string>> {
+  return run("createPriceVersion", async () => {
+    const { db } = await dbFor(["admin"]);
+    const errors = validateConfig(input.config);
+    if (errors.length) throw new UserError(errors.join(" "));
+    return createPriceVersionInDb(db, input);
+  });
+}
+
+export async function cancelPriceVersionAction(id: string): Promise<ActionResult> {
+  return run("cancelPriceVersion", async () => {
+    const { db } = await dbFor(["admin"]);
+    if (!(await cancelPriceVersionInDb(db, id))) throw new UserError("Phiên bản này đã áp dụng hoặc đã bị hủy trước đó.");
     return null;
   });
 }
