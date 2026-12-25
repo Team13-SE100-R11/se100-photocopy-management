@@ -1,6 +1,7 @@
 "use client";
 
 import { Banknote, CheckCircle2, Clock3, Package, PhoneCall, Plus, Wallet } from "lucide-react";
+import { CounterDelivery } from "@/modules/delivery/components/counter-delivery";
 import { PageHero } from "@/components/layout/page-hero";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
@@ -46,6 +47,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
   const paymentsOnly = view === "payments";
   const liveInventory = isLive("inventory") && !paymentsOnly;
   const livePricing = isLive("pricing");
+  const [pickup, setPickup] = useState<SettlementRow | null>(null);
   const [tabState, setTab] = useState<Tab>("stock");
   const tab: Tab = paymentsOnly ? "settlement" : tabState;
   const [stock, setStock] = useState<StockItem[]>(() => (liveInventory ? [] : stockRepository.list()));
@@ -386,7 +388,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
         />
         {deliveryLive && !livePricing ? (
           <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-            Xác nhận giao hàng và thu tiền cần tích hợp PaymentService (#14) cùng hạng mục in (`print_configs`, #13). Chức năng này chưa bật để tránh ghi nhận giao hàng hoặc thanh toán thiếu căn cứ.
+            Bật thêm phân hệ pricing để thu tiền và bàn giao tại quầy.
           </p>
         ) : (
           <SettlementTable
@@ -394,7 +396,8 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
             onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
             onHandover={(code) => {
               if (livePricing) {
-                setErrorMsg("Xác nhận giao hàng chưa lưu được vào cơ sở dữ liệu. Đơn chưa đổi trạng thái.");
+                if (!deliveryLive) setErrorMsg("Cần bật phân hệ delivery để bàn giao.");
+                else setPickup(settlements.find((row) => row.code === code) ?? null);
                 return;
               }
               setOrderStep(code, 5);
@@ -406,6 +409,18 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
         </>
       )}
 
+      {pickup?.id && <CounterDelivery
+        row={pickup}
+        orderId={pickup.id}
+        onClose={() => setPickup(null)}
+        onDone={async (receipt) => {
+          setPickup(null);
+          setErrorMsg(null);
+          setMessage(`${pickup.code}: đã ghi phiếu giao ${receipt}.`);
+          await Promise.all([reloadSettlements(), refreshDelivery()]).catch(() =>
+            setErrorMsg("Đã lưu phiếu. Hãy tải lại để cập nhật danh sách."));
+        }}
+      />}
       {(livePricing || !deliveryLive) && <PaymentDialog
         key={`pay-${pay.n}`}
         row={settlements.find((r) => r.code === pay.code) ?? null}
