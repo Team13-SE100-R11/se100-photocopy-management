@@ -50,7 +50,7 @@ export function ShiftLedger({
               <th className="px-3 py-3 text-right font-semibold">Phải có</th>
               <th className="px-3 py-3 text-right font-semibold">Đếm được</th>
               <th className="px-3 py-3 text-right font-semibold">Chênh lệch</th>
-              <th className="px-3 py-3 text-right font-semibold">Chuyển khoản</th>
+              <th className="px-3 py-3 text-right font-semibold">Chuyển khoản (đã trừ hoàn)</th>
               <th className="rounded-r-lg px-3 py-3 text-left font-semibold">Trạng thái</th>
             </tr>
           </thead>

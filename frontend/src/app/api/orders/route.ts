@@ -13,6 +13,7 @@ import {
   MAX_ORDER_FILES,
   countRange,
   inferFileFormat,
+  canAttachStoragePath,
 } from "@/modules/orders/services";
 import {
   PriceConfigUnavailableError,
@@ -168,6 +169,9 @@ export async function POST(request: Request) {
     if (sourceType === "storage") {
       if (!storagePath || !fileSizeBytes || fileSizeBytes <= 0 || fileSizeBytes > MAX_FILE_SIZE_BYTES) {
         return json({ error: `Thông tin tệp "${originalName}" không hợp lệ hoặc vượt quá 50 MB.` }, 400);
+      }
+      if (!canAttachStoragePath(storagePath, accountId)) {
+        return json({ error: `Không nhận được tệp "${originalName}". Vui lòng tải tệp lên lại.` }, 400);
       }
     } else if (!/^https?:\/\//i.test(externalUrl)) {
       return json({ error: `Đường dẫn ngoài của tệp "${originalName}" không hợp lệ.` }, 400);

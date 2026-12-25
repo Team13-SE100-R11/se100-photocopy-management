@@ -87,6 +87,21 @@ export function sanitizeStorageFileName(fileName: string): string {
   return (base || "file.bin").slice(0, 120);
 }
 
+/** Tên tệp do server đặt trong createPrintFileSignedUpload: <thời điểm>-<8 ký tự ngẫu nhiên>-<tên đã làm sạch> */
+const STORED_NAME = /^\d+-[0-9a-f]{8}-[A-Za-z0-9._-]+$/;
+
+/** Tệp khách vãng lai: đúng một tầng trong guests/, không nhận ".." vì Storage rút gọn thành thư mục khác */
+export function isGuestStoragePath(path: string): boolean {
+  return path.startsWith("guests/") && STORED_NAME.test(path.slice("guests/".length));
+}
+
+/** Đường dẫn trình duyệt gửi lên khi tạo đơn: tệp vãng lai hoặc tệp trong thư mục của tài khoản đang gọi */
+export function canAttachStoragePath(path: string, accountId: string | null): boolean {
+  if (isGuestStoragePath(path)) return true;
+  const own = `customers/${accountId}/`;
+  return !!accountId && path.startsWith(own) && STORED_NAME.test(path.slice(own.length));
+}
+
 export function mapOrderStatusToStep(status: string): number {
   switch (status) {
     case "pending":

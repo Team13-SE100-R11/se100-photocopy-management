@@ -377,7 +377,7 @@ group by 1, 2;
 
 ## 6b. Chốt ca, tổng quan, chốt kỳ (#201, #202)
 
-Migration `20261226000000_pledge_dashboard_shifts.sql`. Tiệm dùng một két tiền chung, nên ca mới bắt đầu ngay sau lần chốt trước.
+Migration `20261226000000_pledge_dashboard_shifts.sql`, sửa số liệu ở `20261228000000_dashboard_shift_figures.sql` (#223). Tiệm dùng một két tiền chung, nên ca mới bắt đầu ngay sau lần chốt trước.
 
 ### Bảng `shift_closings`
 
@@ -391,7 +391,7 @@ Migration `20261226000000_pledge_dashboard_shifts.sql`. Tiệm dùng một két 
 | `opening_float` | `numeric(12,0)` | `NOT NULL, >= 0` | Tiền lẻ đầu ca |
 | `expected_cash` | `numeric(12,0)` | `NOT NULL` | Tiền mặt phải có, database tính |
 | `counted_cash` | `numeric(12,0)` | `NOT NULL, >= 0` | Tiền mặt đếm được |
-| `transfer_total` | `numeric(12,0)` | `NOT NULL, >= 0` | Tổng thu chuyển khoản |
+| `transfer_total` | `numeric(12,0)` | `NOT NULL` | Chuyển khoản trong ca: thu trừ hoàn, có thể âm |
 | `denominations` | `jsonb` | `NOT NULL` | Số tờ theo mệnh giá |
 | `cash_note` | `text` | Bắt buộc khi lệch tiền | Lý do lệch tiền |
 | `stock_counts` | `jsonb` | `NOT NULL` | Tồn theo sổ và số đếm từng vật tư lúc chốt |
