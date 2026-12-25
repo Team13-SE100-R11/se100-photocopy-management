@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manualTargets, stateOfStatus } from "./printer-status";
+import { canConfirmChange, manualTargets, startChange, stateOfStatus } from "./printer-status";
 
 describe("trạng thái máy in", () => {
   it("6 trạng thái database ánh xạ sang 6 trạng thái giao diện khác nhau", () => {
@@ -13,5 +13,17 @@ describe("trạng thái máy in", () => {
     expect(manualTargets("idle", false)).not.toContain("offline");
     expect(manualTargets("idle", true)).toContain("offline");
     expect(manualTargets("retired", false)).toEqual([]);
+  });
+  it("mở ô lý do cho máy hoặc thao tác khác thì ô trống và chưa xác nhận được", () => {
+    const typed = { ...startChange("paused"), reason: "Kẹt giấy khay 1" };
+    expect(canConfirmChange(typed)).toBe(true);
+    for (const next of [startChange("maintenance"), startChange("paused")]) {
+      expect(next.reason).toBe("");
+      expect(canConfirmChange(next)).toBe(false);
+    }
+  });
+  it("lý do phải đủ 3 ký tự, không tính khoảng trắng", () => {
+    expect(canConfirmChange({ to: "paused", reason: "  ab  " })).toBe(false);
+    expect(canConfirmChange({ to: "paused", reason: " abc " })).toBe(true);
   });
 });

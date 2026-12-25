@@ -136,6 +136,10 @@ begin
   if not found or m.status <> 'scheduled' then
     raise exception 'Lịch này không còn ở trạng thái chờ.' using errcode = 'P0001';
   end if;
+  -- Để nguyên 'scheduled': lần quét sau ghi lỡ lịch và lập kỳ kế tiếp
+  if m.ends_at <= clock_timestamp() then
+    raise exception 'Lịch bảo trì này đã hết giờ nên không bắt đầu được.' using errcode = 'P0001';
+  end if;
   -- Hàm này kiểm tra máy còn lệnh đang in, đang sự cố hoặc đang trong lịch khác
   perform public.change_printer_status(m.printer_id, 'maintenance', 'Bắt đầu bảo trì');
   update public.maintenance_schedules

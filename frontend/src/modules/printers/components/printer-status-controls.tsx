@@ -4,27 +4,22 @@ import { useState } from "react";
 import { btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import type { PrinterUnit } from "../dto";
-import { manualTargets, targetLabels, type ManualStatus } from "../services/printer-status";
+import { canConfirmChange, manualTargets, startChange, targetLabels, type ManualStatus, type StatusChange } from "../services/printer-status";
 
-/** Nút đổi trạng thái máy bằng tay; mọi thay đổi trừ dùng lại máy đều phải có lý do */
+/** Nút đổi trạng thái của một máy; mọi thay đổi trừ dùng lại máy đều phải có lý do. Mỗi máy giữ ô lý do riêng. */
 export function PrinterStatusControls({ printer, isAdmin, disabled, onChange }: { printer: PrinterUnit; isAdmin: boolean; disabled?: boolean; onChange: (to: ManualStatus, reason?: string) => Promise<boolean> }) {
-  const [to, setTo] = useState<ManualStatus | null>(null);
-  const [reason, setReason] = useState("");
+  const [change, setChange] = useState<StatusChange | null>(null);
   const targets = manualTargets(printer.state, isAdmin);
-  const close = () => {
-    setTo(null);
-    setReason("");
-  };
-  if (to && targets.includes(to))
+  if (change && targets.includes(change.to))
     return (
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <input autoFocus aria-label="Lý do" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={`Lý do ${targetLabels[to].toLowerCase()}`} className={cn(inputCls, "h-9 w-52")} />
-        <button type="button" disabled={disabled || reason.trim().length < 3} onClick={async () => { if (await onChange(to, reason.trim())) close(); }} className={btnPrimary}>Xác nhận</button>
-        <button type="button" onClick={close} className={btnSoft}>Đóng</button>
+        <input autoFocus aria-label="Lý do" value={change.reason} onChange={(e) => setChange({ ...change, reason: e.target.value })} placeholder={`Lý do ${targetLabels[change.to].toLowerCase()}`} className={cn(inputCls, "h-9 w-52")} />
+        <button type="button" disabled={disabled || !canConfirmChange(change)} onClick={async () => { if (await onChange(change.to, change.reason.trim())) setChange(null); }} className={btnPrimary}>Xác nhận</button>
+        <button type="button" onClick={() => setChange(null)} className={btnSoft}>Đóng</button>
       </div>
     );
   return targets.map((t) => (
-    <button key={t} type="button" disabled={disabled} onClick={() => (t === "ready" ? void onChange(t) : setTo(t))} className={btnSoft}>
+    <button key={t} type="button" disabled={disabled} onClick={() => (t === "ready" ? void onChange(t) : setChange(startChange(t)))} className={btnSoft}>
       {targetLabels[t]}
     </button>
   ));
