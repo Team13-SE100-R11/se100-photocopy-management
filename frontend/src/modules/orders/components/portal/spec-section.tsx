@@ -4,7 +4,7 @@ import { Check, ChevronDown, Contrast, Copy, FileText, Minus, Palette, Plus } fr
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PortalConfig, PortalFile, PortalFinishId } from "../../dto/portal";
-import { portalFinishings, portalPapers, portalSizes } from "../../services";
+import { finishPriceLabel, portalFinishings, portalPapers, portalSizes } from "../../services";
 import { IntakeSection, Segment } from "../intake-section";
 
 const lbl = "mb-2 block text-sm font-medium";
@@ -132,7 +132,7 @@ export function SpecSection({
                                 {on && <Check className="size-3.5" strokeWidth={3} />}
                               </span>
                               <span className="flex-1 text-sm font-medium">{x.label}</span>
-                              <span className="text-xs text-muted-foreground">{x.priceLabel}</span>
+                              <span className="text-xs text-muted-foreground">{finishPriceLabel(x.id)}</span>
                             </label>
                           );
                         })}

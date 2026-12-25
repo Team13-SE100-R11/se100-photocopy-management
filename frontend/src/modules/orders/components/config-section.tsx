@@ -3,6 +3,7 @@
 import { Check, Contrast, Palette } from "lucide-react";
 import { useMemo } from "react";
 import { formatVnd } from "@/lib/format";
+import { DEFAULT_PRICE_CONFIG } from "@/modules/pricing/services/price-engine";
 import type { FinishingId, OrderFile, PrintConfig } from "../dto";
 import { orderRepository } from "../repositories";
 import { IntakeSection, Segment } from "./intake-section";
@@ -153,7 +154,7 @@ export function ConfigSection({
                     <span>
                       <span className="block text-sm font-medium">{f.label}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {f.price ? `+${formatVnd(f.price)}/${f.unit}` : "Miễn phí"}
+                        {DEFAULT_PRICE_CONFIG.finishing[f.priceKey] ? `+${formatVnd(DEFAULT_PRICE_CONFIG.finishing[f.priceKey])}/${f.unit}` : "Miễn phí"}
                       </span>
                     </span>
                   </label>

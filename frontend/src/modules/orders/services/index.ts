@@ -8,7 +8,6 @@ export {
   paperSizes,
   papers,
   sampleFiles,
-  unitPrice,
 } from "./pricing";
 export {
   DEPOSIT_PCT,
@@ -20,6 +19,7 @@ export {
   portalPapers,
   portalSizes,
   samplePortalFiles,
+  finishPriceLabel,
   unitPricePerPage,
 } from "./portal-pricing";
 export { buildPickupDueAt, formatPickupEta, minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
