@@ -70,7 +70,7 @@ export async function fetchCustomerOrders(accountId: string, phone?: string): Pr
     .order("created_at", { ascending: false });
   if (error) throw new Error("Không tải được lịch sử đơn hàng.");
   const rows = (data ?? []) as unknown as OrderRecord[];
-  return { customerId: customer.id, orders: rows.map((row) => toTrackedOrder(row, phone)) };
+  return { customerId: customer.id, orders: rows.map((row) => ({ ...toTrackedOrder(row, phone), ownerId: accountId })) };
 }
 
 export function subscribeCustomerOrders(customerId: string, onChange: () => void) {
