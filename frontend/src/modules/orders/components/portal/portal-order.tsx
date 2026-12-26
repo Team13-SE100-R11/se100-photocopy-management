@@ -22,11 +22,13 @@ import {
   nowStamp,
 } from "../../services";
 import { countRange } from "../../services/page-count";
+import { applyReorder, takeReorder, type ReorderPreset } from "../../services/reorder";
 import { uploadPrintFile } from "../../services/upload-client";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { QuotePanel } from "./quote-panel";
+import { ReorderBanner } from "./reorder-banner";
 import { finishLabels, SpecSection, specLabel } from "./spec-section";
 import { UploadSection } from "./upload-section";
 import { useQuoteHold } from "./use-quote-hold";
@@ -88,6 +90,15 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
   const [submitting, setSubmitting] = useState(false);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
   const [lastOrderPhone, setLastOrderPhone] = useState<string>("");
+  const [reorder, setReorder] = useState<ReorderPreset | null>(null);
+  useEffect(() => {
+    // Cấu hình đơn cũ do nút "Đặt lại" để lại (#204)
+    const t = setTimeout(() => {
+      const preset = takeReorder();
+      if (preset) setReorder(preset);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
   const router = useRouter();
   const hold = useQuoteHold();
 
@@ -115,7 +126,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
   const needReview = matches.filter((m) => m.material && m.material.restriction !== "forbidden");
 
   const updateFiles = (next: PortalFile[]) => {
-    setFiles(next);
+    setFiles(applyReorder(files, next, reorder));
     if (next.length === 0) hold.clear();
     else if (files.length === 0) hold.start();
     if (!next.some((f) => f.id === activeId)) setActiveId(next[0]?.id ?? null);
@@ -164,6 +175,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
           <span>{message}</span>
         </div>
       )}
+
+      {reorder && <ReorderBanner preset={reorder} onDismiss={() => setReorder(null)} />}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
@@ -348,6 +361,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
                 const serverNeedDeposit = serverDeposit > 0;
                 setLastOrderPhone(buyer.phone ?? "");
                 setFiles([]);
+                setReorder(null);
                 hold.clear();
                 setActiveId(null);
                 setNote("");
@@ -405,6 +419,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
             });
             // Xóa tệp đã gửi để không gửi trùng đơn khi bấm lại
             setFiles([]);
+            setReorder(null);
             hold.clear();
             setActiveId(null);
             setNote("");

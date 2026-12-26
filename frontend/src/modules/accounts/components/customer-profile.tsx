@@ -17,6 +17,7 @@ import { listOwnQualityClaims, submitQualityClaim } from "../claim-actions";
 import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
+import { ReorderButton } from "@/modules/orders/components/reorder-button";
 import { fetchCustomerOrders, subscribeCustomerOrders } from "@/modules/orders/services/live-orders";
 import { getSavedOrders, getServerSavedOrders, normalizeOrderCode, normalizePhone, subscribeOrders, trackedOrders, trackingSteps, type TrackedOrder } from "@/modules/orders/services";
 
@@ -151,6 +152,7 @@ export function CustomerProfile({ user }: { user: SessionUser }) {
                     <Pill tone={abandoned ? "red" : order.step === 5 ? "green" : "amber"}>{state}</Pill>
                     {order.total !== undefined && <span className="text-xs text-muted-foreground">Đã thu {formatVnd(paid)} / {formatVnd(order.total)}</span>}
                   </div>
+                  <ReorderButton orderCode={order.code} items={order.items} />
                   <Link href="/order/tracking" className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary/10 px-3 text-sm font-medium text-primary hover:bg-primary/15">
                     Theo dõi <ArrowUpRight className="size-4" />
                   </Link>
