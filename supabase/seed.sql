@@ -192,22 +192,38 @@ insert into public.printers (id, code, name, printer_type, status, location, ass
   ('44444444-4444-4444-8444-000000000006', 'MAY06', 'Brother HL-L2366 (dự phòng)', 'mono_laser', 'paused', 'Quầy 2', 'TS-MAY06', false, false)
 on conflict (id) do nothing;
 
-insert into public.queue_entries (id, queue_id, order_id, printer_id, status, is_reprint, is_urgent, awaiting_printer, due_at, estimated_minutes, started_at)
-select v.id, q.id, v.order_id, v.printer_id, v.status, v.is_reprint, v.is_urgent, v.awaiting, v.due_at, v.est, v.started
+-- Tài liệu của các đơn đang sản xuất. Đơn 004 ở 'queued' nên tự có lệnh in khi thêm print_configs.
+insert into public.print_files (id, file_code, order_id, source_type, original_name, file_format, external_url, page_count, page_count_source) values
+  ('dddddddd-dddd-4ddd-8ddd-000000000003', 'FL-SEED-003', '55555555-5555-4555-8555-000000000003', 'external_link', 'Slide_bai_giang.pdf',   'pdf', 'https://example.com/slide.pdf',   75, 'customer_declared'),
+  ('dddddddd-dddd-4ddd-8ddd-000000000004', 'FL-SEED-004', '55555555-5555-4555-8555-000000000004', 'external_link', 'De_cuong_on_tap.pdf',   'pdf', 'https://example.com/de-cuong.pdf', 40, 'customer_declared'),
+  ('dddddddd-dddd-4ddd-8ddd-000000000005', 'FL-SEED-005', '55555555-5555-4555-8555-000000000005', 'external_link', 'Bao_cao_thuc_tap.pdf',  'pdf', 'https://example.com/bao-cao.pdf',  50, 'customer_declared')
+on conflict (id) do nothing;
+
+insert into public.print_configs (id, config_code, order_id, file_id, color_mode, print_side, selected_page_count, copies, binding_type, unit_price, line_total) values
+  ('eeeeeeee-eeee-4eee-8eee-000000000003', 'CF-SEED-003', '55555555-5555-4555-8555-000000000003', 'dddddddd-dddd-4ddd-8ddd-000000000003', 'color', 'single', 75, 1, 'spiral', 2000, 250000),
+  ('eeeeeeee-eeee-4eee-8eee-000000000004', 'CF-SEED-004', '55555555-5555-4555-8555-000000000004', 'dddddddd-dddd-4ddd-8ddd-000000000004', 'bw',    'double', 40, 6, 'none',   300,  80000),
+  ('eeeeeeee-eeee-4eee-8eee-000000000005', 'CF-SEED-005', '55555555-5555-4555-8555-000000000005', 'dddddddd-dddd-4ddd-8ddd-000000000005', 'color', 'double', 50, 3, 'none',   2000, 300000)
+on conflict (id) do nothing;
+
+insert into public.queue_entries (id, queue_id, order_id, config_id, printer_id, status, is_reprint, is_urgent, awaiting_printer, due_at, estimated_minutes, started_at)
+select v.id, q.id, v.order_id, v.config_id, v.printer_id, v.status, v.is_reprint, v.is_urgent, v.awaiting, v.due_at, v.est, v.started
 from public.print_queues q
 cross join (values
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000001'::uuid, '55555555-5555-4555-8555-000000000004'::uuid, null::uuid,
-   'waiting', false, false, false, now() + interval '6 hours', 25, null::timestamptz),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', '55555555-5555-4555-8555-000000000005', '44444444-4444-4444-8444-000000000002',
-   'printing', true, true, false, now() + interval '3 hours', 40, now() - interval '20 minutes'),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', '55555555-5555-4555-8555-000000000003', null,
-   'waiting', false, false, true,  now() + interval '2 days', 90, null)
-) as v(id, order_id, printer_id, status, is_reprint, is_urgent, awaiting, due_at, est, started)
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002'::uuid, '55555555-5555-4555-8555-000000000005'::uuid, 'eeeeeeee-eeee-4eee-8eee-000000000005'::uuid,
+   '44444444-4444-4444-8444-000000000002'::uuid, 'printing', true, true, false, now() + interval '3 hours', 10, now() - interval '20 minutes'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', '55555555-5555-4555-8555-000000000003', 'eeeeeeee-eeee-4eee-8eee-000000000003',
+   null, 'waiting', false, false, true,  now() + interval '2 days', 6, null)
+) as v(id, order_id, config_id, printer_id, status, is_reprint, is_urgent, awaiting, due_at, est, started)
 where q.is_default
 on conflict (id) do nothing;
 
+insert into public.print_progresses (progress_code, order_id, config_id, queue_entry_id, printer_id, operator_id, planned_qty, completed_qty, status, started_at)
+select 'PI-SEED-005', '55555555-5555-4555-8555-000000000005', 'eeeeeeee-eeee-4eee-8eee-000000000005', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002',
+       '44444444-4444-4444-8444-000000000002', '22222222-2222-4222-8222-000000000003', 3, 1, 'printing', now() - interval '20 minutes'
+where not exists (select 1 from public.print_progresses);
+
 insert into public.dispatch_logs (entry_id, action, from_printer_id, to_printer_id, remaining_qty, reason, actor_id)
-select 'bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'wait', '44444444-4444-4444-8444-000000000003', null, 150,
+select 'bbbbbbbb-bbbb-4bbb-8bbb-000000000003', 'wait', '44444444-4444-4444-8444-000000000003', null, 1,
        'Máy MAY03 gặp sự cố kẹt giấy, chờ máy thay thế', '22222222-2222-4222-8222-000000000003'
 where not exists (select 1 from public.dispatch_logs);
 

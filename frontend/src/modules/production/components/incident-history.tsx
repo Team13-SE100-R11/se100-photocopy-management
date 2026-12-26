@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Incident } from "../dto";
@@ -5,10 +8,15 @@ import type { Incident } from "../dto";
 export function IncidentHistory({
   incidents,
   onResolve,
+  askResolution,
 }: {
   incidents: Incident[];
-  onResolve: (id: string) => void;
+  onResolve: (id: string, resolution?: string) => void;
+  /** Bắt buộc ghi kết quả xử lý trước khi đóng phiếu */
+  askResolution?: boolean;
 }) {
+  const [closing, setClosing] = useState<string | null>(null);
+  const [text, setText] = useState("");
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
       <header className="flex items-center justify-between gap-3">
@@ -42,11 +50,17 @@ export function IncidentHistory({
             {i.status === "processing" && (
               <button
                 type="button"
-                onClick={() => onResolve(i.id)}
+                onClick={() => (askResolution ? setClosing(i.id) : onResolve(i.id))}
                 className="mt-2 text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 Đánh dấu đã khắc phục
               </button>
+            )}
+            {i.status === "processing" && closing === i.id && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input autoFocus aria-label="Kết quả xử lý" value={text} onChange={(e) => setText(e.target.value)} placeholder="Kết quả xử lý (tối thiểu 5 ký tự)" className="h-9 min-w-0 flex-1 rounded-lg bg-card px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                <button type="button" disabled={text.trim().length < 5} onClick={() => { onResolve(i.id, text.trim()); setClosing(null); setText(""); }} className="h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-50">Đóng phiếu</button>
+              </div>
             )}
           </li>
         ))}
