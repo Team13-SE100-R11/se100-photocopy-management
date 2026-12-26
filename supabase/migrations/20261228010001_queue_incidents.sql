@@ -23,6 +23,8 @@ declare
   actor uuid := public.require_operator();
   source public.printers%rowtype;
   ticket public.print_incidents%rowtype;
+  job record;
+  target record;
   moved text[] := '{}';
   interrupted integer := 0;
 begin
@@ -57,7 +59,32 @@ begin
     resolution = 'Chuyển sang phiếu dừng máy ' || p_incident_code
     where printer_id = source.id and not stops_printer and status in ('open','handling');
   ticket := public.create_print_incident(p_incident_code, source.id, p_description, actor, 'critical', p_handling_plan);
-  select count(*) into interrupted from public.incident_impacts where incident_id = ticket.id;
+  for job in
+    select g.queue_entry_id, g.completed_qty, g.planned_qty, c.color_mode, c.paper_size, o.order_code, o.is_paused
+    from public.incident_impacts i
+    join public.print_progresses g on g.id = i.progress_id
+    join public.print_configs c on c.id = g.config_id
+    join public.print_orders o on o.id = g.order_id
+    where i.incident_id = ticket.id and g.queue_entry_id is not null
+  loop
+    interrupted := interrupted + 1;
+    continue when p_failover is not true or job.is_paused or job.completed_qty >= job.planned_qty;
+    select p.id, p.code into target from public.printers p
+    where p.is_active and p.status = 'ready'
+      and (job.color_mode <> 'color' or p.supports_color)
+      and (job.paper_size in ('A4','A5') or p.supports_a3)
+    order by (p.supports_color::int + p.supports_a3::int), p.code
+    limit 1 for update skip locked;
+    if found then
+      begin
+        perform public.start_queue_entry(job.queue_entry_id, target.id, 'Máy lỗi ' || source.code || ': ' || p_description);
+        moved := array_append(moved, job.order_code || ' → ' || target.code);
+      exception when raise_exception or check_violation or serialization_failure then
+        -- Keep the incident and leave this entry waiting for manual dispatch.
+        continue;
+      end;
+    end if;
+  end loop;
   return jsonb_build_object('interrupted', interrupted, 'moved', moved);
 end;
 $$;
