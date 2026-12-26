@@ -1,5 +1,7 @@
 -- Run after migrations as postgres with service-role JWT claims.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 create function pg_temp.fail_confirmation() returns trigger language plpgsql as $$
@@ -74,4 +76,6 @@ begin
   assert (select count(*)=2 from public.deliveries where order_id=ord);
 end;
 $$;
+select pass('counter delivery');
+select * from finish();
 rollback;

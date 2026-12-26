@@ -24,7 +24,9 @@ export function CounterDelivery({ row, orderId, onClose, onDone }: {
     let active = true;
     loadCounterSummary(orderId).then((data) => {
       if (!active) return;
-      if (!data?.items.some((i) => i.remaining > 0)) {
+      if (data && data.items.length === 0) {
+        setError("Đơn chưa có tài liệu in để bàn giao.");
+      } else if (!data?.items.some((i) => i.remaining > 0)) {
         setError("Đơn chưa đủ sản lượng hoặc không còn bản chờ giao.");
       } else setSummary(data);
     }).catch(() => { if (active) setError("Không tải được dữ liệu giao nhận."); });
