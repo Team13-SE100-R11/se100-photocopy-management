@@ -21,7 +21,7 @@ import { useLiveQueue } from "@/modules/printers/components/use-live-queue";
 import { stateLabels } from "@/modules/printers/services/printer-status";
 import { cannotPrint } from "@/modules/printers/services/queue-mock";
 import { IncidentDialog, IncidentHistory } from "@/modules/production/components";
-import { severityOptions, type IncidentReport } from "@/modules/production/dto";
+import { type IncidentReport } from "@/modules/production/dto";
 import type { ActionResult } from "@/modules/reports/dto/report";
 
 const newTicketCode = () => {
@@ -178,8 +178,6 @@ export function LiveQueueWorkspace() {
         ticketCode={ticket ?? ""}
         reporter={queue.me}
         people={queue.people}
-        // Trong database, mọi phiếu sự cố đều dừng máy (create_print_incident)
-        severities={severityOptions.filter((s) => s.id === "critical")}
         onClose={() => setTicket(null)}
         onSubmit={(v) => void report(v)}
       />

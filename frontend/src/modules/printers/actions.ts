@@ -11,12 +11,10 @@ import type { EmployeeOption, MaintenanceDraft, MaintenanceItem } from "./dto/ma
 import type { ManagedPrinter, PrinterHistoryRow, PrinterInput } from "./dto/printer";
 import { createMaintenanceInDb, finishMaintenanceInDb, listMaintenanceFromDb, startMaintenanceInDb, updateScheduledInDb } from "./repositories/maintenance";
 import type { LiveQueue } from "./dto/queue";
-import { advanceEntryInDb, getEntryDetail, listPrinterViews, loadQueueFromDb, recordOutputInDb, startEntryInDb } from "./repositories/queue";
+import { advanceEntryInDb, getEntryDetail, loadQueueFromDb, recordOutputInDb, startEntryInDb } from "./repositories/queue";
 import { changePrinterStatusInDb, listPrinterHistoryFromDb, listPrintersFromDb, savePrinterInDb } from "./repositories/supabase";
-import { needsOf } from "./services/live-queue";
 import { maintenanceTimeError, toVnLocal } from "./services/maintenance";
 import type { ManualStatus } from "./services/printer-status";
-import { suggestPrinters } from "./services/queue-rules";
 
 class UserError extends Error {}
 
@@ -190,33 +188,16 @@ const incidentError = (e: unknown) => {
 export async function reportIncidentAction(v: IncidentReport): Promise<ActionResult<{ interrupted: number; moved: string[] }>> {
   return run("reportIncident", async () => {
     const { db } = await dbFor(["admin", "staff"]);
-    const { data: actor, error: actorError } = await db.rpc("current_account_id");
-    if (actorError) throw actorError;
-    const before = (await loadQueueFromDb(db)).entries.filter((e) => e.status === "printing" && e.printerId === v.printerId);
-    const { error } = await createAdminClient().rpc("create_print_incident", {
+    const { data, error } = await db.rpc("report_queue_incident", {
       p_incident_code: v.ticketCode,
       p_printer_id: v.printerId,
       p_description: v.description ? `${v.type}: ${v.description}` : v.type,
-      p_reported_by: actor,
-      p_severity: "critical",
+      p_severity: v.severity,
       p_handling_plan: `Giao ${v.technician} xử lý`,
+      p_failover: v.failover,
     });
     if (error) throw incidentError(error);
-    const moved: string[] = [];
-    if (v.failover) {
-      for (const e of before) {
-        const target = suggestPrinters(needsOf(e), await listPrinterViews(db))[0];
-        if (!target) continue;
-        try {
-          await startEntryInDb(db, e.id, target.id, `Máy lỗi: ${v.type}`);
-          moved.push(`${e.orderCode} → ${target.code}`);
-        } catch (err) {
-          // Phiếu đã lập; lệnh chưa chuyển được vẫn nằm ở bảng Điều phối
-          console.error("[printers] failover", err);
-        }
-      }
-    }
-    return { interrupted: before.length, moved };
+    return data as { interrupted: number; moved: string[] };
   });
 }
 
