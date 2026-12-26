@@ -24,7 +24,7 @@ export function Hero() {
   return (
     <section className="relative isolate flex min-h-[calc(100svh-1rem)] w-full flex-col overflow-hidden rounded-[1.5rem] bg-slate-800 shadow-xl md:rounded-[2.5rem]">
       <Image src="/landing/copier.jpg" alt="Nhân viên đặt tài liệu vào máy photocopy" fill preload sizes="100vw" className="-z-20 object-cover object-center" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/75 via-slate-900/35 to-slate-900/10" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/85 via-slate-900/55 to-slate-900/25" />
 
       <header className="flex items-center justify-between gap-2 p-3 sm:p-4 md:p-6">
         <Link href="/order" className={pill}>Đặt in <ArrowUpRight className="hidden size-4 text-brand-accent sm:block" /></Link>
@@ -51,7 +51,7 @@ export function Hero() {
       </nav>
 
       <div className="px-5 pt-8 text-center text-white md:pt-10">
-        <h1 className="text-5xl leading-[1.05] font-extrabold tracking-tight drop-shadow-lg sm:text-7xl lg:text-8xl">
+        <h1 className="text-4xl leading-[1.1] font-extrabold tracking-tight drop-shadow-lg sm:text-7xl lg:text-8xl">
           In thật nhanh,
           <br />
           nhận thật gọn
