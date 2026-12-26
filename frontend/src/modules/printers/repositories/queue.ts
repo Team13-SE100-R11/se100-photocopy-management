@@ -91,7 +91,7 @@ export async function loadQueueFromDb(db: SupabaseClient): Promise<Omit<LiveQueu
   const [open, finished, incidents, logs, employees, printers] = await Promise.all([
     db.from("queue_entries").select(ENTRY_SELECT).in("status", ["waiting", "assigned", "printing", "finishing"]).limit(300),
     db.from("queue_entries").select(ENTRY_SELECT).eq("status", "done").gte("finished_at", dayAgo).order("finished_at", { ascending: false }).limit(20),
-    db.from("print_incidents").select("id, incident_code, printer_id, severity, description, status, handling_plan, resolution, occurred_at, version").order("occurred_at", { ascending: false }).limit(10),
+    db.from("print_incidents").select("id, incident_code, printer_id, severity, description, status, handling_plan, resolution, occurred_at, version").order("status").order("occurred_at", { ascending: false }).limit(100),
     db.from("dispatch_logs").select("id, action, from_printer_id, to_printer_id, remaining_qty, reason, actor_id, created_at, queue_entries ( print_orders ( order_code ) )").neq("action", "assign").order("created_at", { ascending: false }).limit(10),
     db.from("employees").select("account_id, full_name"),
     db.from("printers").select("id, code, name"),
