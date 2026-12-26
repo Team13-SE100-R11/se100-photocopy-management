@@ -29,6 +29,7 @@ interface OrderJoinRow {
   order_code: string;
   channel: "online" | "counter";
   status: string;
+  abandoned_at?: string | null;
   total_amount: number | string;
   deposit_required: number | string;
   deposit_state: "none" | "unpaid" | "reported" | "confirmed";
@@ -44,7 +45,7 @@ export async function listSettlementsFromDb(db: SupabaseClient): Promise<{
   const { data, error } = await db
     .from("print_orders")
     .select(
-      "id, order_code, channel, status, total_amount, deposit_required, deposit_state, deposit_reported_at, customers ( customer_name, phone ), payments ( amount, status )",
+      "id, order_code, channel, status, abandoned_at, total_amount, deposit_required, deposit_state, deposit_reported_at, customers ( customer_name, phone ), payments ( amount, status )",
     )
     .neq("status", "cancelled")
     .order("created_at", { ascending: false })
@@ -63,6 +64,7 @@ export async function listSettlementsFromDb(db: SupabaseClient): Promise<{
       total: Number(o.total_amount ?? 0),
       paid,
       channel: "pickup",
+      readyForPickup: o.status === "completed" && !o.abandoned_at,
       handover: o.status === "delivered" ? "done" : "pending",
       detail: {
         contact: o.customers?.phone ?? "",

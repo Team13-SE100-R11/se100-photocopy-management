@@ -81,16 +81,16 @@ export function SettlementTable({
                   Thu tiền
                 </button>
               )}
-              {r.handover !== "done" && (
+              {r.handover !== "done" && r.readyForPickup !== false && (
                 <button
                   type="button"
-                  disabled={due(r) > 0}
-                  title={due(r) > 0 ? "Cần thu đủ tiền trước khi bàn giao" : undefined}
+                  disabled={!r.readyForPickup && due(r) > 0}
+                  title={!r.readyForPickup && due(r) > 0 ? "Cần thu đủ tiền trước khi bàn giao" : undefined}
                   onClick={() => onHandover(r.code)}
                   className="inline-flex min-h-9 items-center gap-1 rounded-md bg-primary px-3 py-2 text-xs font-medium whitespace-nowrap text-primary-foreground hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <PackageCheck className="size-3.5" />
-                  Xác nhận đã nhận đủ
+                  {r.readyForPickup ? "Bàn giao" : "Xác nhận đã nhận đủ"}
                 </button>
               )}
             </>

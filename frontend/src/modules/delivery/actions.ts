@@ -1,5 +1,6 @@
 "use server";
 
+import { isLive } from "@/lib/mock-config";
 import { getCurrentUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PickupContactLog } from "./services/delivery-store";
@@ -131,4 +132,50 @@ export async function confirmAbandonedOrderForAdmin(input: { orderCode: string; 
   const { data, error } = await db.rpc("confirm_abandoned_order", { p_order_id: order.id, p_actor_id: actor.id, p_reason: reason });
   if (error || !data) throw new Error(error?.message ?? "Không xác nhận được đơn bỏ.");
   return data;
+}
+
+export type CounterSummary = {
+  due: number;
+  items: { id: string; label: string; remaining: number }[];
+};
+
+async function counterStaff() {
+  if (!isLive("pricing") || !isLive("delivery")) throw new Error("Chưa bật giao nhận và thanh toán.");
+  return requireDeliveryStaff();
+}
+
+export async function loadCounterSummary(orderId: string): Promise<CounterSummary | null> {
+  await counterStaff();
+  const { data, error } = await createAdminClient().rpc("counter_delivery_summary", { p_order: orderId });
+  if (error) throw new Error("Không tải được phiếu giao.");
+  return data;
+}
+
+export async function submitCounterDelivery(input: {
+  orderId: string;
+  request: string;
+  receiver: string;
+  phone: string;
+  expected: CounterSummary;
+  quantities: Record<string, number>;
+  cash: number;
+}) {
+  const actor = await counterStaff();
+  const items = Object.entries(input.quantities).filter(([, count]) => count > 0);
+  const { data, error } = await createAdminClient().rpc("counter_delivery", {
+    p_order: input.orderId,
+    p_actor: actor.id,
+    p_request: input.request,
+    p_receiver: input.receiver.trim(),
+    p_phone: input.phone.trim(),
+    p_configs: items.map(([id]) => id),
+    p_quantities: items.map(([, count]) => count),
+    p_expected: input.expected,
+    p_cash: input.cash,
+  });
+  if (error) {
+    if (error.message.includes("Invalid receiver phone")) return { error: "Số điện thoại người nhận không hợp lệ." };
+    return { error: "Không ghi được phiếu. Hãy tải lại để kiểm tra số tiền và số bản còn lại." };
+  }
+  return { receipt: data as string };
 }

@@ -26,6 +26,7 @@ export interface SettlementRow {
   paid: number;
   channel: HandoverChannel;
   handover: HandoverStatus;
+  readyForPickup?: boolean;
   /** Ví dụ "Đã đóng gói tại quầy B" */
   note?: string;
   detail?: SettlementDetail;
