@@ -69,8 +69,8 @@ Xác nhận toàn bộ luồng nghiệp vụ trọng yếu (`UC 4.1`–`UC 4.12`
 ### 3.2. Đặt in từ xa, tệp tin và đặt đơn tại quầy (`UC 4.2`)
 | Mã TC | UC / Issue | Vai trò | Điều kiện tiên quyết | Các bước thao tác | Kết quả mong đợi | Hình thức |
 | --- | --- | --- | --- | --- | --- | --- |
-| TC-07 | UC 4.2.1 / #64, #131 | Khách đăng nhập | Ở `/order` | Tải PDF 10 trang, chọn A4 màu, 12 bản, đóng gáy lò xo, chưa tick cam kết bản quyền | Nút `Đặt in và đặt cọc` bị vô hiệu; báo giá `360.000đ`, cọc 50% `180.000đ` | **Playwright (`#131`)** |
-| TC-08 | UC 4.2.1 / #121, #199 | Khách đăng nhập | Đã tải tệp ở TC-07 | Tick cam kết bản quyền rồi bấm `Đặt in và đặt cọc` | Mở hộp thoại VietQR mã `DH-...`, số tiền `180.000đ` | **Playwright (`#131`)** |
+| TC-07 | UC 4.2.1 / #64, #131 | Khách đăng nhập | Ở `/order` | Tải PDF 10 trang, chọn A4 màu, 12 bản, đóng gáy lò xo, chưa tick cam kết bản quyền | Nút `Đặt in và đặt cọc` bị vô hiệu; báo giá `348.000đ`, cọc 50% `174.000đ` | **Playwright (`#131`)** |
+| TC-08 | UC 4.2.1 / #121, #199 | Khách đăng nhập | Đã tải tệp ở TC-07 | Tick cam kết bản quyền rồi bấm `Đặt in và đặt cọc` | Mở hộp thoại VietQR mã `DH-...`, số tiền `174.000đ` | **Playwright (`#131`)** |
 | TC-09 | UC 4.2.1 / #131 | Khách đăng nhập | Ở `/order` | Tải PDF 5 trang trắng đen 2 mặt, 4 bản (6.000đ) | Hiển thị `Không cần đặt cọc, trả tiền khi nhận.`, đặt thành công | **Playwright (`#131`)** |
 | TC-10 | UC 4.2.2 / #66 | Khách | Ở `/order` | Tải tệp sai định dạng `.exe` | Hiện cảnh báo chỉ nhận PDF, DOCX, PPTX, JPG, PNG; bỏ qua tệp sai | **Playwright (`#131`)** |
 | TC-11 | UC 4.2.2 / #66 | Khách | Ở `/order` | Dán link ngoài miền `example.com`, sau đó dán link `drive.google.com` | Từ chối link ngoài; chấp nhận link Drive với nhãn `Chờ duyệt` | **Playwright (`#131`)** |
@@ -96,7 +96,7 @@ Xác nhận toàn bộ luồng nghiệp vụ trọng yếu (`UC 4.1`–`UC 4.12`
 | TC-23 | UC 4.4.1 / #74, #75 | Admin | Ở `/admin/pricing` | Kiểm tra cấu hình bảng giá và tính thử theo khổ/màu/bậc số lượng | A4 trắng đen 50/100/500 trang khớp `15.000đ / 28.500đ / 135.000đ` (khi áp PR #214 / `order-pricing.ts`) | **Vitest** (`price-config.test.ts`, `order-pricing.test.ts`) |
 | TC-24 | UC 4.4.2 / #76 | Hệ thống | Có báo giá `createdAt` | Kiểm tra hàm hiệu lực báo giá 30 phút | Đúng 30 phút hết hạn, số phút còn lại không âm | **Vitest** (`quote-rules.test.ts`) |
 | TC-25 | UC 4.4.4 / #77 | Hệ thống | Đơn ≤ 200k, > 200k, khách bỏ đơn ≥ 2 lần | Kiểm tra `computeDeposit` và cổng đặt in | ≤ 200k cọc `0`; > 200k cọc 50% làm tròn lên 1.000đ; bỏ đơn ≥ 2 lần trả trước 100% (xem ghi chú lỗi cổng khách ≤ 200k tại `theo-doi-loi.md`) | **Vitest** + **Playwright (`#132`)** |
-| TC-26 | UC 4.4.4 / #132 | Khách vãng lai | SĐT `0938 445 566` (`noShowCount: 2`) | Đặt đơn `220.000đ`, bấm `Tôi đã chuyển khoản`, tra cứu lại | Hiện `Cần trả trước toàn bộ`, cọc `220.000đ`, trạng thái `Đã báo chuyển khoản` | **Playwright (`#132`)** |
+| TC-26 | UC 4.4.4 / #132 | Khách vãng lai | SĐT `0938 445 566` (`noShowCount: 2`) | Đặt đơn `209.000đ`, bấm `Tôi đã chuyển khoản`, tra cứu lại | Hiện `Cần trả trước toàn bộ`, cọc `209.000đ`, trạng thái `Đã báo chuyển khoản` | **Playwright (`#132`)** |
 | TC-27 | UC 4.4.5 / #79, #81 | Nhân viên | Có đơn chờ xác nhận cọc | Ở `/staff/payments`, nhập mã giao dịch ≥ 6 ký tự rồi xác nhận nhận cọc | Trạng thái cọc chuyển `confirmed`, đơn tự sang hàng đợi in | **Playwright (`#131`)** |
 | TC-28 | UC 4.4.5 / #80, #131 | Nhân viên | Đơn in xong chưa thu đủ tiền | Mở `PaymentDialog`, thử thu tiền mặt và VietQR | VietQR khóa nút nếu mã giao dịch < 6 ký tự; tiền mặt tính đúng tiền thối | **Playwright (`#131`)** |
 | TC-29 | UC 4.4.6 / #82, #83 | Nhân viên / Admin | Đơn cần hoàn tiền 30.000đ và 120.000đ | Nhân viên vào `/staff/billing` duyệt cả 2 khoản | Khoản ≤ 50.000đ nhân viên duyệt được; > 50.000đ phải Admin duyệt | Thủ công (Supabase) |
@@ -116,7 +116,7 @@ Xác nhận toàn bộ luồng nghiệp vụ trọng yếu (`UC 4.1`–`UC 4.12`
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-36 | UC 4.7.1 / #94, #131 | Nhân viên | Đơn đang ở `Đang in tại máy` | Nhập sản lượng đạt `120`, hỏng `0`, bấm `Lưu sản lượng`, `Hoàn tất in →`, `Đạt KCS`, `Chuyển thu ngân / Giao` | Tiến độ đạt `100%`, đơn chuyển đúng qua KCS (khi có gia công) và sang giao nhận | **Playwright (`#131`)** |
 | TC-37 | UC 4.7.2 / #95, #96 | Nhân viên | Có máy đang in | Bấm `Báo cáo sự cố máy in` mức nghiêm trọng, sau đó điều phối sang máy khác | Máy chuyển `error`, phần đã in đạt được giữ nguyên không in trùng | Thủ công |
-| TC-38 | UC 4.8.1 / #102, #131 | Nhân viên | Đơn đã in xong còn nợ `180.000đ` | Ở `/staff/payments`, kiểm tra nút `Xác nhận đã nhận đủ`, sau đó thu tiền rồi bàn giao | Nút bị khóa khi còn nợ; mở khóa sau khi thu đủ; khách thấy `Đã giao` ở `/order/tracking` | **Playwright (`#131`)** |
+| TC-38 | UC 4.8.1 / #102, #131 | Nhân viên | Đơn đã in xong còn nợ `174.000đ` | Ở `/staff/payments`, kiểm tra nút `Xác nhận đã nhận đủ`, sau đó thu tiền rồi bàn giao | Nút bị khóa khi còn nợ; mở khóa sau khi thu đủ; khách thấy `Đã giao` ở `/order/tracking` | **Playwright (`#131`)** |
 | TC-39 | UC 4.8.3 / #103, #104 | Nhân viên / Admin | Đơn chờ nhận > 1 ngày và > 7 ngày | Lưu lịch sử liên hệ; Admin xác nhận bỏ đơn quá 7 ngày | Ghi nhật ký liên hệ; `no_show_count` tăng và tự bật `is_prepay_required` khi ≥ 2 | Thủ công |
 
 ### 3.7. Khách hàng, hỗ trợ, bản quyền, kho, chốt ca & báo cáo (`UC 4.9`–`UC 4.12`)

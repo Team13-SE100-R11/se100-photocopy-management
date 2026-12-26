@@ -17,14 +17,14 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
     await page.locator('input[aria-label="Chọn tệp tài liệu"]').setInputFiles(pdf);
     await expect(page.getByText("1 tệp • 10 trang")).toBeVisible();
 
-    // Cấu hình in: A4, In màu, 12 bản, Đóng gáy lò xo -> 240.000đ + 120.000đ = 360.000đ, cọc 180.000đ
+    // Cấu hình in: A4, In màu, 12 bản, Đóng gáy lò xo -> 228.000đ (giảm 5% cho 120 trang) + 120.000đ = 348.000đ, cọc 174.000đ
     await page.getByRole("radio", { name: "In màu" }).click();
     await page.locator('input[id^="copies-"]').fill("12");
     await page.locator("label", { hasText: "Đóng gáy lò xo" }).click();
 
     const quoteAside = page.locator("aside");
-    await expect(quoteAside.getByText("360.000đ")).toBeVisible();
-    await expect(quoteAside.getByText("180.000đ").first()).toBeVisible();
+    await expect(quoteAside.getByText("348.000đ")).toBeVisible();
+    await expect(quoteAside.getByText("174.000đ").first()).toBeVisible();
 
     // Chưa tick cam kết bản quyền thì không gửi được
     const submitBtn = quoteAside.getByRole("button", { name: "Đặt in và đặt cọc" });
@@ -41,7 +41,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
     expect(codeMatch, `Không tách được mã đơn từ "${depositTitle}"`).not.toBeNull();
     const orderCode = codeMatch![1];
 
-    await expect(depositDialog.getByText("180.000đ")).toBeVisible();
+    await expect(depositDialog.getByText("174.000đ")).toBeVisible();
     await depositDialog.getByRole("button", { name: "Tôi đã chuyển khoản" }).click();
     await expect(page.locator('div[role="status"]')).toContainText(orderCode);
 
@@ -52,7 +52,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
     await depositRow.locator(`input[aria-label="Mã giao dịch cọc ${orderCode}"]`).fill("FT2612250001");
     await depositRow.getByRole("button", { name: "Xác nhận đã nhận cọc" }).click();
     await expect(page.locator('div[role="status"]')).toContainText(
-      `${orderCode}: đã xác nhận nhận cọc 180.000đ`,
+      `${orderCode}: đã xác nhận nhận cọc 174.000đ`,
     );
 
     // Nhân viên xử lý in tại /staff/printing
@@ -90,21 +90,21 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
     await readyCard.getByRole("button", { name: "Chuyển thu ngân / Giao" }).click();
     await expect(page.locator('div[role="status"]')).toContainText(`${orderCode} đã chuyển sang giao nhận.`);
 
-    // Thu phần còn lại 180.000đ bằng tiền mặt rồi xác nhận giao hàng
+    // Thu phần còn lại 174.000đ bằng tiền mặt rồi xác nhận giao hàng
     await page.goto("/staff/payments");
     const settlementRow = page.locator("table tbody tr", { hasText: orderCode });
     await expect(settlementRow).toBeVisible();
-    await expect(settlementRow.getByText("360.000đ")).toBeVisible();
-    await expect(settlementRow.getByText("180.000đ")).toBeVisible();
+    await expect(settlementRow.getByText("348.000đ")).toBeVisible();
+    await expect(settlementRow.getByText("174.000đ")).toBeVisible();
     await expect(settlementRow.getByRole("button", { name: "Xác nhận đã nhận đủ" })).toBeDisabled();
 
     await settlementRow.getByRole("button", { name: "Thu tiền" }).click();
     const payDialog = page.getByRole("dialog");
     await expect(payDialog).toBeVisible();
-    await expect(payDialog.getByText("180.000đ").first()).toBeVisible();
+    await expect(payDialog.getByText("174.000đ").first()).toBeVisible();
     await payDialog.getByRole("tab", { name: "Tiền mặt" }).click();
     await payDialog.locator("#cash-in").fill("200000");
-    await expect(payDialog.getByText(/Tiền thối lại:/)).toContainText("20.000đ");
+    await expect(payDialog.getByText(/Tiền thối lại:/)).toContainText("26.000đ");
     await payDialog.getByRole("button", { name: "Xác nhận đã thu tiền" }).click();
 
     await expect(settlementRow.getByText("Đã thanh toán")).toBeVisible();
@@ -121,7 +121,7 @@ test.describe("Luồng đặt đơn từ xa đến giao nhận (#131)", () => {
     await page.locator('section[aria-label="Đơn gần đây"]').getByRole("button", { name: new RegExp(orderCode) }).click();
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText(`#${orderCode}`);
-    await expect(detailPanel).toContainText("360.000đ");
+    await expect(detailPanel).toContainText("348.000đ");
     await expect(detailPanel).toContainText("0đ");
     await expect(detailPanel).toContainText("Đã xác nhận đặt cọc");
     await expect(
