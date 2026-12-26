@@ -667,7 +667,7 @@ function PickupFollowupPanel({
     };
   }, []);
   const agedOrders = orders
-    .filter((order) => order.step === 4 && !order.abandonedAt && !abandoned[order.code])
+    .filter((order) => order.step === 4 && !order.abandonedAt && (live || !abandoned[order.code]))
     .map((order) => ({ order, readyAt: legacyReadyAt(order) }))
     .filter((item): item is { order: TrackedOrder; readyAt: string } => Boolean(item.readyAt))
     .map((item) => ({ ...item, age: now - new Date(item.readyAt).getTime() }))
@@ -684,7 +684,7 @@ function PickupFollowupPanel({
           orderCode: order.code,
           result: entry.result,
           note: entry.note.trim() || "Đã liên hệ khách nhắc nhận đơn.",
-          rescheduledAt: entry.rescheduledAt ? new Date(entry.rescheduledAt).toISOString() : undefined,
+          rescheduledAt: entry.rescheduledAt ? new Date(`${entry.rescheduledAt}+07:00`).toISOString() : undefined,
           idempotencyKey: crypto.randomUUID(),
         });
         await onRefresh();
@@ -701,7 +701,7 @@ function PickupFollowupPanel({
       orderCode: order.code,
       result: entry.result,
       note: entry.note.trim() || "Đã liên hệ khách nhắc nhận đơn.",
-      rescheduledAt: entry.rescheduledAt ? new Date(entry.rescheduledAt).toISOString() : undefined,
+      rescheduledAt: entry.rescheduledAt ? new Date(`${entry.rescheduledAt}+07:00`).toISOString() : undefined,
       actedBy: role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng",
     });
     onMessage(`${order.code}: đã lưu lần liên hệ với khách.`);
@@ -760,10 +760,10 @@ function PickupFollowupPanel({
                     <p className="font-mono text-xs font-semibold text-primary">{order.code}</p>
                     <p className="mt-1 font-medium">{order.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{order.customer ?? "Khách hàng"} · {order.phone ?? "Chưa có số điện thoại"}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Sẵn sàng nhận từ {new Date(readyAt).toLocaleString("vi-VN")} · {days} ngày</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Sẵn sàng nhận từ {new Date(readyAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {days} ngày{age > 168 * 3_600_000 && <strong className="ml-2 text-red-700">Quá hạn 7 ngày</strong>}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Đã liên hệ {orderContacts.length} lần{order.phone ? ` · Khách từng bỏ ${getNoShowCount(order.phone)} đơn` : ""}</p>
                     {orderContacts.slice(0, 3).map((contact) => (
-                      <p key={contact.id} className="mt-1 text-xs text-muted-foreground">{new Date(contact.createdAt).toLocaleString("vi-VN")} · {contact.result === "reached" ? "Đã liên hệ" : contact.result === "no_answer" ? "Không nghe máy" : contact.result === "rescheduled" ? "Hẹn lại" : "Đã xác nhận đến nhận"} · {contact.note}</p>
+                      <p key={contact.id} className="mt-1 text-xs text-muted-foreground">{new Date(contact.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {contact.result === "reached" ? "Đã liên hệ" : contact.result === "no_answer" ? "Không nghe máy" : contact.result === "rescheduled" ? "Hẹn lại" : "Đã xác nhận đến nhận"} · {contact.note}</p>
                     ))}
                   </div>
                   <div className="flex w-full flex-col gap-2 sm:max-w-md">
@@ -795,8 +795,8 @@ function PickupFollowupPanel({
             {contacts.slice(0, 10).map((contact) => (
               <li key={contact.id} className="rounded-lg bg-muted/50 px-3 py-2 text-xs">
                 <p className="font-medium">{contact.orderCode} · Lần {contact.attempt} · {contact.actedBy}</p>
-                <p className="mt-0.5 text-muted-foreground">{new Date(contact.createdAt).toLocaleString("vi-VN")} · {contact.note}</p>
-                {contact.rescheduledAt && <p className="mt-0.5 text-muted-foreground">Hẹn lại {new Date(contact.rescheduledAt).toLocaleString("vi-VN")}</p>}
+                <p className="mt-0.5 text-muted-foreground">{new Date(contact.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {contact.note}</p>
+                {contact.rescheduledAt && <p className="mt-0.5 text-muted-foreground">Hẹn lại {new Date(contact.rescheduledAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</p>}
               </li>
             ))}
           </ol>

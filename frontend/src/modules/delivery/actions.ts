@@ -50,6 +50,8 @@ export async function listPickupFollowupsForStaff() {
   const { data: orderData, error: orderError } = await db.from("print_orders")
     .select("id, order_code, status, total_amount, due_at, completed_at, delivered_at, abandoned_at, created_at, updated_at, customer_id, channel")
     .eq("status", "completed")
+    .is("abandoned_at", null)
+    .is("delivered_at", null)
     .order("completed_at", { ascending: true })
     .limit(300);
   if (orderError) throw new Error("Không tải được đơn chờ nhận.");
@@ -59,7 +61,7 @@ export async function listPickupFollowupsForStaff() {
   const customerIds = [...new Set(orders.map((order) => order.customer_id))];
   const [{ data: customerData, error: customerError }, { data: contactData, error: contactError }] = await Promise.all([
     db.from("customers").select("id, account_id, customer_name, phone").in("id", customerIds),
-    db.from("delivery_contact_logs").select("id, order_id, action_type, attempt_no, contact_result, rescheduled_pickup_at, note, acted_by, created_at").in("order_id", orderIds).order("created_at", { ascending: false }).limit(500),
+    db.from("delivery_contact_logs").select("id, order_id, action_type, attempt_no, contact_result, rescheduled_pickup_at, note, acted_by, created_at").eq("action_type", "staff_contact").in("order_id", orderIds).order("created_at", { ascending: false }).limit(500),
   ]);
   if (customerError || contactError) throw new Error("Không tải được khách hàng hoặc lịch sử liên hệ.");
   const customers = new Map(((customerData ?? []) as DbCustomer[]).map((customer) => [customer.id, customer]));
@@ -90,7 +92,7 @@ export async function listPickupFollowupsForStaff() {
     orderCode: codeByOrderId.get(contact.order_id) ?? "",
     attempt: contact.attempt_no,
     result: toResult[contact.contact_result ?? "no_answer"] ?? "no_answer",
-    note: contact.note ?? (contact.action_type === "mark_overdue_7d" ? "Quá hạn 7 ngày" : ""),
+    note: contact.note ?? "",
     rescheduledAt: contact.rescheduled_pickup_at ?? undefined,
     actedBy: contact.acted_by ?? "Tác vụ hệ thống",
     createdAt: contact.created_at,
