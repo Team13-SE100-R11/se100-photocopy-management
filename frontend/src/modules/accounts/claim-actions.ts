@@ -261,3 +261,28 @@ export async function decideQualityClaim(input: {
   if (error || !updated) throw new Error("Khiếu nại đã được xử lý hoặc không thể cập nhật.");
   return { escalated: false };
 }
+
+export async function incidentDocuments(code: string) {
+  await requireStaff();
+  const db = createAdminClient();
+  const { data: incident } = await db.from("print_incidents").select("id").eq("incident_code", code.trim().toUpperCase()).maybeSingle();
+  if (!incident) return [];
+  const { data, error } = await db.from("incident_impacts")
+    .select("progress_id, completed_qty_at_interruption, print_progresses(progress_code, print_orders(order_code))")
+    .eq("incident_id", incident.id).gt("completed_qty_at_interruption", 0);
+  if (error) throw new Error("Không tải được các phiên in.");
+  return (data ?? []).map((row) => {
+    const p = row.print_progresses as unknown as { progress_code: string; print_orders: { order_code: string } };
+    return { incident: String(incident.id), progress: String(row.progress_id), label: p.print_orders.order_code + " · " + p.progress_code, max: Number(row.completed_qty_at_interruption) };
+  });
+}
+
+export async function reprintIncident(incident: string, progress: string, qty: number) {
+  const actor = await requireStaff();
+  if (!Number.isSafeInteger(qty) || qty < 1) throw new Error("Số bản không hợp lệ.");
+  const { data, error } = await createAdminClient().rpc("reprint_incident", {
+    p_incident: incident, p_progress: progress, p_qty: qty, p_actor: actor.id,
+  });
+  if (error || !data) throw new Error("Không tạo được đơn in lại.");
+  return String(data);
+}
