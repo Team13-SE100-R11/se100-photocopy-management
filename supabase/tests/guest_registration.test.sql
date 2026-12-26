@@ -1,5 +1,9 @@
 -- Run on a migrated local database with psql -v ON_ERROR_STOP=1.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
+select set_config('request.jwt.claim.role','service_role',true);
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
 do $$
 declare
   uid uuid := gen_random_uuid();
@@ -55,4 +59,6 @@ begin
   end;
 end;
 $$;
+select pass('guest registration');
+select * from finish();
 rollback;
