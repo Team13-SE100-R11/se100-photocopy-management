@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { PageHero } from "@/components/layout/page-hero";
 import { getCustomerOrGuest } from "@/lib/auth";
 import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
 import { PortalOrder } from "@/modules/orders/components/portal";
@@ -24,8 +25,11 @@ async function OrderForm() {
 
 export default function PortalOrderPage() {
   return (
-    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-card" aria-busy="true" />}>
-      <OrderForm />
-    </Suspense>
+    <>
+      <PageHero title="Đặt in nhanh" />
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-card" aria-busy="true" />}>
+        <OrderForm />
+      </Suspense>
+    </>
   );
 }
