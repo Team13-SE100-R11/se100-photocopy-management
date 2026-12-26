@@ -66,7 +66,7 @@ export function IncidentReprint() {
         <input aria-label="Mã sự cố" name="incident" required disabled={busy} className={inputCls} placeholder="Mã sự cố" onChange={() => { setItems([]); setMessage(""); }} />
         {selected && <>
           <select aria-label="Phiên in bị lỗi" className={inputCls} disabled={busy} value={selected.progress} onChange={(e) => setChoice(e.target.value)}>
-            {items.map((item) => <option key={item.progress} value={item.progress}>{item.label} · đã in {item.max} bản</option>)}
+            {items.map((item) => <option key={item.progress} value={item.progress}>{item.label} · còn có thể in bù {item.max} bản</option>)}
           </select>
           <label>Số bản bị lỗi<input className={inputCls} name="qty" type="number" min={1} max={selected.max} required /></label>
         </>}

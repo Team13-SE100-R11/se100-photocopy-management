@@ -1,5 +1,7 @@
 -- Run after migrations, with psql -v ON_ERROR_STOP=1.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
 do $$
 declare
   staff uuid;
@@ -10,9 +12,6 @@ declare
   cfg uuid;
   file_id uuid;
   reprinted uuid;
-  printer uuid;
-  progress uuid;
-  incident uuid;
   code text;
   delivered timestamptz;
   accepted boolean;
@@ -65,4 +64,6 @@ begin
   assert (select amount=60000 and status='pending' from public.refund_requests where order_id=ord);
 end;
 $$;
+select pass('quality reprints');
+select * from finish();
 rollback;

@@ -278,14 +278,16 @@ export async function incidentDocuments(code: string) {
   const db = createAdminClient();
   const { data: incident } = await db.from("print_incidents").select("id").eq("incident_code", code.trim().toUpperCase()).maybeSingle();
   if (!incident) return [];
-  const { data, error } = await db.from("incident_impacts")
-    .select("progress_id, completed_qty_at_interruption, print_progresses(progress_code, print_orders(order_code))")
-    .eq("incident_id", incident.id).gt("completed_qty_at_interruption", 0);
+  const { data, error } = await db.from("incident_reprint_limits")
+    .select("progress_id, progress_code, order_code, remaining")
+    .eq("incident_id", incident.id).gt("remaining", 0);
   if (error) throw new Error("Không tải được các phiên in.");
-  return (data ?? []).map((row) => {
-    const p = row.print_progresses as unknown as { progress_code: string; print_orders: { order_code: string } };
-    return { incident: String(incident.id), progress: String(row.progress_id), label: p.print_orders.order_code + " · " + p.progress_code, max: Number(row.completed_qty_at_interruption) };
-  });
+  return (data ?? []).map((row) => ({
+    incident: String(incident.id),
+    progress: String(row.progress_id),
+    label: row.order_code + " · " + row.progress_code,
+    max: Number(row.remaining),
+  }));
 }
 
 export async function reprintIncident(incident: string, progress: string, qty: number) {
