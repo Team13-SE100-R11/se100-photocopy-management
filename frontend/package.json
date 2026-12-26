@@ -9,6 +9,9 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "node e2e/run-e2e.mjs all",
+    "test:e2e:remote": "node e2e/run-e2e.mjs remote",
+    "test:e2e:guest": "node e2e/run-e2e.mjs guest",
     "db:start": "supabase --workdir .. start",
     "db:stop": "supabase --workdir .. stop",
     "db:reset": "supabase --workdir .. db reset",
@@ -33,6 +36,7 @@
     "write-excel-file": "^4.1.17"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
