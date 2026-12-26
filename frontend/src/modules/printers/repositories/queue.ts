@@ -41,7 +41,7 @@ interface EntryRow {
   } | null;
 }
 
-function toDetail(e: EntryRow, done: Map<string, { good: number; bad: number }>): QueueEntryDetail {
+function toDetail(e: EntryRow, done: Map<string, { good: number; bad: number; progress?: QueueEntryDetail["progress"] }>): QueueEntryDetail {
   const c = e.print_configs;
   const output = done.get(e.id);
   const labels = c?.finishing_options?.labels;
@@ -60,6 +60,7 @@ function toDetail(e: EntryRow, done: Map<string, { good: number; bad: number }>)
     channel: e.print_orders.channel === "counter" ? "counter" : "online",
     paused: e.print_orders.is_paused,
     customer: e.print_orders.customers?.customer_name ?? "Khách",
+    progress: output?.progress,
     completed: output?.good ?? 0,
     wasted: output?.bad ?? 0,
     document: c && {
@@ -99,13 +100,17 @@ export async function loadQueueFromDb(db: SupabaseClient): Promise<Omit<LiveQueu
 
   const rows = [...open.data!, ...finished.data!] as unknown as EntryRow[];
   // Lệnh đã chuyển máy có nhiều phiên in: cộng số bản của các phiên lại
-  const done = new Map<string, { good: number; bad: number }>();
+  const done = new Map<string, { good: number; bad: number; progress?: QueueEntryDetail["progress"] }>();
   if (rows.length) {
-    const { data, error } = await db.from("print_progresses").select("queue_entry_id, completed_qty, wasted_qty").in("queue_entry_id", rows.map((r) => r.id));
+    const { data, error } = await db.from("print_progresses").select("id, version, status, queue_entry_id, completed_qty, wasted_qty").in("queue_entry_id", rows.map((r) => r.id));
     if (error) throw error;
     for (const g of data) {
       const sum = done.get(g.queue_entry_id) ?? { good: 0, bad: 0 };
-      done.set(g.queue_entry_id, { good: sum.good + g.completed_qty, bad: sum.bad + g.wasted_qty });
+      done.set(g.queue_entry_id, {
+        good: sum.good + g.completed_qty,
+        bad: sum.bad + g.wasted_qty,
+        progress: g.status === "printing" ? { id: g.id, version: g.version } : sum.progress,
+      });
     }
   }
   const printerName = new Map(printers.data!.map((p) => [p.id as string, `${p.code} ${p.name}`]));
@@ -143,8 +148,8 @@ export async function startEntryInDb(db: SupabaseClient, entryId: string, printe
   if (error) throw error;
 }
 
-export async function recordOutputInDb(db: SupabaseClient, entryId: string, completed: number, wasted: number) {
-  const { error } = await db.rpc("record_queue_output", { p_entry_id: entryId, p_completed: completed, p_wasted: wasted });
+export async function recordOutputInDb(db: SupabaseClient, entryId: string, completed: number, wasted: number, progress: { id: string; version: number }) {
+  const { error } = await db.rpc("record_queue_output", { p_entry_id: entryId, p_completed: completed, p_wasted: wasted, p_progress_id: progress.id, p_expected_version: progress.version });
   if (error) throw error;
 }
 

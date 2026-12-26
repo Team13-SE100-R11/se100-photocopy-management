@@ -7,6 +7,7 @@ export type FinishingKind = "laminate" | "binding" | "trim";
 export type PrinterState = "idle" | "running" | "paused" | "error" | "maintenance" | "retired";
 
 export interface QueueJob {
+  progressKey?: string;
   id: string;
   code: string;
   title: string;

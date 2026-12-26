@@ -57,7 +57,7 @@ export function QueueBoard({
             <div className="space-y-3">
               {items.map((job) => (
                 <JobCard
-                  key={job.id}
+                  key={job.progressKey ?? job.id}
                   job={job}
                   printerName={printers.find((p) => p.id === job.printerId)?.name}
                   availablePrinters={job.suggested ? bySuggestion(usable, job.suggested) : usable}

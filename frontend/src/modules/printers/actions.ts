@@ -144,10 +144,11 @@ export async function startEntryAction(entryId: string, printerId: string, reaso
   });
 }
 
-export async function recordOutputAction(entryId: string, completed: number, wasted: number): Promise<ActionResult> {
+export async function recordOutputAction(entryId: string, completed: number, wasted: number, progress?: { id: string; version: number }): Promise<ActionResult> {
   return run("recordOutput", async () => {
     if (!Number.isSafeInteger(completed) || !Number.isSafeInteger(wasted)) throw new UserError("Số bản không hợp lệ.");
-    await recordOutputInDb((await dbFor(["admin", "staff"])).db, entryId, completed, wasted);
+    if (!progress) throw new UserError("Phiên in đã thay đổi. Hãy tải lại hàng đợi.");
+    await recordOutputInDb((await dbFor(["admin", "staff"])).db, entryId, completed, wasted, progress);
     return null;
   });
 }
