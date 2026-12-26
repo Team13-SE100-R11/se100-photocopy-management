@@ -2,12 +2,14 @@ import { AlertTriangle, Building2, Coins, Mail, MapPin, Phone, UserRound } from 
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import type { AccountCustomer, CustomerOrderStatus } from "../dto";
+import { totalSpent } from "../services/customer-mapper";
 import { MAX_REDEEM_PCT, POINT_VALUE_VND, pointsToVnd } from "../loyalty";
 
 const statusMeta: Record<CustomerOrderStatus, { label: string; cls: string }> = {
   pending: { label: "Chờ duyệt", cls: "bg-red-100 text-red-700" },
   printing: { label: "Đang xử lý", cls: "bg-primary/10 text-primary" },
   done: { label: "Hoàn thành", cls: "bg-emerald-100 text-emerald-800" },
+  cancelled: { label: "Đã hủy", cls: "bg-muted text-muted-foreground" },
 };
 
 export function CustomerDetail({ customer }: { customer: AccountCustomer | null }) {
@@ -18,7 +20,7 @@ export function CustomerDetail({ customer }: { customer: AccountCustomer | null 
       </aside>
     );
   }
-  const spent = customer.orders.reduce((s, o) => s + o.total, 0);
+  const spent = totalSpent(customer.orders);
 
   return (
     <aside className="space-y-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8 xl:sticky xl:top-20">
