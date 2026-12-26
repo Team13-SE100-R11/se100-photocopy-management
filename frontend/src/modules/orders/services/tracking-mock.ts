@@ -38,6 +38,7 @@ export interface TrackedOrder {
   code: string;
   /** Tài khoản khách sở hữu đơn: mỗi khách chỉ tra cứu được đơn của mình */
   ownerId: string;
+  noShowCount?: number;
   /** Trạng thái thực tế trong print_orders (khi nối Supabase) */
   dbStatus?: "pending" | "quoted" | "confirmed" | "queued" | "printing" | "completed" | "delivered" | "cancelled";
   /** Phiên bản khóa lạc quan (khi nối Supabase) */
