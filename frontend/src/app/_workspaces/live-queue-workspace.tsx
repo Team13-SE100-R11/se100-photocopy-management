@@ -31,15 +31,15 @@ const newTicketCode = () => {
 
 /** Hàng đợi in trên Supabase (#86–#88): mỗi tài liệu của đơn là một lệnh in */
 export function LiveQueueWorkspace() {
-  const queue = useLiveQueue();
-  const { jobs, printers, incidents } = queue;
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const orders = useOrderControls((text, ok) => setMessage({ text, ok }));
+  const queue = useLiveQueue(orders.reload);
+  const { jobs, printers, incidents } = queue;
   const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
   const [printerId, setPrinterId] = useState("all");
   const [priority, setPriority] = useState<PriorityFilter>("all");
   const [source, setSource] = useState<SourceFilter>("all");
-  const orders = useOrderControls((text, ok) => setMessage({ text, ok }));
 
   const jobOf = (id: string) => jobs.find((j) => j.id === id);
   const nameOf = (id: string) => printers.find((p) => p.id === id)?.name ?? "máy in";
