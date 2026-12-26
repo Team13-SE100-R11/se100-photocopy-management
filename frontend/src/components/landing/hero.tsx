@@ -17,7 +17,7 @@ const facts = [
   { label: "Đặt cọc", value: "Đơn trên 200k" },
 ];
 
-const pill = "inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-slate-900 shadow-sm hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const pill = "inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold whitespace-nowrap sm:px-6 text-slate-900 shadow-sm hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 /** Khối đầu trang: khung bo tròn lớn, ảnh nền và các thẻ nổi */
 export function Hero() {
@@ -26,8 +26,8 @@ export function Hero() {
       <Image src="/landing/copier.jpg" alt="Nhân viên đặt tài liệu vào máy photocopy" fill preload sizes="100vw" className="-z-20 object-cover object-center" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/75 via-slate-900/35 to-slate-900/10" />
 
-      <header className="flex items-center justify-between gap-3 p-4 md:p-6">
-        <Link href="/order" className={pill}>Đặt in <ArrowUpRight className="size-4 text-brand-accent" /></Link>
+      <header className="flex items-center justify-between gap-2 p-3 sm:p-4 md:p-6">
+        <Link href="/order" className={pill}>Đặt in <ArrowUpRight className="hidden size-4 text-brand-accent sm:block" /></Link>
         <dl className="hidden gap-8 rounded-full bg-white/90 px-8 py-2 shadow-sm backdrop-blur-xl lg:flex">
           {facts.map((f) => (
             <div key={f.label}>
@@ -36,7 +36,9 @@ export function Hero() {
             </div>
           ))}
         </dl>
-        <Link href="/order/tracking" className={pill}>Theo dõi <ArrowUpRight className="size-4 text-brand-accent" /></Link>
+        {/* Màn hình nhỏ không có thanh lối tắt bên trái nên cần nút đăng nhập ở đây */}
+        <Link href="/login" className={`${pill} ml-auto lg:hidden`}>Đăng nhập</Link>
+        <Link href="/order/tracking" className={pill}>Theo dõi <ArrowUpRight className="hidden size-4 text-brand-accent sm:block" /></Link>
       </header>
 
       <nav aria-label="Lối tắt" className="absolute top-1/2 left-6 hidden -translate-y-1/2 flex-col gap-2 rounded-full bg-white/70 p-2 shadow-lg backdrop-blur-xl lg:flex">
