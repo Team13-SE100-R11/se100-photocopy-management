@@ -1,16 +1,14 @@
 -- Run against an isolated, migrated PostgreSQL database.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
 do $$
 declare
   customer uuid;
   manager uuid;
   employee uuid;
   job uuid;
-  machine uuid;
-  document uuid;
-  config uuid;
   ready timestamptz := now() - interval '8 days';
-  receipt timestamptz;
 begin
   insert into accounts(username, role_id) select 'delivery-admin', id from roles where code='admin' returning id into manager;
   insert into accounts(username, role_id) select 'delivery-staff', id from roles where code='staff' returning id into employee;
@@ -36,4 +34,6 @@ begin
   end loop;
   assert (select count(*) from notifications where order_id=job and customer_id=customer)=4;
 end $$;
+select pass('order notifications');
+select * from finish();
 rollback;
