@@ -61,8 +61,13 @@ begin
     order by (p.supports_color::int + p.supports_a3::int), p.code
     limit 1 for update skip locked;
     if found then
-      perform public.start_queue_entry(job.queue_entry_id, target.id, 'Máy lỗi ' || source.code || ': ' || p_description);
-      moved := array_append(moved, job.order_code || ' → ' || target.code);
+      begin
+        perform public.start_queue_entry(job.queue_entry_id, target.id, 'Máy lỗi ' || source.code || ': ' || p_description);
+        moved := array_append(moved, job.order_code || ' → ' || target.code);
+      exception when raise_exception or check_violation or serialization_failure then
+        -- Keep the incident and leave this entry waiting for manual dispatch.
+        continue;
+      end;
     end if;
   end loop;
   return jsonb_build_object('interrupted', interrupted, 'moved', moved);

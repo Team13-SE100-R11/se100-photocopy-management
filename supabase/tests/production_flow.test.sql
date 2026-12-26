@@ -1,4 +1,4 @@
-﻿-- Run after the local seed. All fixture changes roll back.
+-- Run after the local seed. All fixture changes roll back.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(1);
@@ -52,10 +52,16 @@ begin
     raise exception 'stale progress accepted';
   exception when serialization_failure then null; end;
   perform public.record_queue_output(entry, 20, 0, g.id, g.version);
+  -- A compatible target exists, but the order now requires an unpaid deposit.
+  update public.printers set status = 'ready' where id = c;
+  update public.print_orders set deposit_required = 1, deposit_state = 'unpaid' where id = g.order_id;
   result := public.report_queue_incident('SC-B', b, 'Kẹt giấy', 'critical', 'Kiểm tra', true);
   assert jsonb_array_length(result->'moved') = 0;
   assert (select awaiting_printer and status = 'waiting' from public.queue_entries where id = entry);
-  update public.printers set status = 'ready' where id = c;
+  assert exists (select from public.print_incidents where incident_code = 'SC-B' and printer_id = b);
+  assert (select status = 'incident' from public.printers where id = b);
+  assert (select status = 'ready' from public.printers where id = c);
+  update public.print_orders set deposit_required = 0, deposit_state = 'none' where id = g.order_id;
   perform public.start_queue_entry(entry, c, 'Đã có máy');
   begin
     perform public.start_queue_entry(entry, c, 'Thử lại');
