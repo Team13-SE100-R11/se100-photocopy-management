@@ -5,9 +5,9 @@ import { PortalFooter } from "@/components/layout/portal-chrome";
 import { Hero } from "./hero";
 
 const services = [
-  { img: "/landing/print-output.jpg", title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3." },
+  { img: "/landing/printer-poster.jpg", title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3." },
   { img: "/landing/books.jpg", title: "Đóng cuốn giáo trình", text: "Gáy lò xo hoặc gáy keo, chắc tay, lật dễ." },
-  { img: "/landing/color-paper.jpg", title: "Giấy bìa và ép plastic", text: "Chọn định lượng giấy, ép bóng để tài liệu bền hơn." },
+  { img: "/landing/scanner.jpg", title: "In số lượng lớn", text: "Đề cương, tài liệu cho cả lớp, hẹn giờ lấy một lần." },
 ];
 
 const steps = [
@@ -19,8 +19,11 @@ const steps = [
 export function Landing() {
   return (
     <>
-      <main className="mx-auto w-full max-w-7xl space-y-16 px-3 pt-3 pb-10 sm:px-6 sm:pt-6">
-        <Hero />
+      <main className="w-full pb-10">
+        <div className="p-2">
+          <Hero />
+        </div>
+        <div className="mx-auto mt-14 max-w-7xl space-y-16 px-3 sm:px-6">
 
         <section aria-labelledby="services">
           <h2 id="services" className="text-3xl font-extrabold tracking-tight sm:text-4xl">Tiệm làm được gì</h2>
@@ -59,6 +62,7 @@ export function Landing() {
             Đặt in ngay <ArrowUpRight className="size-4" />
           </Link>
         </section>
+        </div>
       </main>
       <PortalFooter />
     </>

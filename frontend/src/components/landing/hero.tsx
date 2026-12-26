@@ -22,8 +22,8 @@ const pill = "inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 tex
 /** Khối đầu trang: khung bo tròn lớn, ảnh nền và các thẻ nổi */
 export function Hero() {
   return (
-    <section className="relative isolate overflow-hidden rounded-[2rem] bg-sky-100 shadow-2xl ring-8 ring-white md:rounded-[3rem] lg:min-h-[46rem]">
-      <Image src="/landing/copier.jpg" alt="Nhân viên đặt tài liệu vào máy photocopy" fill preload sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover object-center" />
+    <section className="relative isolate flex min-h-[calc(100svh-1rem)] w-full flex-col overflow-hidden rounded-[1.5rem] bg-slate-800 shadow-xl md:rounded-[2.5rem]">
+      <Image src="/landing/copier-paper.jpg" alt="Máy photocopy đang in tài liệu, phía sau là các chồng giấy" fill preload sizes="100vw" className="-z-20 object-cover object-[center_32%]" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/75 via-slate-900/35 to-slate-900/10" />
 
       <header className="flex items-center justify-between gap-3 p-4 md:p-6">
@@ -59,7 +59,7 @@ export function Hero() {
         </p>
       </div>
 
-      <div className="mt-10 flex flex-col gap-4 p-4 md:flex-row md:items-end md:justify-between md:p-6 lg:absolute lg:inset-x-0 lg:bottom-0 lg:pl-24">
+      <div className="mt-auto flex flex-col gap-4 p-4 pt-10 md:flex-row md:items-end md:justify-between md:p-6 lg:pl-24">
         <div className="max-w-sm rounded-[2rem] bg-white p-6 text-slate-900 shadow-xl">
           <h2 className="text-lg font-bold">Xem giá trước khi đặt</h2>
           <p className="mt-2 text-sm text-slate-600">Không cần tài khoản. Báo giá được giữ trong 30 phút để bạn kiểm tra lại cấu hình.</p>
