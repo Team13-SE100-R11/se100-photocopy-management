@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 import { normalizeVietnamesePhone } from "@/lib/phone";
 import { savePhoneOtpProof } from "@/lib/phone-otp-token";
 import { USE_MOCK } from "@/lib/mock-config";
+import { AUTH_ENABLED } from "@/lib/auth-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const purpose = "register";
+// A live registration consumes a database verification, even with mock orders.
+const mockRegistration = USE_MOCK && !AUTH_ENABLED;
 const otpHash = (phone: string, code: string) => createHash("sha256").update(`${phone}:${purpose}:${code}`).digest("hex");
 const response = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
 
@@ -16,7 +19,7 @@ export async function POST(request: Request) {
   if (!phone || (action !== "send" && action !== "verify")) return response({ error: "Số điện thoại hoặc thao tác chưa hợp lệ." }, 400);
 
   if (action === "send") {
-    if (USE_MOCK) {
+    if (mockRegistration) {
       if (process.env.NODE_ENV === "production") return response({ error: "Không thể dùng OTP giả trong production." }, 503);
       return response({ sent: true, demoCode: "123456" });
     }
@@ -58,7 +61,7 @@ export async function POST(request: Request) {
 
   const code = typeof input?.code === "string" ? input.code.trim() : "";
   if (!/^\d{6}$/.test(code)) return response({ error: "Mã xác minh gồm 6 chữ số." }, 400);
-  if (USE_MOCK) {
+  if (mockRegistration) {
     if (process.env.NODE_ENV === "production") return response({ error: "Không thể dùng OTP giả trong production." }, 503);
     if (code !== "123456") return response({ error: "Mã xác minh không đúng hoặc đã hết hạn." }, 400);
     await savePhoneOtpProof(phone);
