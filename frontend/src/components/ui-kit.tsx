@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 export const inputCls =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 export const btnPrimary =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:shadow-none";
+  "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 disabled:shadow-none";
 export const btnSoft =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-primary/10 px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
 export const btnDanger =
-  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-red-100 px-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-red-100 px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
 
 /** Khối nội dung có tiêu đề, icon và vùng thao tác */
 export function Panel({
@@ -29,7 +29,7 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8", className)}>
+    <section className={cn("rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/8 sm:p-6", className)}>
       {(title || actions) && (
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -60,7 +60,7 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 rounded-xl bg-primary/5 p-1.5">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 rounded-3xl bg-card p-1.5 shadow-sm ring-1 ring-foreground/8">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -69,8 +69,8 @@ export function Tabs<T extends string>({
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
           className={cn(
-            "flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            value === t.id ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-card",
+            "flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            value === t.id ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-primary/10",
           )}
         >
           {t.icon && <t.icon className="size-4" />}
