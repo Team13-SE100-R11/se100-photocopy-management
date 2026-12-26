@@ -31,7 +31,7 @@ export function AdminNav({ role, onNavigate }: { role: StaffRole; onNavigate?: (
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                    "group flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
@@ -68,7 +68,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
 export function AdminSidebar({ role }: { role: StaffRole }) {
   const RoleIcon = role === "admin" ? ShieldCheck : UserRound;
   return (
-    <aside className="hidden w-64 shrink-0 flex-col gap-4 self-start overflow-y-auto border-r border-border bg-card/80 p-5 backdrop-blur lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <aside className="hidden w-64 shrink-0 flex-col gap-4 self-start overflow-y-auto rounded-[2rem] bg-card/85 p-5 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur lg:sticky lg:top-3 lg:m-3 lg:flex lg:h-[calc(100vh-1.5rem)]">
       <BrandMark />
       <div className="flex flex-wrap gap-2">
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">

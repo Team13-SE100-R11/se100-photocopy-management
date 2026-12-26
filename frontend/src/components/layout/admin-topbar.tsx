@@ -13,7 +13,7 @@ export function AdminTopbar({ role, user, userId, authEnabled }: { role: StaffRo
   const router = useRouter();
   return (
     <>
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-card/80 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <header className="sticky top-2 z-30 mx-2 mt-2 flex items-center gap-3 rounded-full bg-card/85 px-4 py-2 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur-xl sm:mx-4 sm:px-5 lg:top-3 lg:mt-3 lg:ml-0">
         <span className="lg:hidden"><BrandMark compact /></span>
         <form
           role="search"
@@ -31,7 +31,7 @@ export function AdminTopbar({ role, user, userId, authEnabled }: { role: StaffRo
             placeholder="Tìm mã đơn, SĐT khách hàng, tên tài liệu..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-10 w-full rounded-lg bg-muted pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 w-full rounded-full bg-muted pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
         </form>
         <div className="ml-auto flex items-center gap-3">
