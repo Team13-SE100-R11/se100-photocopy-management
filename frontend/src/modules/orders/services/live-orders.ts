@@ -79,7 +79,7 @@ export function subscribeCustomerOrders(customerId: string, onChange: () => void
   const channel = supabase
     .channel(`customer-orders:${customerId}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "print_orders", filter: `customer_id=eq.${customerId}` }, onChange)
-    .subscribe();
+    .subscribe((status: string) => { if (status === "SUBSCRIBED") onChange(); });
   return () => { void supabase.removeChannel(channel); };
 }
 

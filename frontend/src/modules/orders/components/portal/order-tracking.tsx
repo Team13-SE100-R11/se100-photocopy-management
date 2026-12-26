@@ -52,19 +52,26 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   useEffect(() => {
     if (!live || !userId) return;
     let closed = false;
+    let generation = 0;
     let unsubscribe: () => void = () => {};
     // Danh sách lấy từ API để có đủ tài liệu, tiền cọc và version; Realtime chỉ báo khi nào cần tải lại
     const load = async () => {
+      const request = ++generation;
       try {
         const res = await fetch("/api/orders");
         const body = (await res.json().catch(() => null)) as { orders?: TrackedOrder[] } | null;
         if (!res.ok || !Array.isArray(body?.orders)) throw new Error("load");
-        if (!closed) setLiveOrders(body.orders);
+        if (!closed && request === generation) {
+          setLiveOrders(body.orders.map(order => ({ ...order, ownerId: userId })));
+          setActionErr(current => current === "Không tải được đơn hàng từ máy chủ." ? null : current);
+        }
       } catch {
-        if (!closed) setActionErr("Không tải được đơn hàng từ máy chủ.");
+        if (!closed && request === generation) setActionErr("Không tải được đơn hàng từ máy chủ.");
       }
     };
     void load();
+    window.addEventListener("online", load);
+    const timer = window.setInterval(load, 60_000);
     void fetchCustomerOrders(userId, defaultPhone)
       .then(({ customerId }) => {
         if (!closed) unsubscribe = subscribeCustomerOrders(customerId, () => void load());
@@ -75,6 +82,8 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
     return () => {
       closed = true;
       unsubscribe();
+      window.removeEventListener("online", load);
+      window.clearInterval(timer);
     };
   }, [defaultPhone, live, userId]);
 

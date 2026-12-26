@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { StaffRole } from "./nav-config";
 import { isLive } from "@/lib/mock-config";
-import { fetchAccountNotifications, markLiveNotificationsRead, subscribeAccountNotifications } from "@/modules/delivery/services/live-notifications";
-import type { DeliveryNotification } from "@/modules/delivery/services";
+import { useLiveNotifications } from "@/modules/delivery/services/live-notifications";
 
 interface Notice {
   id: string;
@@ -34,43 +33,23 @@ const noticesFor = (role: StaffRole): Notice[] => {
 
 export function AdminNotifications({ role, userId }: { role: StaffRole; userId?: string }) {
   const mockNotices = noticesFor(role);
-  const [liveNotices, setLiveNotices] = useState<DeliveryNotification[]>([]);
-  const live = isLive("delivery") && Boolean(userId);
-  useEffect(() => {
-    if (!live || !userId) return;
-    let closed = false;
-    let subscribed = false;
-    let unsubscribe: () => void = () => {};
-    const refresh = async () => {
-      try {
-        const notices = await fetchAccountNotifications(userId);
-        if (closed) return;
-        setLiveNotices(notices);
-        if (!subscribed) {
-          subscribed = true;
-          unsubscribe = subscribeAccountNotifications(userId, () => { void refresh(); });
-        }
-      } catch {
-        if (!closed) setLiveNotices([]);
-      }
-    };
-    void refresh();
-    return () => { closed = true; unsubscribe(); };
-  }, [live, userId]);
+  const live = isLive("delivery");
+  const inbox = useLiveNotifications(live ? userId : undefined, false);
+  const liveNotices = inbox.notifications;
   const notices: Notice[] = live
     ? liveNotices.map((notice) => ({
         id: notice.eventKey,
         icon: notice.type === "incident_delay" ? AlertTriangle : notice.type === "care_reply" ? ClipboardList : Wallet,
         text: `${notice.title}: ${notice.content}`,
-        time: new Date(notice.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        href: notice.orderCode ? `/${role}/orders` : `/${role}/care`,
+        time: new Date(notice.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" }),
+        href: notice.type === "pickup_reminder" ? (role === "admin" ? "/admin/inventory" : "/staff/payments") : notice.orderCode ? `/${role}/orders` : `/${role}/care`,
         tone: notice.type === "incident_delay" ? "bg-red-100 text-red-700" : "bg-primary/10 text-primary",
       }))
     : mockNotices;
   const [open, setOpen] = useState(false);
   const [read, setRead] = useState<string[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  const unread = live ? liveNotices.filter((notice) => !notice.readAt).length : notices.filter((n) => !read.includes(n.id)).length;
+  const unread = live ? inbox.unread : notices.filter((n) => !read.includes(n.id)).length;
 
   useEffect(() => {
     if (!open) return;
@@ -109,8 +88,7 @@ export function AdminNotifications({ role, userId }: { role: StaffRole; userId?:
               disabled={unread === 0}
               onClick={() => {
                 if (live) {
-                  const keys = liveNotices.filter((notice) => !notice.readAt).map((notice) => notice.eventKey);
-                  void markLiveNotificationsRead(keys).then(() => setLiveNotices((current) => current.map((notice) => ({ ...notice, readAt: notice.readAt ?? new Date().toISOString() }))));
+                  void inbox.markRead();
                 } else setRead(notices.map((n) => n.id));
               }}
               className="text-xs font-medium text-primary hover:underline disabled:text-muted-foreground disabled:no-underline"
@@ -118,7 +96,8 @@ export function AdminNotifications({ role, userId }: { role: StaffRole; userId?:
               Đánh dấu đã đọc tất cả
             </button>
           </div>
-          <ul>
+          {live && inbox.failed && <p role="status" className="p-2 text-xs">Chưa đồng bộ được thông báo. Hệ thống sẽ thử lại.</p>}
+          <ul className="max-h-[60vh] overflow-y-auto">
             {notices.map((n) => {
               const isRead = live ? Boolean(liveNotices.find((notice) => notice.eventKey === n.id)?.readAt) : read.includes(n.id);
               return (
@@ -127,7 +106,7 @@ export function AdminNotifications({ role, userId }: { role: StaffRole; userId?:
                     href={n.href}
                     onClick={() => {
                       if (live) {
-                        void markLiveNotificationsRead([n.id]).then(() => setLiveNotices((current) => current.map((notice) => notice.eventKey === n.id ? { ...notice, readAt: new Date().toISOString() } : notice)));
+                        void inbox.markRead(n.id);
                       } else setRead((r) => (r.includes(n.id) ? r : [...r, n.id]));
                       setOpen(false);
                     }}
@@ -138,7 +117,7 @@ export function AdminNotifications({ role, userId }: { role: StaffRole; userId?:
                     </span>
                     <span className="min-w-0 text-sm">
                       <span className={cn("block", !isRead && "font-medium")}>{n.text}</span>
-                      <span className="text-xs text-muted-foreground">Hôm nay, {n.time}</span>
+                      <span className="text-xs text-muted-foreground">{!live && "Hôm nay, "}{n.time}</span>
                     </span>
                   </Link>
                 </li>

@@ -89,7 +89,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
 
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
-  const guestNoShow = guestDigits.length >= 9
+  const guestNoShow = !isLive("orders") && guestDigits.length >= 9
     ? Math.max(initialCustomers.find((c) => c.phone.replace(/\D/g, "") === guestDigits)?.noShowCount ?? 0, delivery.noShowCounts[guestDigits] ?? 0)
     : 0;
   const buyer = asGuest || !customer

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 async function Tracking() {
   const user = await getCustomerOrGuest();
-  return <OrderTracking userId={user?.id} defaultPhone={user?.phone} />;
+  return <OrderTracking key={user?.id ?? "guest"} userId={user?.id} defaultPhone={user?.phone} />;
 }
 
 export default function TrackingPage() {
