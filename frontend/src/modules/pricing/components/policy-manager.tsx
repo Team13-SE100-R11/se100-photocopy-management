@@ -102,7 +102,7 @@ export function PolicyManager() {
       await reload(true);
       setDraft(null);
       setReason("");
-      setMessage("Đã ban hành chính sách mới, áp dụng ngay. Đơn đã xác nhận trước đó giữ chính sách cũ.");
+      setMessage("Đã lưu chính sách mới.");
       return;
     }
 
@@ -165,7 +165,7 @@ export function PolicyManager() {
           {!editing && selected.id !== "default" && selected.status !== "scheduled" && (
             <p className="flex items-center gap-2 rounded-xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground">
               <Lock className="size-4 shrink-0" />
-              Phiên bản {selected.code} đã áp dụng cho đơn nên không sửa được. Muốn thay đổi, hãy tạo phiên bản mới.
+              Phiên bản {selected.code} đã ban hành nên không sửa được. Muốn thay đổi, hãy tạo phiên bản mới.
             </p>
           )}
 
