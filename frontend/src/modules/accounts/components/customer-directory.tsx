@@ -4,24 +4,47 @@ import { CheckCircle2, Search, UserPlus, Users } from "lucide-react";
 import { PageHero } from "@/components/layout/page-hero";
 import { FilterSheet } from "@/components/responsive/filter-sheet";
 import { ResponsiveTable } from "@/components/responsive/responsive-table";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
+import { isLive } from "@/lib/mock-config";
 import { Coins } from "lucide-react";
+import { createCustomerAction, listCustomersAction } from "../customer-actions";
 import type { AccountCustomer, NewCustomerInput } from "../dto";
 import { initialCustomers } from "../services";
+import { totalSpent } from "../services/customer-mapper";
 import { CustomerDetail } from "./customer-detail";
 import { CustomerFormDialog } from "./customer-form-dialog";
 
 const normalize = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
 
 export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string }) {
-  const [customers, setCustomers] = useState<AccountCustomer[]>(initialCustomers);
-  const [selectedId, setSelectedId] = useState<string | null>(initialCustomers[0].id);
+  const live = isLive("accounts");
+  const [customers, setCustomers] = useState<AccountCustomer[]>(live ? [] : initialCustomers);
+  const [selectedId, setSelectedId] = useState<string | null>(live ? null : initialCustomers[0].id);
+  const [loading, setLoading] = useState(live);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState(initialQuery);
   const [prepayOnly, setPrepayOnly] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!live) return;
+    let active = true;
+    listCustomersAction()
+      .then((res) => {
+        if (!active) return;
+        if (!res.ok) return setError(res.error);
+        setCustomers(res.data);
+        setSelectedId(res.data[0]?.id ?? null);
+      })
+      .catch(() => active && setError("Không tải được danh sách khách hàng."))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [live]);
 
   const q = normalize(query.trim());
   const rows = customers.filter(
@@ -35,7 +58,18 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
   );
   const selected = customers.find((c) => c.id === selectedId) ?? null;
 
-  const add = (v: NewCustomerInput) => {
+  const add = async (v: NewCustomerInput) => {
+    setError(null);
+    setMessage(null);
+    if (live) {
+      const res = await createCustomerAction(v).catch(() => ({ ok: false as const, error: "Không lưu được khách hàng." }));
+      setDialog(false);
+      if (!res.ok) return setError(res.error);
+      setCustomers((cs) => [res.data, ...cs]);
+      setSelectedId(res.data.id);
+      setMessage(`Đã thêm khách hàng ${v.name}.`);
+      return;
+    }
     const id = `c${Date.now()}`;
     setCustomers((cs) => [
       { id, name: v.name, phone: v.phone, email: v.email, taxCode: v.taxCode.trim() || undefined, address: v.address || undefined, points: 0, noShowCount: 0, orders: [] },
@@ -72,6 +106,12 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
         </div>
       )}
 
+      {error && (
+        <div role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
           <div className="flex flex-wrap items-center gap-3">
@@ -100,7 +140,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
               rowKey={(c) => c.id}
               minWidth={640}
               rowClassName={(c) => (c.id === selectedId ? "bg-primary/5" : undefined)}
-              empty={<p className="px-4 py-10 text-center text-muted-foreground">Không tìm thấy khách hàng phù hợp.</p>}
+              empty={<p className="px-4 py-10 text-center text-muted-foreground">{loading ? "Đang tải danh sách khách hàng…" : "Không tìm thấy khách hàng phù hợp."}</p>}
               columns={[
                 {
                   key: "name",
@@ -114,7 +154,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
                   ),
                 },
                 { key: "orders", header: "Số đơn", right: true, cell: (c) => <span className="tabular-nums">{c.orders.length}</span> },
-                { key: "spent", header: "Tổng chi tiêu", right: true, cell: (c) => <span className="whitespace-nowrap tabular-nums">{formatVnd(c.orders.reduce((x, o) => x + o.total, 0))}</span> },
+                { key: "spent", header: "Tổng chi tiêu", right: true, cell: (c) => <span className="whitespace-nowrap tabular-nums">{formatVnd(totalSpent(c.orders))}</span> },
                 {
                   key: "noshow",
                   header: "Bỏ đơn",
@@ -129,7 +169,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
         <CustomerDetail customer={selected} />
       </div>
 
-      <CustomerFormDialog open={dialog} onClose={() => setDialog(false)} onSubmit={add} />
+      <CustomerFormDialog live={live} open={dialog} onClose={() => setDialog(false)} onSubmit={add} />
     </>
   );
 }

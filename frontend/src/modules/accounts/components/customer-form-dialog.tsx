@@ -9,7 +9,7 @@ import type { NewCustomerInput } from "../dto";
 const field =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-function Form({ onSubmit }: { onSubmit: (v: NewCustomerInput) => void }) {
+function Form({ live, onSubmit }: { live: boolean; onSubmit: (v: NewCustomerInput) => void }) {
   const [v, setV] = useState<Omit<NewCustomerInput, "address">>({ name: "", phone: "", email: "", taxCode: "" });
   const [addr, setAddr] = useState<AddressValue>(emptyAddress);
   const set = (p: Partial<typeof v>) => setV((s) => ({ ...s, ...p }));
@@ -37,21 +37,24 @@ function Form({ onSubmit }: { onSubmit: (v: NewCustomerInput) => void }) {
           <label htmlFor="cf-email" className="mb-1.5 block text-sm font-medium">Email</label>
           <input id="cf-email" type="email" value={v.email} onChange={(e) => set({ email: e.target.value })} className={field} />
         </div>
-        <div>
+        {!live && <div>
           <label htmlFor="cf-tax" className="mb-1.5 block text-sm font-medium">Mã số thuế (nếu xuất HĐ)</label>
           <input id="cf-tax" value={v.taxCode} onChange={(e) => set({ taxCode: e.target.value })} className={field} />
-        </div>
+        </div>}
       </div>
-      <AddressInput label="Địa chỉ" value={addr} onChange={setAddr} />
+      {/* Bảng customers chưa có cột mã số thuế và địa chỉ nên chỉ hiện ở chế độ mẫu */}
+      {!live && <AddressInput label="Địa chỉ" value={addr} onChange={setAddr} />}
     </form>
   );
 }
 
 export function CustomerFormDialog({
+  live,
   open,
   onClose,
   onSubmit,
 }: {
+  live: boolean;
   open: boolean;
   onClose: () => void;
   onSubmit: (v: NewCustomerInput) => void;
@@ -69,7 +72,7 @@ export function CustomerFormDialog({
         </>
       }
     >
-      {open && <Form onSubmit={onSubmit} />}
+      {open && <Form live={live} onSubmit={onSubmit} />}
     </ResponsiveDialog>
   );
 }

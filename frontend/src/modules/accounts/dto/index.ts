@@ -1,6 +1,6 @@
 export * from "./auth";
 
-export type CustomerOrderStatus = "pending" | "printing" | "done";
+export type CustomerOrderStatus = "pending" | "printing" | "done" | "cancelled";
 
 export interface CustomerOrder {
   code: string;
