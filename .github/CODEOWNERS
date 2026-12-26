@@ -1,7 +1,18 @@
-# Mọi thay đổi cần ít nhất một người trong danh sách review.
-# Chủ sở hữu mặc định; thêm dòng riêng theo thư mục khi nhóm phân công phân hệ.
-*                      @CallMeeTiiu
+# Mỗi thay đổi cần ít nhất một người trong danh sách duyệt. Dòng khớp cuối cùng có hiệu lực.
+# Mỗi phần có hai người vì tác giả không tự duyệt được PR của mình.
+*                                   @CallMeeTiiu @phuocthuan123vt
 
-# Thay đổi CSDL và CI ảnh hưởng toàn nhóm
-/supabase/             @CallMeeTiiu
-/.github/              @CallMeeTiiu
+# Phân hệ, theo người phụ trách use case ở Phase 2
+/frontend/src/modules/accounts/     @Truong102006 @CallMeeTiiu
+/frontend/src/modules/production/   @Truong102006 @CallMeeTiiu
+/frontend/src/modules/delivery/     @Truong102006 @CallMeeTiiu
+/frontend/src/modules/orders/       @24521914-ux @CallMeeTiiu
+/frontend/src/modules/inventory/    @24521914-ux @CallMeeTiiu
+/frontend/src/modules/pricing/      @CallMeeTiiu @24521914-ux
+/frontend/src/modules/printers/     @CallMeeTiiu @Truong102006
+/frontend/src/modules/reports/      @phuocthuan123vt @CallMeeTiiu
+/frontend/src/components/           @ngocxuyen0629 @CallMeeTiiu
+
+# CSDL và CI ảnh hưởng toàn nhóm
+/supabase/                          @CallMeeTiiu @phuocthuan123vt
+/.github/                           @CallMeeTiiu @phuocthuan123vt

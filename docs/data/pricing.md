@@ -3,7 +3,7 @@
 - **Issue:** #14 — Bảng phân hệ bảng giá, báo giá, thanh toán, hoàn tiền
 - **Thuộc epic:** #11 — `[Phase 1][Data] Thiết kế dữ liệu từng phân hệ`
 - **Phân hệ mã nguồn:** `src/modules/pricing/` (GUI / BUS / DAO / DTO)
-- **Migration:** [`20261222000000_pricing.sql`](../../supabase/migrations/20261222000000_pricing.sql)
+- **Migration:** [`20261222000000_pricing.sql`](../../supabase/migrations/20261222000000_pricing.sql), `20261227000000_price_publishing.sql` (#74)
 - **Liên quan:** #5 (bảng dùng chung), #13 (`print_configs`), #19 (`policy_applications`), #73–#78 (UC bảng giá, báo giá), #147 (RLS)
 
 ## 1. Danh sách bảng
@@ -37,6 +37,8 @@
 5. **Thanh toán.** Chỉ có `cash` và `bank_transfer`. Chuyển khoản bắt buộc `external_txn_id` (mã giao dịch ngân hàng nhân viên nhập) và mã này duy nhất, tránh ghi trùng một giao dịch.
 6. **Hoàn tiền.** Nhân viên được duyệt đến 50.000đ; trên mức đó cần quyền `payments.refund` (chỉ Admin). Hạn mức kiểm ở tầng service. DB bắt buộc `approved_by` và `decided_at` khi `status` khác `pending`.
 7. **Khóa ngoại treo.** `quote_lines.config_id` là `uuid` không FK vì `print_configs` (#13) chưa có migration. Nối ở migration `*_cross_module_fks.sql` (#20).
+8. **Áp dụng giá theo ngày (#74).** Admin tạo phiên bản bằng `create_price_version()`; ngày áp dụng trong tương lai thì phiên bản chờ, `pg_cron` gọi `apply_due_price_versions()` mỗi phút để kích hoạt. App đọc giá qua `current_price_rules()`, hàm này chọn đúng phiên bản theo ngày kể cả khi cron chưa chạy.
+9. **Một hàm tính tiền (#75).** `services/price-engine.ts` dùng chung cho trang đặt in, quầy và tính thử của Admin. Giảm theo số lượng tính trên số trang × số bản của từng tệp và làm tròn ở thành tiền, không làm tròn đơn giá.
 
 ## 3. Sơ đồ quan hệ
 
@@ -68,7 +70,7 @@ erDiagram
 | `price_versions`, `price_rules` | Đọc | Toàn quyền | Đọc |
 | `quotes`, `quote_lines`, `invoices`, `payments`, `refund_requests` | Toàn quyền | Toàn quyền | Chỉ đọc của đơn mình (hàm `is_own_order`) |
 
-Khách vãng lai (`anon`) không truy cập trực tiếp; mọi thao tác đi qua Route Handler phía server (xem #147).
+Khách vãng lai (`anon`) không truy cập trực tiếp bảng nào, chỉ gọi được `current_price_rules()` để xem giá hiện hành; mọi thao tác đi qua Route Handler phía server (xem #147).
 
 ## 5. Ánh xạ sang tầng nghiệp vụ (#10, #73–#78)
 

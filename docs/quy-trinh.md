@@ -12,7 +12,7 @@
 1. Chạy đủ bốn lệnh trong `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 2. Mở PR theo mẫu `.github/pull_request_template.md`.
 3. CI (`.github/workflows/ci.yml`) phải xanh: job `frontend` và job `database`.
-4. Cần ít nhất 1 người review (theo `CODEOWNERS`) duyệt rồi mới merge.
+4. Cần ít nhất 1 người review (theo `CODEOWNERS`) duyệt rồi mới merge. Mỗi thư mục có hai người vì GitHub không cho tác giả tự duyệt PR của mình.
 5. Merge bằng "Squash and merge" hoặc "Merge commit" như các PR trước; xóa nhánh sau khi merge.
 
 ## 3. Cơ sở dữ liệu
@@ -25,9 +25,9 @@
 
 ## 4. Bảo vệ nhánh `main` (cài trên GitHub, cần quyền admin)
 
-Cài một lần ở Settings → Branches → Add branch ruleset, hoặc chạy lệnh dưới bằng tài khoản admin repo:
+Cài một lần ở Settings → Branches → Add branch ruleset, hoặc chạy lệnh dưới trong Git Bash bằng tài khoản admin repo:
 
-```powershell
+```bash
 gh api -X PUT repos/Team13-SE100-R11/se100-photocopy-management/branches/main/protection --input - <<'JSON'
 {
   "required_status_checks": { "strict": true, "contexts": ["Lint, kiểm tra kiểu, test, build", "Migration và seed"] },
