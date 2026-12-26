@@ -712,7 +712,9 @@ function PickupFollowupPanel({
     if (role !== "admin" || age <= 7 * 24 * 60 * 60 * 1000 || !order.phone || !hasContact) return;
     const confirmed = window.confirm(`Xác nhận ${order.code} đã bỏ đơn sau hơn 7 ngày và đã liên hệ khách?`);
     if (!confirmed) return;
-    const reason = entries[order.code]?.note.trim() || "Khách không đến nhận trong hơn 7 ngày sau khi được liên hệ.";
+    const reason = window.prompt("Nhập lý do xác nhận bỏ đơn (ít nhất 5 ký tự)", entries[order.code]?.note ?? "")?.trim();
+    if (reason === undefined) return;
+    if (reason.length < 5) return onMessage("Lý do xác nhận bỏ đơn phải có ít nhất 5 ký tự.");
     if (live) {
       if (busy[order.code]) return;
       setBusy((current) => ({ ...current, [order.code]: true }));
@@ -761,7 +763,7 @@ function PickupFollowupPanel({
                     <p className="mt-1 font-medium">{order.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{order.customer ?? "Khách hàng"} · {order.phone ?? "Chưa có số điện thoại"}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Sẵn sàng nhận từ {new Date(readyAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {days} ngày{age > 168 * 3_600_000 && <strong className="ml-2 text-red-700">Quá hạn 7 ngày</strong>}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Đã liên hệ {orderContacts.length} lần{order.phone ? ` · Khách từng bỏ ${getNoShowCount(order.phone)} đơn` : ""}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Đã liên hệ {orderContacts.length} lần{order.phone ? ` · Khách từng bỏ ${live ? order.noShowCount ?? 0 : getNoShowCount(order.phone)} đơn` : ""}</p>
                     {orderContacts.slice(0, 3).map((contact) => (
                       <p key={contact.id} className="mt-1 text-xs text-muted-foreground">{new Date(contact.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} · {contact.result === "reached" ? "Đã liên hệ" : contact.result === "no_answer" ? "Không nghe máy" : contact.result === "rescheduled" ? "Hẹn lại" : "Đã xác nhận đến nhận"} · {contact.note}</p>
                     ))}

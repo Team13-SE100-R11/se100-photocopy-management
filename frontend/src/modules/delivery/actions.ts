@@ -18,7 +18,7 @@ type DbOrder = {
   customer_id: string;
   channel: "online" | "counter";
 };
-type DbCustomer = { id: string; account_id: string | null; customer_name: string; phone: string };
+type DbCustomer = { id: string; account_id: string | null; customer_name: string; phone: string; no_show_count: number };
 type DbContact = {
   id: string;
   order_id: string;
@@ -60,7 +60,7 @@ export async function listPickupFollowupsForStaff() {
   if (!orderIds.length) return { orders: [], contacts: [] as PickupContactLog[] };
   const customerIds = [...new Set(orders.map((order) => order.customer_id))];
   const [{ data: customerData, error: customerError }, { data: contactData, error: contactError }] = await Promise.all([
-    db.from("customers").select("id, account_id, customer_name, phone").in("id", customerIds),
+    db.from("customers").select("id, account_id, customer_name, phone, no_show_count").in("id", customerIds),
     db.from("delivery_contact_logs").select("id, order_id, action_type, attempt_no, contact_result, rescheduled_pickup_at, note, acted_by, created_at").eq("action_type", "staff_contact").in("order_id", orderIds).order("created_at", { ascending: false }).limit(500),
   ]);
   if (customerError || contactError) throw new Error("Không tải được khách hàng hoặc lịch sử liên hệ.");
@@ -84,6 +84,7 @@ export async function listPickupFollowupsForStaff() {
       deliveredAt: order.delivered_at ?? undefined,
       abandonedAt: order.abandoned_at ?? undefined,
       customer: customer.customer_name,
+      noShowCount: customer.no_show_count,
       times: dates,
     }];
   });
