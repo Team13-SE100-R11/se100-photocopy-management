@@ -25,7 +25,7 @@ export function PortalNav() {
             href={n.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
             )}
           >
