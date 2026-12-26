@@ -31,7 +31,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginId)) {
       authTarget = { email: loginId.toLowerCase() };
     } else {
-      const normalizedPhone = normalizeVietnamesePhone(loginId);
+      // Usernames may contain ten digits alongside letters.
+      const normalizedPhone = /^\+?[\d ().-]+$/.test(loginId) ? normalizeVietnamesePhone(loginId) : null;
       let accountId: string | null = null;
       if (normalizedPhone) {
         const { data: customer } = await admin.from("customers").select("account_id").eq("phone", normalizedPhone).maybeSingle();
@@ -59,10 +60,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     const credentials = authTarget.email
       ? { email: authTarget.email, password }
       : { phone: authTarget.phone!, password };
-    const { error } = await supabase.auth.signInWithPassword(credentials);
-    if (error) return { error: "Tài khoản hoặc mật khẩu không đúng.", login: loginId };
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { error: "Không thể xác minh phiên đăng nhập. Hãy thử lại.", login: loginId };
+    const { data: { user }, error } = await supabase.auth.signInWithPassword(credentials);
+    if (error || !user) return { error: "Tài khoản hoặc mật khẩu không đúng.", login: loginId };
     const { data: account } = await admin.from("accounts").select("id, is_active, role_id").eq("auth_user_id", user.id).maybeSingle();
     if (!account?.is_active) {
       await supabase.auth.signOut();
@@ -120,7 +119,9 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
         data: { full_name: values.name.trim(), phone: normalizedPhone },
       },
     });
-    if (authError || !authData.user) {
+    // Supabase may mask an existing email with an empty identities list.
+    // Never attach a guest profile to, or delete, such a user.
+    if (authError || !authData.user || authData.user.identities?.length === 0) {
       return { error: "Không thể tạo tài khoản. Hãy kiểm tra email đã được dùng chưa rồi thử lại.", values };
     }
     const { error: profileError } = await admin.rpc("create_customer_account_profile", {
@@ -131,13 +132,17 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
       p_phone: normalizedPhone,
     });
     if (profileError) {
-      await admin.auth.admin.deleteUser(authData.user.id);
+      if (authData.session) await supabase.auth.signOut({ scope: "local" });
+      // An unconfirmed email can be submitted again. Do not remove a user
+      // already linked by an earlier registration or a concurrent request.
+      const { data: linked, error: lookupError } = await admin.from("accounts")
+        .select("id").eq("auth_user_id", authData.user.id).maybeSingle();
+      if (!lookupError && !linked) await admin.auth.admin.deleteUser(authData.user.id);
       return { error: "Không thể lưu hồ sơ khách hàng. Hãy kiểm tra số điện thoại rồi thử lại.", values };
     }
     await clearPhoneOtpProof();
 
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: values.email.toLowerCase(), password });
-    if (signInError || !signInData.user) {
+    if (!authData.session) {
       return { success: "Tài khoản đã được tạo. Hãy xác nhận email rồi đăng nhập để tiếp tục." };
     }
     redirect("/order");
