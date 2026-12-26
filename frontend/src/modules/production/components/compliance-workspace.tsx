@@ -1,5 +1,7 @@
 "use client";
 
+import { IncidentReprint } from "@/modules/accounts/components/claim-document";
+
 import { AlertTriangle, BookCopy, CheckCircle2, FileCheck2, MessageSquareWarning, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSavedOrders, getServerSavedOrders, setCopyright, subscribeOrders } from "@/modules/orders/services";
@@ -375,6 +377,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <Panel icon={Plus} title="Ghi nhận khiếu nại" description="Tiếp nhận trong 48 giờ sau khi khách nhận hàng, phản hồi trong 1 ngày làm việc.">
             <div className="space-y-4">
+              {liveClaimsEnabled && <IncidentReprint />}
               <Field label="Đơn bị khiếu nại" htmlFor="kn-order">
                 <select id="kn-order" value={selectedOrderCode} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
                   {deliveredOrders.map((o) => <option key={o.code} value={o.code}>{o.code} – {o.title}</option>)}
