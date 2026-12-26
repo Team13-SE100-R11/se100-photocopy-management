@@ -1,5 +1,9 @@
 -- Run against an isolated, migrated PostgreSQL database.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
+select set_config('request.jwt.claim.role','service_role',true);
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
 do $$
 declare
   customer uuid;
@@ -10,7 +14,6 @@ declare
   document uuid;
   config uuid;
   ready timestamptz := now() - interval '8 days';
-  receipt timestamptz;
 begin
   insert into accounts(username, role_id) select 'delivery-admin', id from roles where code='admin' returning id into manager;
   insert into accounts(username, role_id) select 'delivery-staff', id from roles where code='staff' returning id into employee;
@@ -45,4 +48,6 @@ begin
   assert (select no_show_count=2 and is_prepay_required from customers where id=customer);
   assert (select count(*) from delivery_contact_logs where order_id=job and action_type='confirm_abandoned')=1;
 end $$;
+select pass('confirm no show');
+select * from finish();
 rollback;
