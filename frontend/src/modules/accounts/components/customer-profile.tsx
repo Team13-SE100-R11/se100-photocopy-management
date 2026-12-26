@@ -99,7 +99,7 @@ export function CustomerProfile({ user }: { user: SessionUser }) {
   const orders = useMemo(() => {
     const all = liveOrdersEnabled ? liveOrders : [...saved, ...trackedOrders.filter((order) => !saved.some((item) => item.code === order.code))];
     return all
-      .filter((order) => order.ownerId === user.id || (phone && normalizePhone(order.phone ?? "") === phone))
+      .filter((order) => order.ownerId === user.id || (!liveOrdersEnabled && phone && normalizePhone(order.phone ?? "") === phone))
       .sort((a, b) => orderTimestamp(b) - orderTimestamp(a));
   }, [liveOrders, liveOrdersEnabled, phone, saved, user.id]);
   const customerClaims = liveClaimsEnabled ? liveClaims : claims.filter(
