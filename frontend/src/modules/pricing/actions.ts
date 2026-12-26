@@ -10,6 +10,12 @@ import type {
   RefundRecord,
   SettlementRow,
 } from "./dto";
+import { validatePolicyValues, type PolicyValues } from "./services/policy-rules";
+import {
+  listPoliciesFromDb,
+  publishPolicyInDb,
+  type PolicyVersionRecord,
+} from "./repositories/policy-repository";
 import {
   approveRefundInDb,
   createRefundRequestInDb,
@@ -204,6 +210,25 @@ export async function cancelPriceVersionAction(id: string): Promise<ActionResult
   return run("cancelPriceVersion", async () => {
     const { db } = await dbFor(["admin"]);
     if (!(await cancelPriceVersionInDb(db, id))) throw new UserError("Phiên bản này đã áp dụng hoặc đã bị hủy trước đó.");
+    return null;
+  });
+}
+
+export async function listPoliciesAction(): Promise<ActionResult<PolicyVersionRecord[]>> {
+  return run("listPolicies", async () => {
+    const { db } = await dbFor(["admin"]);
+    return listPoliciesFromDb(db);
+  });
+}
+
+export async function publishPolicyAction(input: { values: PolicyValues; reason: string }): Promise<ActionResult> {
+  return run("publishPolicy", async () => {
+    const { db, accountId } = await dbFor(["admin"]);
+    const reason = (input.reason ?? "").trim();
+    if (reason.length < 5) throw new UserError("Cần ghi rõ lý do ban hành.");
+    const errors = validatePolicyValues(input.values ?? {});
+    if (errors.length) throw new UserError(errors[0]);
+    await publishPolicyInDb(db, { values: input.values, reason, accountId });
     return null;
   });
 }
