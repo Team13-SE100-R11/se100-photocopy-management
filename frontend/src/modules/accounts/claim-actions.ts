@@ -13,6 +13,8 @@ type DbClaim = {
   customer_id: string;
   description: string;
   defect_qty: number;
+  config_id: string | null;
+  proposed_refund: number | null;
   cause: "shop_error" | "customer_file_error" | "no_error" | null;
   resolution_type: "free_reprint" | "refund" | "paid_reprint" | "rejected" | null;
   resolution: string | null;
@@ -71,19 +73,21 @@ async function requireStaff() {
 
 async function mapClaims(db: ReturnType<typeof createAdminClient>, claims: DbClaim[]): Promise<QualityClaim[]> {
   if (!claims.length) return [];
-  const orderIds = [...new Set(claims.map((claim) => claim.order_id))];
+  const orderIds = [...new Set(claims.flatMap((claim) => [claim.order_id, ...(claim.reprint_order_id ? [claim.reprint_order_id] : [])]))];
   const customerIds = [...new Set(claims.map((claim) => claim.customer_id))];
-  const [{ data: orders, error: orderError }, { data: customers, error: customerError }] = await Promise.all([
+  const [{ data: orders, error: orderError }, { data: customers, error: customerError }, configs] = await Promise.all([
     db.from("print_orders").select("id, order_code, delivered_at, total_amount").in("id", orderIds),
     db.from("customers").select("id, account_id, customer_name, phone").in("id", customerIds),
+    db.from("print_configs").select("id, config_code, line_total, copies").in("order_id", orderIds),
   ]);
-  if (orderError || customerError) throw new Error("Không tải được thông tin đơn của khiếu nại.");
+  if (orderError || customerError || configs.error) throw new Error("Không tải được thông tin đơn của khiếu nại.");
   const orderById = new Map(((orders ?? []) as DbOrder[]).map((order) => [order.id, order]));
   const customerById = new Map(((customers ?? []) as DbCustomer[]).map((customer) => [customer.id, customer]));
   return claims.flatMap((claim) => {
     const order = orderById.get(claim.order_id);
     const customer = customerById.get(claim.customer_id);
     if (!order || !customer) return [];
+    const config = configs.data.find((c) => c.id === claim.config_id);
     const createdAt = claim.created_at;
     const cause = claim.cause ? causeFromDb[claim.cause] : undefined;
     const resolution = claim.resolution_type ? resolutionFromDb[claim.resolution_type] : undefined;
@@ -95,6 +99,9 @@ async function mapClaims(db: ReturnType<typeof createAdminClient>, claims: DbCla
       phone: customer.phone,
       description: claim.description,
       defectQty: claim.defect_qty,
+      document: config?.config_code,
+      unitPrice: config ? Number(config.line_total) / config.copies : undefined,
+      refundAmount: claim.proposed_refund ?? undefined,
       cause,
       resolution,
       paidAmount: Number(order.total_amount),
@@ -104,7 +111,7 @@ async function mapClaims(db: ReturnType<typeof createAdminClient>, claims: DbCla
       createdAt,
       deliveredAt: order.delivered_at ?? "",
       isOverdue: claim.is_overdue_submission,
-      ...(claim.reprint_order_id ? { reprintOrder: claim.reprint_order_id } : {}),
+      ...(claim.reprint_order_id ? { reprintOrder: orderById.get(claim.reprint_order_id)?.order_code } : {}),
     } satisfies QualityClaim];
   });
 }
@@ -167,7 +174,7 @@ export async function listDeliveredOrdersForStaff(): Promise<TrackedOrder[]> {
   });
 }
 
-export async function submitQualityClaim(input: { accountId: string; orderCode: string; description: string; defectQty: number }) {
+export async function submitQualityClaim(input: { accountId: string; orderCode: string; configId: string; description: string; defectQty: number }) {
   const user = await requireCustomer(input.accountId);
   const description = input.description.trim();
   if (description.length < 5 || !Number.isSafeInteger(input.defectQty) || input.defectQty < 1) throw new Error("Mô tả lỗi phải có ít nhất 5 ký tự và số lượng lỗi phải lớn hơn 0.");
@@ -185,6 +192,7 @@ export async function submitQualityClaim(input: { accountId: string; orderCode: 
   const { data, error } = await db.from("quality_claims").insert({
     claim_code: claimCode,
     order_id: order.id,
+    config_id: input.configId,
     customer_id: customer.id,
     description,
     defect_qty: input.defectQty,
@@ -196,7 +204,7 @@ export async function submitQualityClaim(input: { accountId: string; orderCode: 
   return claimCode;
 }
 
-export async function createStaffQualityClaim(input: { orderCode: string; description: string; defectQty: number; cause: ClaimCause }) {
+export async function createStaffQualityClaim(input: { orderCode: string; configId: string; description: string; defectQty: number; cause: ClaimCause }) {
   const actor = await requireStaff();
   const description = input.description.trim();
   if (description.length < 5 || !Number.isSafeInteger(input.defectQty) || input.defectQty < 1) throw new Error("Mô tả lỗi phải có ít nhất 5 ký tự và số lượng lỗi phải lớn hơn 0.");
@@ -211,6 +219,7 @@ export async function createStaffQualityClaim(input: { orderCode: string; descri
   const { error } = await db.from("quality_claims").insert({
     claim_code: claimCode,
     order_id: order.id,
+    config_id: input.configId,
     customer_id: order.customer_id,
     description,
     defect_qty: input.defectQty,
@@ -234,32 +243,34 @@ export async function decideQualityClaim(input: {
   claimCode: string;
   cause: ClaimCause;
   resolution: ClaimResolution;
-  refundAmount?: number;
-  reprintOrderId?: string;
 }) {
   const actor = await requireStaff();
-  if (input.resolution === "refund") throw new Error("Hoàn tiền thật cần PaymentService và schema pricing #14; chưa ghi nhận quyết định để tránh lệch công nợ.");
-  if ((input.resolution === "reprintFree" || input.resolution === "reprintPaid") && !input.reprintOrderId) {
-    throw new Error("Tạo đơn in lại cần schema print_files/print_configs #13 và hàng đợi #15; khi chưa có, khiếu nại vẫn được giữ mở.");
-  }
+  const { data, error } = await createAdminClient().rpc("decide_quality_claim", {
+    p_code: input.claimCode, p_actor: actor.id,
+    p_cause: causeToDb[input.cause], p_resolution: resolutionToDb[input.resolution],
+  });
+  if (error) throw new Error(error.code === "P0001" ? error.message : "Không xử lý được khiếu nại. Hãy tải lại.");
+  return { escalated: data === "pending_admin" };
+}
+
+export async function listClaimDocuments(code: string) {
+  const user = await getCurrentUser();
+  if (!user) return [];
   const db = createAdminClient();
-  const { data: claim, error: readError } = await db.from("quality_claims").select("id, customer_id, order_id, status").eq("claim_code", input.claimCode).maybeSingle();
-  if (readError || !claim) throw new Error("Không tìm thấy khiếu nại.");
-  const { error: customerError } = await db.from("customers").select("id").eq("id", claim.customer_id).maybeSingle();
-  if (customerError) throw new Error("Không tải được khách hàng.");
-  const patch = {
-    cause: causeToDb[input.cause],
-    resolution_type: resolutionToDb[input.resolution],
-    resolution: input.resolution,
-    status: "closed",
-    decided_by: actor.id,
-    decided_at: new Date().toISOString(),
-    closed_at: new Date().toISOString(),
-    ...(input.reprintOrderId ? { reprint_order_id: input.reprintOrderId } : {}),
-  };
-  const { data: updated, error } = await db.from("quality_claims").update(patch).eq("id", claim.id).in("status", ["open", "assessing", "pending_admin"]).select("id").maybeSingle();
-  if (error || !updated) throw new Error("Khiếu nại đã được xử lý hoặc không thể cập nhật.");
-  return { escalated: false };
+  const { data: order } = await db.from("print_orders").select("id, customer_id")
+    .eq("order_code", code.trim().toUpperCase()).eq("status", "delivered").maybeSingle();
+  if (!order) return [];
+  if (user.role === "customer") {
+    const { data: owner } = await db.from("customers").select("id").eq("id", order.customer_id).eq("account_id", user.id).maybeSingle();
+    if (!owner) return [];
+  } else await requireStaff();
+  const { data, error } = await db.from("print_configs")
+    .select("id, config_code, copies, print_files(original_name)").eq("order_id", order.id).order("config_code");
+  if (error) throw new Error("Không tải được tài liệu.");
+  return (data ?? []).map((item) => ({
+    id: String(item.id), copies: Number(item.copies),
+    label: [item.config_code, (item.print_files as unknown as { original_name: string })?.original_name].join(" · "),
+  }));
 }
 
 export async function incidentDocuments(code: string) {
@@ -287,4 +298,15 @@ export async function reprintIncident(incident: string, progress: string, qty: n
   });
   if (error || !data) throw new Error("Không tạo được đơn in lại.");
   return String(data);
+}
+
+export async function assignClaimDocument(code: string, configId: string) {
+  const actor = await requireStaff();
+  const db = createAdminClient();
+  const states = actor.role === "admin" ? ["open", "assessing", "pending_admin"] : ["open", "assessing"];
+  let query = db.from("quality_claims").update({ config_id: configId })
+    .eq("claim_code", code).is("config_id", null).in("status", states);
+  if (actor.role !== "admin") query = query.eq("is_overdue_submission", false);
+  const { data, error } = await query.select("id").maybeSingle();
+  if (error || !data) throw new Error("Không gắn được tài liệu. Kiểm tra số bản lỗi và trạng thái phiếu.");
 }

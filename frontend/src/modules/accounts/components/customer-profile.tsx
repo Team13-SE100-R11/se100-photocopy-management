@@ -13,6 +13,7 @@ import {
   subscribeClaims,
   type QualityClaim,
 } from "@/modules/accounts/services/claims-store";
+import { useClaimDocument } from "./claim-document";
 import { listOwnQualityClaims, submitQualityClaim } from "../claim-actions";
 import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { formatVnd } from "@/lib/format";
@@ -173,6 +174,7 @@ function QualityClaimForm({ user, orders, claims, live, onSubmitted, claimsError
   const [orderCode, setOrderCode] = useState("");
   const [phone, setPhone] = useState(user.phone ?? "");
   const [description, setDescription] = useState("");
+  const documentChoice = useClaimDocument(live ? normalizeOrderCode(orderCode) : "");
   const [defectQty, setDefectQty] = useState(1);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
 
@@ -213,7 +215,7 @@ function QualityClaimForm({ user, orders, claims, live, onSubmitted, claimsError
 
     if (live) {
       setPending(true);
-      void submitQualityClaim({ accountId: user.id, orderCode: matched.code, description: description.trim(), defectQty })
+      void submitQualityClaim({ configId: documentChoice.id, accountId: user.id, orderCode: matched.code, description: description.trim(), defectQty })
         .then(() => listOwnQualityClaims(user.id))
         .then((nextClaims) => {
           onSubmitted(nextClaims);
@@ -259,11 +261,12 @@ function QualityClaimForm({ user, orders, claims, live, onSubmitted, claimsError
             <textarea id="quality-claim-description" required minLength={5} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} className={`${inputCls} h-auto resize-y py-2`} />
           </Field>
         </div>
+        {live && documentChoice.field}
         <Field label="Số lượng sản phẩm lỗi" htmlFor="quality-claim-quantity">
-          <input id="quality-claim-quantity" type="number" min={1} step={1} required value={defectQty} onChange={(event) => setDefectQty(Number(event.target.value))} className={inputCls} />
+          <input id="quality-claim-quantity" max={documentChoice.max} type="number" min={1} step={1} required value={defectQty} onChange={(event) => setDefectQty(Number(event.target.value))} className={inputCls} />
         </Field>
         <div className="flex items-end">
-          <button type="submit" disabled={pending} className={btnPrimary}>{pending ? "Đang gửi…" : "Gửi khiếu nại"}</button>
+          <button type="submit" disabled={pending || (live && !documentChoice.id)} className={btnPrimary}>{pending ? "Đang gửi…" : "Gửi khiếu nại"}</button>
         </div>
       </form>
 
@@ -281,7 +284,7 @@ function QualityClaimForm({ user, orders, claims, live, onSubmitted, claimsError
                     <p className="font-medium"><span className="font-mono text-xs text-primary">{claim.id}</span> · {claim.order}</p>
                     <p className="mt-1 text-sm">{claim.description}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{claim.defectQty} sản phẩm lỗi · {claim.time}</p>
-                    {claim.resolution && <p className="mt-1 text-xs text-muted-foreground">Kết quả: {claim.resolution === "reprintFree" ? "In lại miễn phí" : claim.resolution === "refund" ? `Hoàn ${formatVnd(claim.refundAmount ?? 0)}` : claim.resolution === "reprintPaid" ? "In lại có tính phí" : "Không xử lý"}{claim.reprintOrder ? ` · Đơn in lại ${claim.reprintOrder}` : ""}</p>}
+                    {claim.resolution && <p className="mt-1 text-xs text-muted-foreground">Kết quả: {claim.resolution === "reprintFree" ? "In lại miễn phí" : claim.resolution === "refund" ? `Yêu cầu hoàn ${formatVnd(claim.refundAmount ?? 0)}` : claim.resolution === "reprintPaid" ? "In lại có tính phí" : "Không xử lý"}{claim.reprintOrder ? ` · Đơn in lại ${claim.reprintOrder}` : ""}</p>}
                   </div>
                   <Pill tone={status.tone}>{status.label}</Pill>
                 </li>
