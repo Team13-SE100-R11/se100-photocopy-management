@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   mapDbOrderToTracked,
   sanitizeStorageFileName,
+  isGuestStoragePath,
   validateUploadRequest,
   type DbOrderRow,
   type TrackedOrder,
@@ -206,6 +207,7 @@ export async function transitionOrderInDb(
     order_code: string;
     status: string;
     version: number;
+    total_amount: number;
     is_paused: boolean;
     pause_reason: string | null;
     cancel_reason: string | null;
@@ -225,7 +227,11 @@ export async function autoCancelExpiredOrdersInDb() {
   return (data ?? []) as { order_id: string; order_code: string }[];
 }
 
-/** Link mở tệp in. RLS của người gọi quyết định đọc được tệp nào; không có quyền thì trả null. */
+/**
+ * Link mở tệp in. RLS trên print_files của người gọi quyết định đọc được tệp nào; không có quyền thì trả null.
+ * Tệp gửi lúc chưa đăng nhập nằm ở guests/, policy Storage không cho chủ đơn đọc nên ký bằng quyền server (#224).
+ * Các thư mục khác vẫn theo policy Storage của người gọi.
+ */
 export async function getPrintFileUrl(db: SupabaseClient, fileId: string): Promise<string | null> {
   const { data, error } = await db
     .from("print_files")
@@ -237,7 +243,9 @@ export async function getPrintFileUrl(db: SupabaseClient, fileId: string): Promi
   if (data.source_type === "external_link") {
     return /^https?:\/\//i.test(data.external_url ?? "") ? data.external_url : null;
   }
-  const signed = await db.storage.from(data.storage_bucket).createSignedUrl(data.storage_path, 300);
+  if (data.storage_bucket !== "print-files" || !data.storage_path) return null;
+  const signer = isGuestStoragePath(data.storage_path) ? createAdminClient() : db;
+  const signed = await signer.storage.from(data.storage_bucket).createSignedUrl(data.storage_path, 300);
   if (signed.error) throw signed.error;
   return signed.data.signedUrl;
 }

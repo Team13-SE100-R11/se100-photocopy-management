@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
@@ -9,6 +10,7 @@ import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
 import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
+import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import { orderRepository } from "../../repositories";
 import {
@@ -27,6 +29,7 @@ import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { QuotePanel } from "./quote-panel";
 import { finishLabels, SpecSection, specLabel } from "./spec-section";
 import { UploadSection } from "./upload-section";
+import { useQuoteHold } from "./use-quote-hold";
 
 /** Thông tin khách đang đăng nhập (lấy từ phiên ở server) */
 export interface PortalCustomer {
@@ -50,7 +53,7 @@ function newOrderCode(now = new Date()) {
   return `DH-${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}-${seq}`;
 }
 
-export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
+export function PortalOrder({ customer, prices }: { customer: PortalCustomer | null; prices: PriceConfig }) {
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -85,6 +88,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
   const [submitting, setSubmitting] = useState(false);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
   const [lastOrderPhone, setLastOrderPhone] = useState<string>("");
+  const router = useRouter();
+  const hold = useQuoteHold();
 
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
@@ -95,8 +100,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
   const quote = useMemo(
-    () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }),
-    [files, usePoints, buyer.points, buyer.noShowCount],
+    () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }, prices),
+    [prices, files, usePoints, buyer.points, buyer.noShowCount],
   );
   // Tiền in và gia công của từng tài liệu (khóa dòng báo giá bắt đầu bằng mã tệp)
   const amountOf = (id: string) =>
@@ -111,6 +116,8 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
 
   const updateFiles = (next: PortalFile[]) => {
     setFiles(next);
+    if (next.length === 0) hold.clear();
+    else if (files.length === 0) hold.start();
     if (!next.some((f) => f.id === activeId)) setActiveId(next[0]?.id ?? null);
   };
 
@@ -124,11 +131,13 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting && !hold.expired;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
   const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
-      : forbidden
+      : hold.expired
+        ? "Báo giá đã quá 30 phút, vui lòng xem lại giá"
+        : forbidden
         ? `Tiệm không nhận in "${forbidden.file.name}"`
         : !agreed
           ? "Vui lòng xác nhận cam kết bản quyền"
@@ -167,7 +176,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             onPhone={setGuestPhone}
           />
           <UploadSection files={files} onChange={updateFiles} onAdded={setActiveId} />
-          <SpecSection files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
+          <SpecSection prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
           <DeliverySection slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
             {forbidden && (
@@ -195,6 +204,14 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           onUsePoints={setUsePoints}
           canSubmit={canSubmit}
           blocker={blocker}
+          minutesLeft={hold.minutesLeft}
+          expired={hold.expired}
+          onRequote={() => {
+            // Tải lại bảng giá đang áp dụng rồi mới giữ giá thêm 30 phút
+            router.refresh();
+            hold.start();
+            setMessage("Đã cập nhật báo giá theo bảng giá hiện tại. Vui lòng kiểm tra lại tổng tiền trước khi đặt.");
+          }}
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
@@ -221,6 +238,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
           }}
           onSubmit={async () => {
             setErrorMsg(null);
+            if (hold.checkExpired()) return;
             const needDeposit = quote.deposit > 0;
             const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime);
             const live = isLive("orders");
@@ -258,7 +276,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                           : f.config.finishing.includes("spiral")
                             ? "spiral"
                             : "none",
-                        coverType: f.config.finishing.includes("laminate") ? "laminated" : "none",
+                        coverType: f.config.finishing.includes("plastic") ? "laminated" : "none",
                         finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
                         unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
                         lineTotal: amountOf(f.id),
@@ -280,6 +298,12 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                         pageRange: validRange,
                         selectedPageCount: f.pages,
                         copies: f.config.copies,
+                        bindingType: f.config.finishing.includes("glue")
+                          ? "thermal"
+                          : f.config.finishing.includes("spiral")
+                            ? "spiral"
+                            : "none",
+                        coverType: f.config.finishing.includes("plastic") ? "laminated" : "none",
                         finishingOptions: { ids: f.config.finishing, labels: finishLabels(f.config) },
                         unitPrice: Math.round(amountOf(f.id) / Math.max(1, f.pages * f.config.copies)),
                         lineTotal: amountOf(f.id),
@@ -306,7 +330,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                   }),
                 });
                 const body = (await res.json().catch(() => null)) as {
-                  order?: { order_code: string };
+                  order?: { order_code: string; deposit_required?: number | string };
                   error?: string;
                 } | null;
                 if (!res.ok || !body?.order?.order_code) {
@@ -314,14 +338,23 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
                 }
 
                 const serverCode = body.order.order_code;
+                const parsedDeposit = Number(body.order.deposit_required);
+                const serverDeposit =
+                  body.order.deposit_required !== undefined && Number.isFinite(parsedDeposit)
+                    ? Math.max(0, parsedDeposit)
+                    : needDeposit
+                      ? quote.deposit
+                      : 0;
+                const serverNeedDeposit = serverDeposit > 0;
                 setLastOrderPhone(buyer.phone ?? "");
                 setFiles([]);
+                hold.clear();
                 setActiveId(null);
                 setNote("");
                 setAgreed(false);
                 window.scrollTo({ top: 0, behavior: "smooth" });
-                if (needDeposit) {
-                  setDeposit({ code: serverCode, amount: quote.deposit });
+                if (serverNeedDeposit) {
+                  setDeposit({ code: serverCode, amount: serverDeposit });
                   setMessage(<>Đã gửi đơn #{serverCode}. Vui lòng chuyển khoản {quote.prepayAll ? "trả trước toàn bộ" : "đặt cọc"} để cửa hàng lập lệnh in. {trackingLink}</>);
                 } else {
                   setMessage(<>Đã gửi đơn #{serverCode}. Đơn không cần đặt cọc, nhân viên sẽ kiểm tra tệp rồi báo giá chốt. {trackingLink}</>);
@@ -372,6 +405,7 @@ export function PortalOrder({ customer }: { customer: PortalCustomer | null }) {
             });
             // Xóa tệp đã gửi để không gửi trùng đơn khi bấm lại
             setFiles([]);
+            hold.clear();
             setActiveId(null);
             setNote("");
             setAgreed(false);

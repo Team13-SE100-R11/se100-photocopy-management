@@ -9,6 +9,7 @@ import type { DeliverySlot } from "../dto/portal";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
+import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import { orderRepository } from "../repositories";
 import {
   buildPickupDueAt,
@@ -50,7 +51,7 @@ const revokeBlob = (url?: string) => {
   if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
 };
 
-export function OrderIntake() {
+export function OrderIntake({ prices }: { prices: PriceConfig }) {
   const [state, setState] = useState(initial);
   const [message, setMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -302,8 +303,8 @@ export function OrderIntake() {
   };
 
   const quote = useMemo(
-    () => computeQuote(files, { points: customer?.points ?? 0, usePoints: false }),
-    [files, customer],
+    () => computeQuote(files, { points: customer?.points ?? 0, usePoints: false }, prices),
+    [files, customer, prices],
   );
   const selected = files.find((f) => f.id === selectedId) ?? null;
   const { matches: found, checking } = useMaterialMatches(files.map((f) => f.name));
@@ -366,6 +367,7 @@ export function OrderIntake() {
             onRemoveFile={handleRemoveFile}
           />
           <ConfigSection
+            prices={prices}
             file={selected}
             others={files.length - 1}
             onChange={updateConfig}
@@ -465,8 +467,20 @@ export function OrderIntake() {
                       paperSize: f.config.size === "Decal" ? "custom" : f.config.size,
                       printSide: f.config.sides === 1 ? "single" : "double",
                       colorMode: f.config.color,
-                      paperType: f.config.size === "Decal" ? "decal" : "normal",
-                      paperGsm: 70,
+                      paperType:
+                        f.config.size === "Decal"
+                          ? "decal"
+                          : f.config.paperId === "plain70"
+                            ? "normal"
+                            : "thick",
+                      paperGsm:
+                        f.config.size === "Decal"
+                          ? 70
+                          : f.config.paperId === "couche150"
+                            ? 300
+                            : f.config.paperId === "plain80"
+                              ? 150
+                              : 80,
                       pageRange: validRange,
                       selectedPageCount: f.pages,
                       copies: f.config.copies,

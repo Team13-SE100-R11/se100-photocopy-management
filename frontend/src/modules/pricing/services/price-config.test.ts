@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialPriceVersions, roundTo, trialPrice, validateConfig } from "./price-config";
+import { initialPriceVersions, roundTo, printPrice, validateConfig } from "./price-config";
 
 const active = initialPriceVersions.find((v) => v.status === "active")!.config;
 
@@ -13,24 +13,24 @@ describe("roundTo", () => {
   });
 });
 
-describe("trialPrice", () => {
+describe("printPrice", () => {
   it("dưới 100 trang không giảm giá", () => {
-    const r = trialPrice(active, { size: "A4", paper: "ford80", color: "bw", pages: 10, copies: 5 });
+    const r = printPrice(active, { size: "A4", paper: "ford80", color: "bw", pages: 10, copies: 5 });
     expect(r.qty).toBe(50);
     expect(r.factor).toBe(1);
     expect(r.total).toBe(r.unit * 50);
   });
   it("từ 100 trang giảm 5%, từ 500 trang giảm 10%", () => {
     const base = { size: "A4", paper: "ford80", color: "color", pages: 1 } as const;
-    expect(trialPrice(active, { ...base, copies: 100 }).factor).toBe(0.95);
-    expect(trialPrice(active, { ...base, copies: 499 }).factor).toBe(0.95);
-    expect(trialPrice(active, { ...base, copies: 500 }).factor).toBe(0.9);
+    expect(printPrice(active, { ...base, copies: 100 }).factor).toBe(0.95);
+    expect(printPrice(active, { ...base, copies: 499 }).factor).toBe(0.95);
+    expect(printPrice(active, { ...base, copies: 500 }).factor).toBe(0.9);
   });
   it("A3 đắt hơn A4 và giấy dày đắt hơn giấy thường", () => {
     const v = { color: "color", pages: 1, copies: 1 } as const;
-    const a4 = trialPrice(active, { ...v, size: "A4", paper: "ford80" }).unit;
-    expect(trialPrice(active, { ...v, size: "A3", paper: "ford80" }).unit).toBeGreaterThan(a4);
-    expect(trialPrice(active, { ...v, size: "A4", paper: "couche150" }).unit).toBeGreaterThan(a4);
+    const a4 = printPrice(active, { ...v, size: "A4", paper: "ford80" }).unit;
+    expect(printPrice(active, { ...v, size: "A3", paper: "ford80" }).unit).toBeGreaterThan(a4);
+    expect(printPrice(active, { ...v, size: "A4", paper: "couche150" }).unit).toBeGreaterThan(a4);
   });
 });
 

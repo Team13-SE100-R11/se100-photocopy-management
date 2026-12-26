@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmBlocker, mapDbOrderToTracked, needsConfirm, type DbOrderRow } from "./order-rules";
+import { canAttachStoragePath, confirmBlocker, isGuestStoragePath, mapDbOrderToTracked, needsConfirm, sanitizeStorageFileName, type DbOrderRow } from "./order-rules";
 
 const row = (patch: Partial<DbOrderRow> = {}): DbOrderRow => ({
   id: "1",
@@ -51,5 +51,23 @@ describe("Xác nhận đơn vào hàng đợi", () => {
   it("không xác nhận lại đơn đã vào hàng đợi hoặc đang tạm dừng", () => {
     expect(confirmBlocker(order({ status: "queued" }))).toMatch(/đã được xử lý/);
     expect(confirmBlocker(order({ is_paused: true }))).toMatch(/tạm dừng/);
+  });
+});
+
+describe("đường dẫn tệp in", () => {
+  const name = `1766650000000-0a1b2c3d-${sanitizeStorageFileName("Đề cương (bản cuối).pdf")}`;
+  const bad = ["guests/", "guests/.", "guests/..", `guests/../customers/ABC/${name}`, `guests/x/${name}`, `guests/%2e%2e/${name}`, `guests\\..\\${name}`, `/guests/${name}`, "guests/tu-dat-ten.pdf"];
+
+  it("chỉ nhận tệp khách vãng lai nằm đúng một tầng trong guests/", () => {
+    expect(isGuestStoragePath(`guests/${name}`)).toBe(true);
+    expect(isGuestStoragePath(`customers/ABC/${name}`)).toBe(false);
+    for (const p of bad) expect(isGuestStoragePath(p), p).toBe(false);
+  });
+
+  it("tạo đơn chỉ gắn được tệp vãng lai hoặc tệp của chính tài khoản", () => {
+    expect(canAttachStoragePath(`guests/${name}`, null)).toBe(true);
+    expect(canAttachStoragePath(`customers/ABC/${name}`, "ABC")).toBe(true);
+    for (const p of [...bad, `customers/ABC/${name}`, `customers/ABC/../XYZ/${name}`]) expect(canAttachStoragePath(p, "XYZ"), p).toBe(false);
+    expect(canAttachStoragePath(`customers/null/${name}`, null)).toBe(false);
   });
 });

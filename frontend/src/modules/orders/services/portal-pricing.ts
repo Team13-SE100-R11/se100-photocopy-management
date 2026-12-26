@@ -1,28 +1,30 @@
 import { formatVnd } from "@/lib/format";
+import {
+  DEFAULT_PRICE_CONFIG,
+  pagePrice,
+  printPrice,
+  qtyDiscountLabel,
+  type FinishKey,
+  type PriceConfig,
+  type SizeKey,
+} from "@/modules/pricing/services/price-engine";
 import { maxRedeemable, pointsEarned, pointsToVnd } from "@/modules/accounts/loyalty";
 import type {
   PortalConfig,
   PortalFile,
-  PortalFinishId,
   PortalPaper,
   PortalQuote,
   PortalQuoteLine,
-  PortalSize,
 } from "../dto/portal";
 
-// Bảng giá mẫu cho cổng khách hàng – thay bằng dữ liệu từ phân hệ pricing khi nối Supabase.
 export const PORTAL_VAT_PCT = 0;
 export const DEPOSIT_PCT = 50;
 /** Đơn có tổng tiền trên ngưỡng này mới phải đặt cọc */
 export const DEPOSIT_THRESHOLD = 200_000;
 
-/** Giá in màu A4 giấy thường (đ/trang); khổ và giấy khác nhân hệ số. Trắng đen = 15% giá màu (300đ/trang). */
-const BASE_A4_COLOR = 2_000;
-const BW_FACTOR = 0.15;
-
-export const portalSizes: { id: PortalSize; label: string; sub: string; mult: number; tag?: boolean }[] = [
-  { id: "A4", label: "A4", sub: "", mult: 1 },
-  { id: "A3", label: "A3", sub: "", mult: 2 },
+export const portalSizes: { id: SizeKey; label: string; sub: string; tag?: boolean }[] = [
+  { id: "A4", label: "A4", sub: "" },
+  { id: "A3", label: "A3", sub: "" },
 ];
 
 export const portalPapers: {
@@ -31,27 +33,24 @@ export const portalPapers: {
   tag?: string;
   sub: string;
   desc: string;
-  mult: number;
 }[] = [
-  { id: "ford80", label: "Giấy thường 70gsm", sub: "", desc: "", mult: 1 },
-  { id: "couche150", label: "Giấy dày 100gsm", sub: "", desc: "", mult: 1.5 },
-  { id: "couche300", label: "Giấy bìa 160gsm", sub: "", desc: "", mult: 2.5 },
+  { id: "ford80", label: "Giấy thường 70gsm", sub: "", desc: "" },
+  { id: "couche150", label: "Giấy dày 100gsm", sub: "", desc: "" },
+  { id: "couche300", label: "Giấy bìa 160gsm", sub: "", desc: "" },
 ];
 
 export const portalFinishings: {
-  id: PortalFinishId;
+  id: FinishKey;
   label: string;
-  priceLabel: string;
   desc: string;
-  /** Đơn giá; 0 là miễn phí */
-  price: number;
-  unit: "cuốn" | "trang" | "bản";
+  /** Cùng cách đếm với quầy (pricing.ts): "tờ" là số tờ giấy của mọi bản in */
+  unit: "cuốn" | "tờ";
   badge?: string;
 }[] = [
-  { id: "spiral", label: "Đóng gáy lò xo", priceLabel: "10.000đ / cuốn", price: 10_000, unit: "cuốn", desc: "" },
-  { id: "glue", label: "Đóng gáy keo", priceLabel: "15.000đ / cuốn", price: 15_000, unit: "cuốn", desc: "" },
-  { id: "plastic", label: "Ép plastic", priceLabel: "4.000đ / tờ", price: 4_000, unit: "bản", desc: "" },
-  { id: "trim", label: "Cắt viền", priceLabel: "Miễn phí", price: 0, unit: "bản", desc: "" },
+  { id: "spiral", label: "Đóng gáy lò xo", unit: "cuốn", desc: "" },
+  { id: "glue", label: "Đóng gáy keo", unit: "cuốn", desc: "" },
+  { id: "plastic", label: "Ép plastic", unit: "tờ", desc: "" },
+  { id: "trim", label: "Cắt viền", unit: "tờ", desc: "" },
 ];
 
 export const defaultPortalConfig: PortalConfig = {
@@ -86,11 +85,17 @@ export const samplePortalFiles: PortalFile[] = [
   },
 ];
 
-export function unitPricePerPage(c: PortalConfig) {
-  const size = portalSizes.find((s) => s.id === c.size)!;
-  const paper = portalPapers.find((p) => p.id === c.paper)!;
-  const raw = BASE_A4_COLOR * size.mult * paper.mult * (c.color === "bw" ? BW_FACTOR : 1);
-  return Math.round(raw / 100) * 100;
+/** Cổng khách chỉ cho chọn khổ có trong bảng giá (portalSizes) */
+const specOf = (c: Pick<PortalConfig, "size" | "paper" | "color">) => ({ size: c.size as SizeKey, paper: c.paper, color: c.color });
+
+export const unitPricePerPage = (c: Pick<PortalConfig, "size" | "paper" | "color">, prices: PriceConfig = DEFAULT_PRICE_CONFIG) =>
+  pagePrice(prices, specOf(c));
+
+/** Giá gia công để hiện cho khách, ví dụ "10.000đ / cuốn" */
+export function finishPriceLabel(id: FinishKey, prices: PriceConfig = DEFAULT_PRICE_CONFIG) {
+  const price = prices.finishing[id];
+  const { unit } = portalFinishings.find((f) => f.id === id)!;
+  return price ? `${formatVnd(price)} / ${unit}` : "Miễn phí";
 }
 
 const colorLabel = { color: "màu", bw: "trắng đen" } as const;
@@ -99,34 +104,36 @@ export function computePortalQuote(
   files: PortalFile[],
   /** points: điểm hiện có; usePoints: dùng điểm để giảm giá; noShowCount: số lần bỏ đơn của khách */
   opts: { points: number; usePoints: boolean; noShowCount: number },
+  prices: PriceConfig = DEFAULT_PRICE_CONFIG,
 ): PortalQuote {
   const printLines: PortalQuoteLine[] = [];
   const finishLines: PortalQuoteLine[] = [];
 
   for (const f of files) {
     const c = f.config;
-    const unit = unitPricePerPage(c);
     const paper = portalPapers.find((p) => p.id === c.paper)!;
-    const total = f.pages * c.copies;
+    const { unit, qty: total, factor, total: amount } = printPrice(prices, { ...specOf(c), pages: f.pages, copies: c.copies });
+    const discount = qtyDiscountLabel(factor);
     const shortName = f.name.replace(/\.[^.]+$/, "");
     printLines.push({
       key: f.id,
       title: shortName,
-      detail: `${f.pages} trang x ${c.copies} ${c.size === "A4" ? "cuốn" : "bản"} = ${total} ${c.size === "A4" ? "trang" : "lượt in"} ${c.size} ${colorLabel[c.color]} ${paper.label}${c.sides === 2 ? " (2 mặt)" : ""}`,
+      detail: `${f.pages} trang x ${c.copies} ${c.size === "A4" ? "cuốn" : "bản"} = ${total} ${c.size === "A4" ? "trang" : "lượt in"} ${c.size} ${colorLabel[c.color]} ${paper.label}${c.sides === 2 ? " (2 mặt)" : ""}${discount && ` • ${discount}`}`,
       unit: `${unit.toLocaleString("vi-VN")}đ/${c.size === "A4" ? "trang" : "lượt"}`,
-      amount: total * unit,
+      amount,
     });
 
     for (const id of c.finishing) {
       const fin = portalFinishings.find((x) => x.id === id)!;
-      const qty = fin.unit === "trang" ? total : c.copies;
+      const price = prices.finishing[fin.id];
+      const qty = fin.unit === "tờ" ? Math.ceil(f.pages / c.sides) * c.copies : c.copies;
       finishLines.push({
         key: `${f.id}-${id}`,
         title: fin.label,
         detail: `${shortName} • ${qty.toLocaleString("vi-VN")} ${fin.unit}`,
-        unit: fin.price ? `${formatVnd(fin.price)}/${fin.unit}` : undefined,
-        amount: qty * fin.price,
-        free: fin.price === 0,
+        unit: price ? `${formatVnd(price)}/${fin.unit}` : undefined,
+        amount: qty * price,
+        free: price === 0,
       });
     }
   }
