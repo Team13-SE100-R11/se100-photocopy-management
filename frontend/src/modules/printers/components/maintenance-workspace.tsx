@@ -5,45 +5,24 @@ import { useState } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { Field, Notice, Panel, Pill, Table, Tabs, btnDanger, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import type { MaintenanceStatus } from "../dto/contracts";
+import type { MaintenanceDraft, MaintenanceItem, MaintenanceKind } from "../dto/maintenance";
 import { initialPrinters } from "../services";
+import { addDays, fromVnLocal, kindLabels, maintenanceTimeError, mockEmployees, toVnLocal } from "../services/maintenance";
 import { PrinterManager } from "./printer-manager";
-import { usePrinters } from "./use-printers";
+import { maintenanceNow, useMaintenance } from "./use-maintenance";
+import { PRINTERS_LIVE, usePrinters } from "./use-printers";
 
-/** Giờ hiện tại của dữ liệu mẫu */
-const NOW = "2025-05-24T14:20";
-const employees = ["Lê Văn Hùng", "Ngô Thu Hà"] as const;
-const types = ["Bảo trì định kỳ", "Vệ sinh máy", "Thay linh kiện", "Cân chỉnh màu"] as const;
 const MAX_PRINTERS_PER_OPERATOR = 2;
+const shiftEmployees = mockEmployees.map((e) => e.name);
 
-type Status = "scheduled" | "inProgress" | "done" | "cancelled";
-
-interface Maintenance {
-  id: string;
-  printerId: string;
-  type: (typeof types)[number];
-  startAt: string;
-  endAt: string;
-  repeatDays: number;
-  assignee: string;
-  status: Status;
-  result?: string;
-}
-
-const statusMeta: Record<Status, { label: string; tone: "amber" | "blue" | "green" | "gray" }> = {
+const statusMeta: Record<MaintenanceStatus, { label: string; tone: "amber" | "blue" | "green" | "gray" }> = {
   scheduled: { label: "Đã lên lịch", tone: "amber" },
-  inProgress: { label: "Đang bảo trì", tone: "blue" },
+  in_progress: { label: "Đang bảo trì", tone: "blue" },
   done: { label: "Hoàn tất", tone: "green" },
   cancelled: { label: "Đã hủy", tone: "gray" },
 };
 
-const initial: Maintenance[] = [
-  { id: "m1", printerId: "hp", type: "Bảo trì định kỳ", startAt: "2025-05-25T07:00", endAt: "2025-05-25T08:00", repeatDays: 30, assignee: "Lê Văn Hùng", status: "scheduled" },
-  { id: "m2", printerId: "ricoh", type: "Cân chỉnh màu", startAt: "2025-05-26T08:00", endAt: "2025-05-26T09:30", repeatDays: 0, assignee: "Ngô Thu Hà", status: "scheduled" },
-  { id: "m3", printerId: "konica", type: "Vệ sinh máy", startAt: "2025-05-28T18:00", endAt: "2025-05-28T19:00", repeatDays: 14, assignee: "Lê Văn Hùng", status: "scheduled" },
-  { id: "m4", printerId: "xerox", type: "Thay linh kiện", startAt: "2025-05-20T10:00", endAt: "2025-05-20T11:30", repeatDays: 0, assignee: "Lê Văn Hùng", status: "done", result: "Thay con lăn kéo giấy khay 2, in thử 20 bản đạt" },
-];
-
-const printerName = (id: string) => initialPrinters.find((p) => p.id === id)?.name ?? id;
 const fmt = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11)}`;
 
 type Assign = Record<string, Record<"morning" | "afternoon", string>>;
@@ -56,95 +35,89 @@ const shifts = [
 export function MaintenanceWorkspace() {
   const [tab, setTab] = useState<"schedule" | "assign" | "printers">("schedule");
   const store = usePrinters();
+  const operable = store.printers.filter((p) => p.state !== "retired");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
 
   // --- lịch bảo trì ---
-  const [items, setItems] = useState(initial);
+  const { items, employees, error: loadError, create, move, cancel, start, finish } = useMaintenance(store.reload);
+  const printerName = (id: string) => store.printers.find((p) => p.id === id)?.name ?? "Máy đã gỡ";
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ printerId: "ricoh", type: types[0] as Maintenance["type"], startAt: "2025-05-25T08:00", endAt: "2025-05-25T10:00", repeatDays: 30, assignee: employees[0] as string, ack: false });
+  const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<MaintenanceDraft & { ack: boolean }>({ printerId: "", kind: "routine", startAt: "", endAt: "", repeatDays: 30, assigneeId: "", ack: false });
   const [conflict, setConflict] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
   const [result, setResult] = useState("");
   const [moving, setMoving] = useState<{ id: string; startAt: string; endAt: string } | null>(null);
 
-  const overlapsRunning = (printerId: string, startAt: string) => {
-    const p = initialPrinters.find((x) => x.id === printerId);
-    // Máy đang in và lịch bắt đầu trong vòng 4 giờ tới: trùng với việc đang in
-    const horizon = new Date(new Date(NOW).getTime() + 4 * 3_600_000).toISOString().slice(0, 16);
-    return p?.state === "running" && startAt < horizon;
+  /** Chạy một thao tác rồi báo kết quả; trả về true khi thành công */
+  const run = async (fn: () => Promise<string | null>, done: string) => {
+    setBusy(true);
+    const err = await fn();
+    setBusy(false);
+    setMessage(err ? { text: err, tone: "error" } : { text: done, tone: "success" });
+    return !err;
   };
 
-  const submit = () => {
-    if (!form.startAt || !form.endAt || form.endAt <= form.startAt) {
-      setError("Thời gian kết thúc phải sau thời gian bắt đầu.");
-      return;
-    }
-    if (form.startAt < NOW) {
-      setError("Thời gian bắt đầu không được ở quá khứ.");
-      return;
-    }
+  const openForm = () => {
+    const day = addDays(maintenanceNow(), 1).slice(0, 10);
+    setForm({ printerId: operable[0]?.id ?? "", kind: "routine", startAt: `${day}T08:00`, endAt: `${day}T10:00`, repeatDays: 30, assigneeId: employees[0]?.id ?? "", ack: false });
+    setAdding((v) => !v);
+  };
+
+  const overlapsRunning = (printerId: string, startAt: string) => {
+    // Máy đang in và lịch bắt đầu trong vòng 4 giờ tới: trùng với việc đang in
+    const horizon = toVnLocal(new Date(new Date(fromVnLocal(maintenanceNow())).getTime() + 4 * 3_600_000));
+    return store.printers.find((x) => x.id === printerId)?.state === "running" && startAt < horizon;
+  };
+
+  const submit = async () => {
+    const timeError = maintenanceTimeError(form.startAt, form.endAt, maintenanceNow());
+    setError(timeError);
+    if (timeError) return;
     if (overlapsRunning(form.printerId, form.startAt) && !form.ack) {
       setConflict(`${printerName(form.printerId)} đang in và lịch bắt đầu trong 4 giờ tới. Hãy dời lịch hoặc xác nhận sẽ chuyển việc sang máy khác.`);
-      setError(null);
       return;
     }
-    setItems((is) => [...is, { id: `m${Date.now()}`, printerId: form.printerId, type: form.type, startAt: form.startAt, endAt: form.endAt, repeatDays: form.repeatDays, assignee: form.assignee, status: "scheduled" }]);
-    setMessage({ text: `Đã lập lịch ${form.type.toLowerCase()} cho ${printerName(form.printerId)}. Đến giờ, máy chuyển sang "Đang bảo trì" và không gán đơn mới.`, tone: "success" });
-    setAdding(false);
-    setConflict(null);
-    setError(null);
-    setForm((f) => ({ ...f, ack: false }));
+    if (await run(() => create(form), `Đã lập lịch ${kindLabels[form.kind].toLowerCase()} cho ${printerName(form.printerId)}. Đến giờ, máy chuyển sang "Đang bảo trì" và không gán đơn mới.`)) {
+      setAdding(false);
+      setConflict(null);
+    }
   };
 
-  const start = (m: Maintenance) => {
-    setItems((is) => is.map((x) => (x.id === m.id ? { ...x, status: "inProgress" } : x)));
-    setMessage({ text: `${printerName(m.printerId)} chuyển sang "Đang bảo trì", ngừng nhận lệnh in mới.`, tone: "success" });
+  const startNow = (m: MaintenanceItem) => run(() => start(m.id), `${printerName(m.printerId)} chuyển sang "Đang bảo trì", ngừng nhận lệnh in mới.`);
+
+  const finishNow = async (m: MaintenanceItem) => {
+    if (await run(() => finish(m, result.trim()), `Đã ghi kết quả và chuyển ${printerName(m.printerId)} về "Sẵn sàng".${m.repeatDays ? " Đã lên lịch kỳ kế tiếp." : ""}`)) {
+      setFinishing(null);
+      setResult("");
+    }
   };
 
-  const finish = (m: Maintenance) => {
-    if (result.trim().length < 5) return;
-    setItems((is) => {
-      const done = is.map((x) => (x.id === m.id ? { ...x, status: "done" as const, result: result.trim() } : x));
-      // Bảo trì định kỳ: tự lên lịch kỳ kế tiếp
-      if (m.repeatDays > 0) {
-        const next = (v: string) => new Date(new Date(v).getTime() + m.repeatDays * 86_400_000 + 7 * 3_600_000).toISOString().slice(0, 16);
-        done.push({ ...m, id: `m${Date.now()}`, startAt: next(m.startAt), endAt: next(m.endAt), status: "scheduled", result: undefined });
-      }
-      return done;
-    });
-    setMessage({ text: `Đã ghi kết quả và chuyển ${printerName(m.printerId)} về "Sẵn sàng".${m.repeatDays ? ` Đã lên lịch kỳ kế tiếp sau ${m.repeatDays} ngày.` : ""}`, tone: "success" });
-    setFinishing(null);
-    setResult("");
-  };
-
-  const reschedule = () => {
+  const reschedule = async () => {
     if (!moving) return;
-    if (moving.endAt <= moving.startAt || moving.startAt < NOW) {
-      setMessage({ text: "Thời gian mới không hợp lệ (phải ở tương lai và kết thúc sau khi bắt đầu).", tone: "error" });
-      return;
-    }
-    setItems((is) => is.map((x) => (x.id === moving.id ? { ...x, startAt: moving.startAt, endAt: moving.endAt } : x)));
-    setMessage({ text: "Đã dời lịch bảo trì.", tone: "success" });
-    setMoving(null);
+    const timeError = maintenanceTimeError(moving.startAt, moving.endAt, maintenanceNow());
+    if (timeError) return setMessage({ text: timeError, tone: "error" });
+    if (await run(() => move(moving.id, moving.startAt, moving.endAt), "Đã dời lịch bảo trì.")) setMoving(null);
   };
 
   // --- phân công ---
-  const operable = initialPrinters.filter((p) => p.state !== "retired");
+  const shiftPrinters = initialPrinters.filter((p) => p.state !== "retired");
   const [assign, setAssign] = useState<Assign>({
     konica: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
     ricoh: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
     hp: { morning: "", afternoon: "" },
     xerox: { morning: "Lê Văn Hùng", afternoon: "Ngô Thu Hà" },
   });
+  const shiftPrinterName = (id: string) => initialPrinters.find((p) => p.id === id)?.name ?? id;
   const activeIds = initialPrinters.filter((p) => p.state === "idle" || p.state === "running").map((p) => p.id);
 
   const shiftWarnings = (shift: "morning" | "afternoon") => {
     const out: string[] = [];
     const uncovered = activeIds.filter((id) => !assign[id]?.[shift]);
-    if (uncovered.length) out.push(`${uncovered.map(printerName).join(", ")} chưa có người vận hành, hệ thống sẽ không điều phối đơn cho máy này.`);
+    if (uncovered.length) out.push(`${uncovered.map(shiftPrinterName).join(", ")} chưa có người vận hành, hệ thống sẽ không điều phối đơn cho máy này.`);
     const load: Record<string, number> = {};
-    operable.forEach((p) => {
+    shiftPrinters.forEach((p) => {
       const e = assign[p.id]?.[shift];
       if (e) load[e] = (load[e] ?? 0) + 1;
     });
@@ -152,7 +125,7 @@ export function MaintenanceWorkspace() {
     return out;
   };
 
-  const inProgressIds = new Set(items.filter((i) => i.status === "inProgress").map((i) => i.printerId));
+  const inProgressIds = new Set(items.filter((i) => i.status === "in_progress").map((i) => i.printerId));
   const upcoming = items.filter((i) => i.status === "scheduled").length;
 
   return (
@@ -160,11 +133,11 @@ export function MaintenanceWorkspace() {
       <PageHero
         icon={CalendarCog}
         eyebrow="Máy in và vật tư • Chỉ Admin"
-        title="Bảo trì & Phân công vận hành"
+        title={PRINTERS_LIVE ? "Máy in & Bảo trì" : "Bảo trì & Phân công vận hành"}
         description="Lịch bảo trì và phân công máy theo ca."
         actions={
           tab === "schedule" ? (
-            <button type="button" onClick={() => setAdding((v) => !v)} className={btnPrimary}>
+            <button type="button" onClick={openForm} className={btnPrimary}>
               <Plus className="size-4" />
               Lập lịch bảo trì
             </button>
@@ -178,12 +151,13 @@ export function MaintenanceWorkspace() {
         onChange={setTab}
         tabs={[
           { id: "schedule", label: "Lịch bảo trì", icon: Wrench, badge: upcoming },
-          { id: "assign", label: "Phân công vận hành", icon: UsersRound },
+          // Phân công theo ca chưa nối database (UC 4.6.6), ẩn khi chạy dữ liệu thật để không lưu nhầm
+          ...(PRINTERS_LIVE ? [] : [{ id: "assign" as const, label: "Phân công vận hành", icon: UsersRound }]),
           { id: "printers", label: "Máy in", icon: Printer },
         ]}
       />
 
-      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {(message || loadError) && <Notice tone={message?.tone ?? "error"}>{message?.text ?? loadError}</Notice>}
 
       {tab === "printers" ? (
         <PrinterManager store={store} />
@@ -198,13 +172,13 @@ export function MaintenanceWorkspace() {
                   </select>
                 </Field>
                 <Field label="Loại bảo trì" htmlFor="mt-type">
-                  <select id="mt-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as Maintenance["type"] })} className={inputCls}>
-                    {types.map((t) => <option key={t}>{t}</option>)}
+                  <select id="mt-type" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as MaintenanceKind })} className={inputCls}>
+                    {Object.entries(kindLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                   </select>
                 </Field>
                 <Field label="Người phụ trách" htmlFor="mt-who">
-                  <select id="mt-who" value={form.assignee} onChange={(e) => setForm({ ...form, assignee: e.target.value })} className={inputCls}>
-                    {employees.map((e) => <option key={e}>{e}</option>)}
+                  <select id="mt-who" value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })} className={inputCls}>
+                    {employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                   </select>
                 </Field>
                 <Field label="Bắt đầu" htmlFor="mt-start"><input id="mt-start" type="datetime-local" value={form.startAt} onChange={(e) => setForm({ ...form, startAt: e.target.value, ack: false })} className={inputCls} /></Field>
@@ -222,7 +196,7 @@ export function MaintenanceWorkspace() {
                 </div>
               )}
               <div className="mt-4 flex gap-2">
-                <button type="button" onClick={submit} className={btnPrimary}>Lưu lịch</button>
+                <button type="button" disabled={busy || !form.printerId} onClick={submit} className={btnPrimary}>Lưu lịch</button>
                 <button type="button" onClick={() => { setAdding(false); setConflict(null); setError(null); }} className={btnSoft}>Hủy</button>
               </div>
             </Panel>
@@ -236,7 +210,7 @@ export function MaintenanceWorkspace() {
                   <tr key={m.id} className={rowCls}>
                     <td className="px-3 py-3 font-medium">{printerName(m.printerId)}</td>
                     <td className="px-3 py-3">
-                      {m.type}
+                      {kindLabels[m.kind]}
                       {m.repeatDays > 0 && <span className="block text-xs text-muted-foreground">Lặp {m.repeatDays} ngày/lần</span>}
                     </td>
                     <td className="px-3 py-3 tabular-nums">
@@ -258,22 +232,22 @@ export function MaintenanceWorkspace() {
                       <div className="flex flex-wrap justify-end gap-2">
                         {m.status === "scheduled" && moving?.id !== m.id && (
                           <>
-                            <button type="button" onClick={() => start(m)} className={btnSoft}><PlayCircle className="size-3.5" />Bắt đầu</button>
+                            <button type="button" disabled={busy} onClick={() => void startNow(m)} className={btnSoft}><PlayCircle className="size-3.5" />Bắt đầu</button>
                             <button type="button" onClick={() => setMoving({ id: m.id, startAt: m.startAt, endAt: m.endAt })} className={btnSoft}>Dời lịch</button>
-                            <button type="button" onClick={() => { setItems((is) => is.map((x) => (x.id === m.id ? { ...x, status: "cancelled" } : x))); setMessage({ text: "Đã hủy lịch bảo trì.", tone: "warn" }); }} className={btnDanger}>Hủy</button>
+                            <button type="button" disabled={busy} onClick={() => void run(() => cancel(m.id), "Đã hủy lịch bảo trì.")} className={btnDanger}>Hủy</button>
                           </>
                         )}
                         {moving?.id === m.id && (
                           <>
-                            <button type="button" onClick={reschedule} className={btnPrimary}>Lưu</button>
+                            <button type="button" disabled={busy} onClick={() => void reschedule()} className={btnPrimary}>Lưu</button>
                             <button type="button" onClick={() => setMoving(null)} className={btnSoft}>Đóng</button>
                           </>
                         )}
-                        {m.status === "inProgress" &&
+                        {m.status === "in_progress" &&
                           (finishing === m.id ? (
                             <div className="flex flex-wrap items-center justify-end gap-2">
                               <input autoFocus aria-label="Kết quả bảo trì" value={result} onChange={(e) => setResult(e.target.value)} placeholder="Kết quả bảo trì" className={cn(inputCls, "h-9 w-52")} />
-                              <button type="button" disabled={result.trim().length < 5} onClick={() => finish(m)} className={btnPrimary}><CheckCircle2 className="size-4" />Hoàn tất</button>
+                              <button type="button" disabled={busy || result.trim().length < 5} onClick={() => void finishNow(m)} className={btnPrimary}><CheckCircle2 className="size-4" />Hoàn tất</button>
                             </div>
                           ) : (
                             <button type="button" onClick={() => setFinishing(m.id)} className={btnSoft}><ClipboardCheck className="size-3.5" />Ghi kết quả</button>
@@ -309,7 +283,7 @@ export function MaintenanceWorkspace() {
                 </tr>
               </thead>
               <tbody>
-                {operable.map((p) => (
+                {shiftPrinters.map((p) => (
                   <tr key={p.id} className={rowCls}>
                     <td className="px-3 py-3">
                       <p className="font-medium">{p.name}</p>
@@ -324,7 +298,7 @@ export function MaintenanceWorkspace() {
                           className={cn(inputCls, "h-9")}
                         >
                           <option value="">— Chưa phân công —</option>
-                          {employees.map((e) => <option key={e}>{e}</option>)}
+                          {shiftEmployees.map((e) => <option key={e}>{e}</option>)}
                         </select>
                       </td>
                     ))}
