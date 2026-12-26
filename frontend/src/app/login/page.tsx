@@ -29,7 +29,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="grid w-full max-w-5xl overflow-hidden rounded-[2.5rem] bg-card shadow-2xl ring-8 ring-white md:grid-cols-2">
         {/* Nhận diện PrintFlow: chỉ hiện trên màn hình rộng */}
         <section className="relative isolate hidden min-h-[34rem] flex-col justify-between overflow-hidden rounded-[2rem] p-8 text-white md:flex">
-          <Image src="/landing/printer-poster.jpg" alt="" fill sizes="512px" className="-z-20 object-cover" />
+          <Image src="/landing/desk-printer.jpg" alt="" fill sizes="512px" className="-z-20 object-cover" />
           <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-900/95 via-slate-900/70 to-slate-900/40" />
           <Link href="/" className="flex items-center gap-2">
             <span className="grid size-10 place-items-center rounded-xl bg-white/20">

@@ -5,9 +5,9 @@ import { PortalFooter } from "@/components/layout/portal-chrome";
 import { Hero } from "./hero";
 
 const services = [
-  { img: "/landing/printer-poster.jpg", title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3." },
+  { img: "/landing/print-output.jpg", title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3." },
   { img: "/landing/books.jpg", title: "Đóng cuốn giáo trình", text: "Gáy lò xo hoặc gáy keo, chắc tay, lật dễ." },
-  { img: "/landing/scanner.jpg", title: "In số lượng lớn", text: "Đề cương, tài liệu cho cả lớp, hẹn giờ lấy một lần." },
+  { img: "/landing/paper-stack.jpg", title: "In số lượng lớn", text: "Đề cương, tài liệu cho cả lớp, hẹn giờ lấy một lần." },
 ];
 
 const steps = [

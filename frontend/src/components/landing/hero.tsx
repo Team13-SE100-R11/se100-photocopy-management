@@ -23,7 +23,7 @@ const pill = "inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 tex
 export function Hero() {
   return (
     <section className="relative isolate flex min-h-[calc(100svh-1rem)] w-full flex-col overflow-hidden rounded-[1.5rem] bg-slate-800 shadow-xl md:rounded-[2.5rem]">
-      <Image src="/landing/copier-paper.jpg" alt="Máy photocopy đang in tài liệu, phía sau là các chồng giấy" fill preload sizes="100vw" className="-z-20 object-cover object-[center_32%]" />
+      <Image src="/landing/copier.jpg" alt="Nhân viên đặt tài liệu vào máy photocopy" fill preload sizes="100vw" className="-z-20 object-cover object-center" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/75 via-slate-900/35 to-slate-900/10" />
 
       <header className="flex items-center justify-between gap-3 p-4 md:p-6">
