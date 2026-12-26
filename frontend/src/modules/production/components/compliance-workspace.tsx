@@ -1,7 +1,5 @@
 "use client";
 
-import { IncidentReprint } from "@/modules/accounts/components/claim-document";
-
 import { AlertTriangle, BookCopy, CheckCircle2, FileCheck2, MessageSquareWarning, Plus, RotateCcw, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { getSavedOrders, getServerSavedOrders, setCopyright, subscribeOrders } from "@/modules/orders/services";
@@ -14,6 +12,7 @@ import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { getClaims, getServerClaims, subscribeClaims, createQualityClaim, updateQualityClaim, type ClaimCause, type ClaimResolution, type QualityClaim } from "@/modules/accounts/services/claims-store";
 import { trackedOrders, createReprintOrder, type TrackedOrder } from "@/modules/orders/services";
+import { AssignClaimDocument, useClaimDocument, IncidentReprint } from "@/modules/accounts/components/claim-document";
 import { createStaffQualityClaim, decideQualityClaim, listDeliveredOrdersForStaff, listQualityClaimsForStaff, setQualityClaimCause } from "@/modules/accounts/claim-actions";
 
 type Role = "admin" | "staff";
@@ -180,6 +179,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   const expired = !deliveredAt || hours > COMPLAINT_WINDOW_HOURS;
   const blocked = expired && role !== "admin";
 
+  const documentChoice = useClaimDocument(liveClaimsEnabled ? selectedOrderCode : "");
   const openClaim = async () => {
     if (!order || order.step !== 5 || !form.description.trim() || form.defectQty < 1) {
       setMessage({ text: "Cần mô tả lỗi và số lượng lỗi lớn hơn 0.", tone: "error" });
@@ -188,7 +188,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     if (blocked) return;
     if (liveClaimsEnabled) {
       try {
-        const claimCode = await createStaffQualityClaim({ orderCode: order.code, description: form.description, defectQty: form.defectQty, cause: form.cause });
+        const claimCode = await createStaffQualityClaim({ configId: documentChoice.id, orderCode: order.code, description: form.description, defectQty: form.defectQty, cause: form.cause });
         await refreshClaims();
         setForm((f) => ({ ...f, description: "", defectQty: 1 }));
         setMessage({ text: `Đã ghi nhận khiếu nại ${claimCode}. Phản hồi khách trong 1 ngày làm việc.`, tone: "success" });
@@ -219,17 +219,17 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     const orderForClaim = allOrders.find((candidate) => candidate.code === claim.order);
     const paid = claim.paidAmount ?? orderForClaim?.amountPaid ?? orderForClaim?.total ?? 0;
     const unitPrice = claim.unitPrice ?? (orderForClaim?.total ? orderForClaim.total / orderedQuantity(orderForClaim) : 0);
-    return Math.min(paid, claim.defectQty * unitPrice);
+    return Math.min(paid, Math.round(claim.defectQty * unitPrice));
   };
 
   const closeClaim = async (claim: QualityClaim) => {
     const options = suggested(claim.cause);
-    const res = pickRes[claim.id] ?? options[0];
+    const res = options.find((o) => o === pickRes[claim.id]) ?? (claim.refundAmount ? "refund" : options[0]);
     if (!res) return;
     const amount = res === "refund" ? refundFor(claim) : undefined;
     if (liveClaimsEnabled) {
       try {
-        const result = await decideQualityClaim({ claimCode: claim.id, cause: claim.cause!, resolution: res, refundAmount: amount });
+        const result = await decideQualityClaim({ claimCode: claim.id, cause: claim.cause!, resolution: res });
         await refreshClaims();
         setMessage({ text: result.escalated ? `Đã chuyển ${claim.id} cho Admin duyệt.` : `Đã xử lý khiếu nại ${claim.id}.`, tone: result.escalated ? "warn" : "success" });
       } catch (cause: unknown) {
@@ -391,16 +391,17 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                     : `Đơn chưa có mốc thời gian giao hàng. ${role === "admin" ? "Admin có thể tiếp nhận sau khi xác minh." : "Cần xác minh thời điểm giao trước khi tiếp nhận."}`
                   : `Khách nhận hàng cách đây ${hours} giờ, còn trong thời hạn khiếu nại.`}
               </p>
+              {liveClaimsEnabled && documentChoice.field}
               <Field label="Mô tả lỗi" htmlFor="kn-desc"><textarea id="kn-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={cn(inputCls, "h-auto resize-none py-2")} /></Field>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Số lượng lỗi" htmlFor="kn-qty"><input id="kn-qty" type="number" min={1} value={form.defectQty} onChange={(e) => setForm({ ...form, defectQty: Math.max(1, Number(e.target.value) || 1) })} className={inputCls} /></Field>
+                <Field label="Số lượng lỗi" htmlFor="kn-qty"><input id="kn-qty" max={documentChoice.max} type="number" min={1} value={form.defectQty} onChange={(e) => setForm({ ...form, defectQty: Math.max(1, Number(e.target.value) || 1) })} className={inputCls} /></Field>
                 <Field label="Nguyên nhân (sau khi đối chiếu tệp)" htmlFor="kn-cause">
                   <select id="kn-cause" value={form.cause} onChange={(e) => setForm({ ...form, cause: e.target.value as Cause })} className={inputCls}>
                     {(Object.keys(causeLabel) as Cause[]).map((c) => <option key={c} value={c}>{causeLabel[c]}</option>)}
                   </select>
                 </Field>
               </div>
-              <button type="button" disabled={blocked} onClick={openClaim} className={btnPrimary}>Ghi nhận khiếu nại</button>
+              <button type="button" disabled={blocked || (liveClaimsEnabled && (!documentChoice.id || form.defectQty > (documentChoice.max ?? 0)))} onClick={openClaim} className={btnPrimary}>Ghi nhận khiếu nại</button>
             </div>
           </Panel>
 
@@ -420,14 +421,17 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                         <div>
                           <p className="font-semibold"><span className="font-mono text-xs text-primary">{c.id}</span> • {c.order}</p>
                           <p className="mt-0.5">{c.description}</p>
-                          <p className="text-xs text-muted-foreground">{c.defectQty} sản phẩm lỗi • {c.cause ? causeLabel[c.cause] : "Chưa xác định nguyên nhân"} • {c.handler} • {c.time}</p>
+                          <p className="text-xs text-muted-foreground">{c.document && c.document + " · "}{c.defectQty} sản phẩm lỗi • {c.cause ? causeLabel[c.cause] : "Chưa xác định nguyên nhân"} • {c.handler} • {c.time}</p>
                           {claimOrder?.customer && <p className="mt-1 text-xs text-muted-foreground">{claimOrder.customer}{claimOrder.phone ? ` · ${claimOrder.phone}` : ""}</p>}
                         </div>
                         <Pill tone={c.status === "closed" ? "green" : c.status === "escalated" ? "sky" : "amber"}>
                           {c.status === "closed" ? "Đã đóng" : c.status === "escalated" ? "Chờ Admin duyệt" : "Đang xử lý"}
                         </Pill>
                       </div>
-                      {isOpen && canClose && (
+                      {isOpen && canClose && liveClaimsEnabled && !c.document && (
+                        <AssignClaimDocument code={c.id} order={c.order} refresh={refreshClaims} />
+                      )}
+                      {isOpen && canClose && (!liveClaimsEnabled || c.document) && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <select
                             aria-label="Nguyên nhân khiếu nại"
@@ -445,7 +449,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                           </select>
                           <select
                             aria-label="Hướng xử lý"
-                            value={pickRes[c.id] ?? options[0] ?? ""}
+                            value={options.find((o) => o === pickRes[c.id]) ?? (c.refundAmount ? "refund" : options[0]) ?? ""}
                             onChange={(e) => setPickRes((p) => ({ ...p, [c.id]: e.target.value as Resolution }))}
                             disabled={!options.length}
                             className={cn(inputCls, "h-9 w-auto min-w-56")}

@@ -12,6 +12,7 @@ export interface QualityClaim {
   phone: string;
   description: string;
   defectQty: number;
+  document?: string;
   cause?: ClaimCause;
   resolution?: ClaimResolution;
   refundAmount?: number;

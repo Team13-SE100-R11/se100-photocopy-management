@@ -1,8 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { inputCls } from "@/components/ui-kit";
-import { incidentDocuments, reprintIncident } from "../claim-actions";
+import { assignClaimDocument, incidentDocuments, listClaimDocuments, reprintIncident } from "../claim-actions";
+
+export function useClaimDocument(code: string) {
+  const [result, setResult] = useState<{ code: string; items: Awaited<ReturnType<typeof listClaimDocuments>> }>();
+  const [choice, setChoice] = useState("");
+  useEffect(() => {
+    if (!code) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void listClaimDocuments(code).then((items) => {
+        if (active) setResult({ code, items });
+      }).catch(() => { if (active) setResult({ code, items: [] }); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [code]);
+
+  const items = result?.code === code ? result.items : [];
+  const selected = items.find((item) => item.id === choice) ?? items[0];
+  return {
+    id: selected?.id ?? "",
+    max: selected?.copies,
+    field: code && (
+      <label className="block text-sm font-medium">Tài liệu bị lỗi
+        <select required className={inputCls} value={selected?.id ?? ""} onChange={(event) => setChoice(event.target.value)}>
+          {!selected && <option value="">{result?.code === code ? "Không có tài liệu đã giao. Kiểm tra mã đơn." : "Đang tải tài liệu…"}</option>}
+          {items.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.copies} bản</option>)}
+        </select>
+      </label>
+    ),
+  };
+}
 
 export function IncidentReprint() {
   const [items, setItems] = useState<Awaited<ReturnType<typeof incidentDocuments>>>([]);
@@ -44,5 +74,22 @@ export function IncidentReprint() {
         {message && <p role="status">{message}</p>}
       </form>
     </details>
+  );
+}
+
+export function AssignClaimDocument({ code, order, refresh }: { code: string; order: string; refresh: () => Promise<void> }) {
+  const choice = useClaimDocument(order);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="mt-3 space-y-2">
+      {choice.field}
+      <button className="font-medium text-primary" type="button" disabled={!choice.id} onClick={async () => {
+        try {
+          await assignClaimDocument(code, choice.id);
+          await refresh();
+        } catch { setFailed(true); }
+      }}>Gắn tài liệu vào phiếu cũ</button>
+      {failed && <p role="alert">Kiểm tra lại số bản lỗi và trạng thái phiếu.</p>}
+    </div>
   );
 }
