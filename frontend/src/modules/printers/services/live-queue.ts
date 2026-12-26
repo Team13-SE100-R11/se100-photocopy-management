@@ -34,6 +34,7 @@ export function toQueueJobs(entries: QueueEntryDetail[], printers: ManagedPrinte
         ? [{ fileId: d.fileId, name: d.name, pages: d.pages, range: d.range, copies: d.copies, size: d.size, color: d.color, spec: `${d.size} • ${d.gsm}gsm • ${d.color ? "In màu" : "Trắng đen"} • ${d.sides} mặt`, finishing: d.finishing }]
         : [],
       printerId: e.printerId ?? undefined,
+      progressKey: e.progress ? `${e.progress.id}:${e.progress.version}` : undefined,
       printed: e.completed,
       wasted: e.wasted,
       total: d?.copies ?? 0,

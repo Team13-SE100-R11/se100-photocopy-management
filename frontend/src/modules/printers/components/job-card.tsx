@@ -192,7 +192,7 @@ export function JobCard({
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="text-xs font-medium text-muted-foreground">Bản đạt vừa in
-              <input type="number" min={1} step={1} inputMode="numeric" value={completedBatch} onChange={(event) => setCompletedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <input type="number" min={0} step={1} inputMode="numeric" value={completedBatch} onChange={(event) => setCompletedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
             </label>
             <label className="text-xs font-medium text-muted-foreground">Bản hỏng
               <input type="number" min={0} step={1} inputMode="numeric" value={wastedBatch} onChange={(event) => setWastedBatch(event.target.value)} className="mt-1 h-10 w-full rounded-lg bg-muted px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
@@ -201,7 +201,7 @@ export function JobCard({
           <p className="mt-1 text-xs text-muted-foreground">Tổng bản hỏng: {(job.wasted ?? 0).toLocaleString("vi-VN")}</p>
           <button
             type="button"
-            disabled={!Number.isInteger(Number(completedBatch)) || Number(completedBatch) < 1 || !Number.isInteger(Number(wastedBatch)) || Number(wastedBatch) < 0 || (job.printed ?? 0) + Number(completedBatch) > (job.total ?? 0)}
+            disabled={!Number.isInteger(Number(completedBatch)) || Number(completedBatch) < 0 || Number(completedBatch) + Number(wastedBatch) === 0 || !Number.isInteger(Number(wastedBatch)) || Number(wastedBatch) < 0 || (job.printed ?? 0) + Number(completedBatch) > (job.total ?? 0)}
             onClick={() => {
               onRecordProgress(Number(completedBatch), Number(wastedBatch));
               setCompletedBatch("");

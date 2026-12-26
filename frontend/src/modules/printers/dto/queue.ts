@@ -10,6 +10,7 @@ export interface QueueEntryDetail extends QueueEntryView {
   paused: boolean;
   customer: string;
   /** Tổng bản đạt và bản hỏng của mọi phiên in, kể cả trước khi chuyển máy */
+  progress?: { id: string; version: number };
   completed: number;
   wasted: number;
   document: {
@@ -32,4 +33,3 @@ export interface LiveQueue {
   incidents: (Incident & { version: number })[];
   log: DispatchLogEntry[];
 }
-

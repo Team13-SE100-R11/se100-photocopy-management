@@ -151,7 +151,7 @@ export function LiveQueueWorkspace() {
         onPush={(id, pid) => void start(id, pid)}
         onFinishPrint={(id) => void advance(id)}
         onRecordProgress={(id, completed, wasted) =>
-          void act(() => recordOutputAction(id, completed, wasted), () => `${jobOf(id)?.code}: đã ghi ${completed} bản đạt và ${wasted} bản hỏng.`)
+          void act(() => recordOutputAction(id, completed, wasted, queue.entries.find((entry) => entry.id === id)?.progress), () => `${jobOf(id)?.code}: đã ghi ${completed} bản đạt và ${wasted} bản hỏng.`)
         }
         onPassKcs={(id) => void advance(id)}
       />
