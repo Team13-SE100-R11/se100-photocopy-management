@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createRefundRequestInDb } from "@/modules/pricing/repositories/supabase";
 import type { ClaimCause, ClaimResolution, ClaimStatus, QualityClaim } from "./services/claims-store";
 import type { TrackedOrder } from "@/modules/orders/services/tracking-mock";
 
@@ -238,15 +239,29 @@ export async function decideQualityClaim(input: {
   reprintOrderId?: string;
 }) {
   const actor = await requireStaff();
-  if (input.resolution === "refund") throw new Error("Hoàn tiền thật cần PaymentService và schema pricing #14; chưa ghi nhận quyết định để tránh lệch công nợ.");
   if ((input.resolution === "reprintFree" || input.resolution === "reprintPaid") && !input.reprintOrderId) {
     throw new Error("Tạo đơn in lại cần schema print_files/print_configs #13 và hàng đợi #15; khi chưa có, khiếu nại vẫn được giữ mở.");
   }
   const db = createAdminClient();
   const { data: claim, error: readError } = await db.from("quality_claims").select("id, customer_id, order_id, status").eq("claim_code", input.claimCode).maybeSingle();
   if (readError || !claim) throw new Error("Không tìm thấy khiếu nại.");
-  const { error: customerError } = await db.from("customers").select("id").eq("id", claim.customer_id).maybeSingle();
-  if (customerError) throw new Error("Không tải được khách hàng.");
+  if (!["open", "assessing", "pending_admin"].includes(claim.status)) throw new Error("Khiếu nại đã được xử lý hoặc không thể cập nhật.");
+
+  // Hoàn tiền: tạo yêu cầu hoàn tiền trước, lỗi thì khiếu nại vẫn mở. Khoản trên hạn mức nhân viên do Admin duyệt ở trang Hoàn tiền.
+  let refundId: string | undefined;
+  if (input.resolution === "refund") {
+    const amount = Math.round(Number(input.refundAmount));
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("Số tiền hoàn phải lớn hơn 0.");
+    const { data: order, error: orderError } = await db.from("print_orders").select("total_amount").eq("id", claim.order_id).maybeSingle();
+    if (orderError || !order) throw new Error("Không tải được đơn của khiếu nại.");
+    if (amount > Number(order.total_amount)) throw new Error("Số tiền hoàn không được vượt giá trị đơn hàng.");
+    try {
+      const refund = await createRefundRequestInDb(db, { orderId: claim.order_id, amount, reason: `Hoàn tiền khiếu nại ${input.claimCode}`, actorId: actor.id });
+      refundId = refund.id;
+    } catch {
+      throw new Error("Không tạo được yêu cầu hoàn tiền. Khiếu nại vẫn được giữ mở.");
+    }
+  }
   const patch = {
     cause: causeToDb[input.cause],
     resolution_type: resolutionToDb[input.resolution],
@@ -258,6 +273,10 @@ export async function decideQualityClaim(input: {
     ...(input.reprintOrderId ? { reprint_order_id: input.reprintOrderId } : {}),
   };
   const { data: updated, error } = await db.from("quality_claims").update(patch).eq("id", claim.id).in("status", ["open", "assessing", "pending_admin"]).select("id").maybeSingle();
-  if (error || !updated) throw new Error("Khiếu nại đã được xử lý hoặc không thể cập nhật.");
+  if (error || !updated) {
+    // Không đóng được khiếu nại thì bỏ yêu cầu hoàn tiền vừa tạo để khỏi hoàn trùng.
+    if (refundId) await db.from("refund_requests").delete().eq("id", refundId).eq("status", "pending");
+    throw new Error("Khiếu nại đã được xử lý hoặc không thể cập nhật.");
+  }
   return { escalated: false };
 }
