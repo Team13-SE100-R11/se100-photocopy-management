@@ -67,7 +67,7 @@ begin
   c.file_id := f.id;
   c.config_code := 'C-' || new_code;
   c.copies := p_qty;
-  c.unit_price := round(p_amount / p_qty);
+  c.unit_price := round(p_amount / p_qty / c.selected_page_count);
   c.line_total := p_amount;
   c.created_at := now();
   c.updated_at := now();
@@ -114,3 +114,18 @@ $$;
 
 revoke all on function public.reprint_incident(uuid,uuid,integer,uuid) from public,anon,authenticated;
 grant execute on function public.reprint_incident(uuid,uuid,integer,uuid) to service_role;
+
+-- Only the staff server action reads this projection. The write RPC rechecks under lock.
+create view public.incident_reprint_limits with (security_invoker = true) as
+select x.incident_id, x.progress_id, p.progress_code, original.order_code,
+  greatest(0, x.completed_qty_at_interruption - coalesce((
+    select sum(c.copies) from public.incident_impacts prior
+    join public.print_orders o on o.reprint_source = 'incident:'||prior.incident_id||':'||prior.progress_id
+    join public.print_configs c on c.order_id = o.id
+    where prior.progress_id = x.progress_id and o.status <> 'cancelled'
+  ), 0)) as remaining
+from public.incident_impacts x
+join public.print_progresses p on p.id = x.progress_id
+join public.print_orders original on original.id = p.order_id;
+revoke all on public.incident_reprint_limits from public, anon, authenticated;
+grant select on public.incident_reprint_limits to service_role;

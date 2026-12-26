@@ -1,26 +1,22 @@
 -- Run after migrations, with psql -v ON_ERROR_STOP=1.
 begin;
+create extension if not exists pgtap with schema extensions;
+select plan(1);
 do $$
 declare
   staff uuid;
-  manager uuid;
   customer uuid;
-  other_customer uuid;
   ord uuid;
   cfg uuid;
   file_id uuid;
-  reprinted uuid;
   printer uuid;
   progress uuid;
   incident uuid;
   code text;
   delivered timestamptz;
-  accepted boolean;
 begin
   insert into public.accounts(username,role_id) select 'staff115',id from public.roles r where r.code='staff' returning id into staff;
-  insert into public.accounts(username,role_id) select 'admin115',id from public.roles r where r.code='admin' returning id into manager;
   insert into public.customers(customer_code,customer_name,phone) values ('TEST115','Test','0900000115') returning id into customer;
-  insert into public.customers(customer_code,customer_name,phone) values ('TEST115B','Other','0900000116') returning id into other_customer;
   delivered := now();
     insert into public.print_orders(order_code,channel,customer_id,status,total_amount,completed_at,delivered_at,created_at)
       values (public.next_order_code(),'counter',customer,'delivered',200000,delivered,delivered,delivered) returning id into ord;
@@ -40,6 +36,7 @@ begin
   insert into public.print_incidents(incident_code,printer_id,printer_status_before_incident,description,reported_by)
     values('TEST115B',printer,'busy','Lỗi mực',staff) returning id into incident;
   insert into public.incident_impacts(incident_id,progress_id,completed_qty_at_interruption) values(incident,progress,10);
+  assert (select remaining = 8 from public.incident_reprint_limits where incident_id = incident and progress_id = progress);
   begin
     perform public.reprint_incident(incident,progress,9,staff);
     assert false, 'double compensation of the same progress';
@@ -48,4 +45,6 @@ begin
   assert (select count(*)=1 from public.print_orders where reprint_of=ord);
 end;
 $$;
+select pass('incident reprint');
+select * from finish();
 rollback;
