@@ -76,11 +76,22 @@ export async function fetchCustomerOrders(accountId: string, phone?: string): Pr
 export function subscribeCustomerOrders(customerId: string, onChange: () => void) {
   const supabase = getSupabaseBrowserClient();
   if (!supabase || !customerId) return () => undefined;
-  const channel = supabase
-    .channel(`customer-orders:${customerId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "print_orders", filter: `customer_id=eq.${customerId}` }, onChange)
-    .subscribe((status: string) => { if (status === "SUBSCRIBED") onChange(); });
-  return () => { void supabase.removeChannel(channel); };
+  let closed = false;
+  let unsubscribe = () => {};
+  void supabase.realtime.setAuth().then(() => {
+    if (closed) return;
+    const channel = supabase
+      .channel(`customer-orders:${customerId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "print_orders", filter: `customer_id=eq.${customerId}` }, onChange)
+      .subscribe((status: string) => { if (status === "SUBSCRIBED") onChange(); });
+    unsubscribe = () => { void supabase.removeChannel(channel); };
+  }).catch(() => {
+    // Keep the loaded orders available when Realtime is unavailable.
+  });
+  return () => {
+    closed = true;
+    unsubscribe();
+  };
 }
 
 export { toTrackedOrder };

@@ -63,10 +63,13 @@ export function useLiveNotifications(accountId: string | undefined, customer: bo
         }
         if (closed || request !== generation) return;
         if (!subscribed) {
-          subscribed = true;
+          // Staff can reach Realtime before the first authenticated database query.
+          await db.realtime.setAuth();
+          if (closed || request !== generation) return;
           const channel = db.channel(`notifications:${field}:${recipient}`)
             .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `${field}=eq.${recipient}` }, refresh)
             .subscribe((status: string) => { if (status === "SUBSCRIBED") void refresh(); });
+          subscribed = true;
           unsubscribe = () => { void db.removeChannel(channel); };
         }
         const [page, count] = await Promise.all([
