@@ -1,6 +1,7 @@
 "use client";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useEffect, useRef, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import type { DeliveryNotification } from "./delivery-store";
 
 type NotificationRow = {
@@ -29,56 +30,88 @@ function mapRow(row: NotificationRow, ownerId: string): DeliveryNotification {
   };
 }
 
-export async function fetchCustomerNotifications(accountId: string) {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { data: customer, error: customerError } = await supabase.from("customers").select("id").eq("account_id", accountId).maybeSingle();
-  if (customerError) throw customerError;
-  if (!customer) return { customerId: "", notifications: [] as DeliveryNotification[] };
-  const { data, error } = await supabase.from("notifications")
-    .select("id, event_key, notification_type, title, content, created_at, read_at, order:print_orders(order_code)")
-    .eq("customer_id", customer.id)
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (error) throw error;
-  return { customerId: customer.id, notifications: ((data ?? []) as unknown as NotificationRow[]).map((row) => mapRow(row, accountId)) };
-}
 
-export async function fetchAccountNotifications(accountId: string) {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) throw new Error("Supabase is not configured.");
-  const { data, error } = await supabase.from("notifications")
-    .select("id, event_key, notification_type, title, content, created_at, read_at, order:print_orders(order_code)")
-    .eq("recipient_account_id", accountId)
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (error) throw error;
-  return ((data ?? []) as unknown as NotificationRow[]).map((row) => mapRow(row, accountId));
-}
+type Inbox = {
+  owner: string;
+  recipient: string;
+  notifications: DeliveryNotification[];
+  unread: number;
+};
 
-export function subscribeCustomerNotifications(customerId: string, onChange: () => void) {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase || !customerId) return () => {};
-  const channel = supabase.channel(`customer-notices:${customerId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `customer_id=eq.${customerId}` }, onChange)
-    .subscribe((status: string) => { if (status === "SUBSCRIBED") onChange(); });
-  return () => { void supabase.removeChannel(channel); };
-}
+export function useLiveNotifications(accountId: string | undefined, customer: boolean) {
+  const [inbox, setInbox] = useState<Inbox>();
+  const [failed, setFailed] = useState(false);
+  const reload = useRef<(() => void) | null>(null);
+  const field = customer ? "customer_id" : "recipient_account_id";
+  const current = inbox?.owner === accountId ? inbox : undefined;
 
-export function subscribeAccountNotifications(accountId: string, onChange: () => void) {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase || !accountId) return () => {};
-  const channel = supabase.channel(`account-notices:${accountId}`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `recipient_account_id=eq.${accountId}` }, onChange)
-    .subscribe((status: string) => { if (status === "SUBSCRIBED") onChange(); });
-  return () => { void supabase.removeChannel(channel); };
-}
+  useEffect(() => {
+    if (!accountId) return;
+    let closed = false;
+    let subscribed = false;
+    let generation = 0;
+    let unsubscribe = () => {};
+    const refresh = async () => {
+      const request = ++generation;
+      try {
+        const db = createClient();
+        let recipient = accountId;
+        if (customer) {
+          const profile = await db.from("customers").select("id").eq("account_id", accountId).single();
+          if (profile.error || !profile.data) throw new Error("Không tải được hồ sơ.");
+          recipient = profile.data.id;
+        }
+        if (closed || request !== generation) return;
+        if (!subscribed) {
+          // Staff can reach Realtime before the first authenticated database query.
+          await db.realtime.setAuth();
+          if (closed || request !== generation) return;
+          const channel = db.channel(`notifications:${field}:${recipient}`)
+            .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `${field}=eq.${recipient}` }, refresh)
+            .subscribe((status: string) => { if (status === "SUBSCRIBED") void refresh(); });
+          subscribed = true;
+          unsubscribe = () => { void db.removeChannel(channel); };
+        }
+        const [page, count] = await Promise.all([
+          db.from("notifications")
+            .select("id, event_key, notification_type, title, content, created_at, read_at, order:print_orders(order_code)")
+            .eq(field, recipient).order("created_at", { ascending: false }).limit(50),
+          db.from("notifications").select("id", { count: "exact", head: true }).eq(field, recipient).eq("is_read", false),
+        ]);
+        if (page.error || count.error) throw new Error("Không tải được thông báo.");
+        if (closed || request !== generation) return;
+        const rows = (page.data ?? []) as unknown as NotificationRow[];
+        setInbox({ owner: accountId, recipient, notifications: rows.map(row => mapRow(row, accountId)), unread: count.count ?? 0 });
+        setFailed(false);
+      } catch {
+        if (!closed && request === generation) setFailed(true);
+      }
+    };
+    reload.current = refresh;
+    void refresh();
+    window.addEventListener("online", refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      closed = true;
+      reload.current = null;
+      window.removeEventListener("online", refresh);
+      window.clearInterval(timer);
+      unsubscribe();
+    };
+  }, [accountId, customer, field]);
 
-export async function markLiveNotificationsRead(eventKeys: string[]) {
-  if (!eventKeys.length) return;
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return;
-  const now = new Date().toISOString();
-  const { error } = await supabase.from("notifications").update({ is_read: true, read_at: now }).in("event_key", eventKeys).eq("is_read", false);
-  if (error) throw error;
+  const markRead = async (eventKey?: string) => {
+    if (!current) return;
+    try {
+      let query = createClient().from("notifications").update({ is_read: true })
+        .eq(field, current.recipient).eq("is_read", false);
+      if (eventKey) query = query.eq("event_key", eventKey);
+      const { error } = await query;
+      if (error) throw error;
+      reload.current?.();
+    } catch {
+      setFailed(true);
+    }
+  };
+  return { notifications: current?.notifications ?? [], unread: current?.unread ?? 0, markRead, failed };
 }

@@ -7,8 +7,7 @@ import { cn } from "@/lib/utils";
 import { isLive } from "@/lib/mock-config";
 import { markNotificationsRead, seedNotification, subscribeDelivery, getDeliveryState, getServerDeliveryState } from "@/modules/delivery/services";
 import { normalizePhone, trackedOrders, trackingSteps } from "@/modules/orders/services";
-import { fetchCustomerNotifications, markLiveNotificationsRead, subscribeCustomerNotifications } from "@/modules/delivery/services/live-notifications";
-import type { DeliveryNotification } from "@/modules/delivery/services";
+import { useLiveNotifications } from "@/modules/delivery/services/live-notifications";
 
 const stepIcon: LucideIcon[] = [ClipboardCheck, Wallet, ListOrdered, Printer, PackageCheck, CheckCheck];
 
@@ -17,30 +16,9 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [open, setOpen] = useState(false);
   const live = isLive("delivery");
-  const [liveNotices, setLiveNotices] = useState<DeliveryNotification[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!live) return;
-    let closed = false;
-    let subscribed = false;
-    let unsubscribe: () => void = () => {};
-    const refresh = async () => {
-      try {
-        const result = await fetchCustomerNotifications(userId);
-        if (closed) return;
-        setLiveNotices(result.notifications);
-        if (!subscribed && result.customerId) {
-          subscribed = true;
-          unsubscribe = subscribeCustomerNotifications(result.customerId, () => { void refresh(); });
-        }
-      } catch {
-        if (!closed) setLiveNotices([]);
-      }
-    };
-    void refresh();
-    return () => { closed = true; unsubscribe(); };
-  }, [live, userId]);
-
+  const inbox = useLiveNotifications(live ? userId : undefined, true);
+  const liveNotices = inbox.notifications;
   const notices = useMemo(
     () => (live ? liveNotices : delivery.notifications)
       .filter((notice) => notice.ownerId === userId || (phone && notice.phone && normalizePhone(notice.phone) === normalizePhone(phone)))
@@ -48,7 +26,7 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
       .slice(0, 12),
     [delivery.notifications, live, liveNotices, phone, userId],
   );
-  const unread = notices.filter((notice) => !notice.readAt).length;
+  const unread = live ? inbox.unread : notices.filter((notice) => !notice.readAt).length;
 
   useEffect(() => {
     if (live) return;
@@ -83,11 +61,7 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
 
   const markAllRead = () => {
     if (live) {
-      const keys = notices.filter((notice) => !notice.readAt).map((notice) => notice.eventKey);
-      void markLiveNotificationsRead(keys).then(() => {
-        const now = new Date().toISOString();
-        setLiveNotices((current) => current.map((notice) => keys.includes(notice.eventKey) ? { ...notice, readAt: now } : notice));
-      });
+      void inbox.markRead();
       return;
     }
     const byOwner = new Map<string, string[]>();
@@ -125,7 +99,8 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
               Đánh dấu đã đọc tất cả
             </button>
           </div>
-          <ul>
+          {live && inbox.failed && <p role="status" className="p-2 text-xs">Chưa đồng bộ được thông báo. Hệ thống sẽ thử lại.</p>}
+          <ul className="max-h-[60vh] overflow-y-auto">
             {notices.map((notice) => {
               const Icon = stepIcon[Math.min(notice.step ?? 0, stepIcon.length - 1)] ?? Bell;
               const isRead = Boolean(notice.readAt);
@@ -135,9 +110,7 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
                     href={notice.type === "claim_update" ? "/order/account" : notice.orderCode ? "/order/tracking" : "/order/support"}
                     onClick={() => {
                       if (live) {
-                        void markLiveNotificationsRead([notice.eventKey]).then(() => {
-                          setLiveNotices((current) => current.map((item) => item.eventKey === notice.eventKey ? { ...item, readAt: new Date().toISOString() } : item));
-                        });
+                        void inbox.markRead(notice.eventKey);
                       } else markNotificationsRead([notice.eventKey], notice.ownerId);
                       setOpen(false);
                     }}
@@ -150,7 +123,7 @@ export function PortalNotifications({ userId, phone }: { userId: string; phone?:
                       <span className={cn("block", !isRead && "font-medium")}>{notice.title}</span>
                       <span className="block truncate text-xs text-muted-foreground">{notice.content}</span>
                       <time className="text-xs text-muted-foreground tabular-nums" dateTime={notice.createdAt}>
-                        {new Date(notice.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}
+                        {new Date(notice.createdAt).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" })}
                       </time>
                     </span>
                   </Link>
