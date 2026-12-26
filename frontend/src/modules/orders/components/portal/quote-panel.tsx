@@ -66,6 +66,9 @@ export function QuotePanel({
   blocker,
   onSubmit,
   onSaveQuote,
+  minutesLeft,
+  expired,
+  onRequote,
 }: {
   quote: PortalQuote;
   orderCode: string;
@@ -80,6 +83,10 @@ export function QuotePanel({
   blocker?: string | null;
   onSubmit: () => void;
   onSaveQuote: () => void;
+  /** Số phút báo giá còn hiệu lực, null khi chưa có báo giá */
+  minutesLeft: number | null;
+  expired: boolean;
+  onRequote: () => void;
 }) {
   const row = "flex items-center justify-between gap-3";
   const remaining = Math.max(0, quote.total - quote.deposit);
@@ -124,6 +131,13 @@ export function QuotePanel({
           <p className="mt-3 text-sm text-muted-foreground">Không cần đặt cọc, trả tiền khi nhận.</p>
         )}
 
+        {expired && (
+          <button type="button" onClick={onRequote} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-amber-100 px-4 text-sm font-semibold text-amber-900 hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            <Clock className="size-4" />
+            Xem lại giá
+          </button>
+        )}
+
         <button
           type="button"
           disabled={!canSubmit}
@@ -138,7 +152,9 @@ export function QuotePanel({
           <Download className="size-4" />
           Tải báo giá
         </button>
-        <p className="mt-3 text-xs text-muted-foreground">Báo giá giữ trong 30 phút.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {expired ? "Báo giá đã hết hiệu lực." : minutesLeft === null ? "Báo giá giữ trong 30 phút." : `Báo giá còn hiệu lực ${minutesLeft} phút.`}
+        </p>
       </aside>
 
       {/* Điện thoại và máy tính bảng: tổng tiền và nút Đặt in luôn nằm ngay trên thanh điều hướng dưới.
@@ -150,6 +166,12 @@ export function QuotePanel({
             <p className="text-lg leading-tight font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</p>
             {blocker && <p className="truncate text-[11px] font-medium text-red-600">{blocker}</p>}
           </div>
+          {expired ? (
+            <button type="button" onClick={onRequote} className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-amber-100 px-5 text-sm font-semibold text-amber-900">
+              <Clock className="size-4" />
+              Xem lại giá
+            </button>
+          ) : (
           <button
             type="button"
             disabled={!canSubmit}
@@ -159,6 +181,7 @@ export function QuotePanel({
             <CalendarCheck className="size-4" />
             Đặt in
           </button>
+          )}
         </div>
       </div>, document.body)}
     </div>

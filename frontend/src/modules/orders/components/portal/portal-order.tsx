@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
@@ -28,6 +29,7 @@ import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { QuotePanel } from "./quote-panel";
 import { finishLabels, SpecSection, specLabel } from "./spec-section";
 import { UploadSection } from "./upload-section";
+import { useQuoteHold } from "./use-quote-hold";
 
 /** Thông tin khách đang đăng nhập (lấy từ phiên ở server) */
 export interface PortalCustomer {
@@ -86,6 +88,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
   const [submitting, setSubmitting] = useState(false);
   const [deposit, setDeposit] = useState<DepositRequest | null>(null);
   const [lastOrderPhone, setLastOrderPhone] = useState<string>("");
+  const router = useRouter();
+  const hold = useQuoteHold();
 
   // Khách vãng lai không có điểm; số lần bỏ đơn tra theo số điện thoại (hồ sơ đã có)
   const guestDigits = guestPhone.replace(/\D/g, "");
@@ -112,6 +116,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
 
   const updateFiles = (next: PortalFile[]) => {
     setFiles(next);
+    if (next.length === 0) hold.clear();
+    else if (files.length === 0) hold.start();
     if (!next.some((f) => f.id === activeId)) setActiveId(next[0]?.id ?? null);
   };
 
@@ -125,11 +131,13 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting;
+  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting && !hold.expired;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
   const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
-      : forbidden
+      : hold.expired
+        ? "Báo giá đã quá 30 phút, vui lòng xem lại giá"
+        : forbidden
         ? `Tiệm không nhận in "${forbidden.file.name}"`
         : !agreed
           ? "Vui lòng xác nhận cam kết bản quyền"
@@ -196,6 +204,14 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
           onUsePoints={setUsePoints}
           canSubmit={canSubmit}
           blocker={blocker}
+          minutesLeft={hold.minutesLeft}
+          expired={hold.expired}
+          onRequote={() => {
+            // Tải lại bảng giá đang áp dụng rồi mới giữ giá thêm 30 phút
+            router.refresh();
+            hold.start();
+            setMessage("Đã cập nhật báo giá theo bảng giá hiện tại. Vui lòng kiểm tra lại tổng tiền trước khi đặt.");
+          }}
           onSaveQuote={() => {
             const ok = openPrintableQuote({
               title: "Báo giá đặt in trực tuyến",
@@ -222,6 +238,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
           }}
           onSubmit={async () => {
             setErrorMsg(null);
+            if (hold.checkExpired()) return;
             const needDeposit = quote.deposit > 0;
             const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime);
             const live = isLive("orders");
@@ -331,6 +348,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
                 const serverNeedDeposit = serverDeposit > 0;
                 setLastOrderPhone(buyer.phone ?? "");
                 setFiles([]);
+                hold.clear();
                 setActiveId(null);
                 setNote("");
                 setAgreed(false);
@@ -387,6 +405,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
             });
             // Xóa tệp đã gửi để không gửi trùng đơn khi bấm lại
             setFiles([]);
+            hold.clear();
             setActiveId(null);
             setNote("");
             setAgreed(false);
