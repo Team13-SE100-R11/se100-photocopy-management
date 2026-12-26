@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { policyRuleList, type PolicyValues } from "../services/policy-rules";
+import { policyRuleList, type PolicyValues, dayOf } from "../services/policy-rules";
 
 export interface PolicyVersionRecord {
   id: string;
@@ -22,8 +22,6 @@ interface Row {
   issuer: { username: string } | { username: string }[] | null;
   policy_rules: { rule_key: string; value: number | string }[];
 }
-
-const dayOf = (iso: string) => iso.slice(0, 10);
 
 /** Đọc mọi phiên bản đã ban hành (không lấy bản nháp), mới nhất trước. */
 export async function listPoliciesFromDb(db: SupabaseClient): Promise<PolicyVersionRecord[]> {

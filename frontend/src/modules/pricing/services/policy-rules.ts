@@ -96,3 +96,8 @@ export function validatePolicyValues(v: PolicyValues): string[] {
   if (v.reminder2 > v.storageDays) list.push("Lần nhắc khách không được sau thời hạn giữ thành phẩm.");
   return list;
 }
+
+const vnDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Ngày (yyyy-MM-dd) theo giờ Việt Nam của một mốc thời gian ISO */
+export const dayOf = (iso: string) => vnDay.format(new Date(iso));
