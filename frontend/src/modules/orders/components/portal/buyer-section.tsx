@@ -1,6 +1,7 @@
 "use client";
 
 import { UserRound } from "lucide-react";
+import type { StepState } from "@/components/layout/timeline";
 import { IntakeSection } from "../intake-section";
 
 export interface BuyerAccount {
@@ -20,7 +21,9 @@ export function BuyerSection({
   onName,
   phone,
   onPhone,
+  state,
 }: {
+  state: StepState;
   /** Tài khoản đang đăng nhập; null nếu chưa đăng nhập */
   account: BuyerAccount | null;
   asGuest: boolean;
@@ -30,7 +33,7 @@ export function BuyerSection({
   onPhone: (v: string) => void;
 }) {
   return (
-    <IntakeSection step="1" title="Người đặt" subtitle="">
+    <IntakeSection step="1" state={state} title="Người đặt" subtitle="">
       {account && !asGuest && (
         <div className="flex items-center gap-3 rounded-xl bg-primary/5 p-3.5 ring-1 ring-foreground/8">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">

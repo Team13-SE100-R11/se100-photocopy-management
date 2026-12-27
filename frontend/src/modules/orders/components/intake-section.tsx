@@ -1,32 +1,40 @@
 import type { ReactNode } from "react";
+import { stepStateLabel, TimelineMarker, type StepState } from "@/components/layout/timeline";
 
 export function IntakeSection({
   step,
   title,
   subtitle,
   aside,
+  state,
+  last,
   children,
 }: {
   step: string;
   title: string;
   subtitle: string;
   aside?: ReactNode;
+  /** Trạng thái mốc trên dòng thời gian; bỏ trống nếu màn hình không theo dõi tiến độ */
+  state?: StepState;
+  /** Mốc cuối: không vẽ đường nối xuống */
+  last?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
-      <header className="flex items-start gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-          {step}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-semibold">{title}</h2>
-          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-        </div>
-        {aside}
-      </header>
-      <div className="mt-4">{children}</div>
-    </section>
+    <div className="relative pl-12 sm:pl-14">
+      <TimelineMarker state={state ?? "current"} last={last} />
+      <section className="rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8 sm:p-5">
+        <header className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">Bước {step}{state && ` · ${stepStateLabel[state]}`}</p>
+            <h2 className="text-lg leading-tight font-semibold">{title}</h2>
+            {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          </div>
+          {aside}
+        </header>
+        <div className="mt-4">{children}</div>
+      </section>
+    </div>
   );
 }
 

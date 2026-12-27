@@ -142,6 +142,10 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
+  // Mốc đầu tiên chưa đủ thông tin là mốc đang làm
+  const stepsDone = [buyerOk, files.length > 0, files.length > 0, files.length > 0 && agreed];
+  const currentStep = stepsDone.indexOf(false);
+  const stepState = (i: number) => (stepsDone[i] ? "done" : i === currentStep ? "current" : "pending") as "done" | "current" | "pending";
   const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting && !hold.expired;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
   const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
@@ -181,6 +185,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-5">
           <BuyerSection
+            state={stepState(0)}
             account={customer}
             asGuest={asGuest}
             name={guestName}
@@ -188,9 +193,9 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
             phone={guestPhone}
             onPhone={setGuestPhone}
           />
-          <UploadSection files={files} onChange={updateFiles} onAdded={setActiveId} />
-          <SpecSection prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
-          <DeliverySection slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
+          <UploadSection state={stepState(1)} files={files} onChange={updateFiles} onAdded={setActiveId} />
+          <SpecSection state={stepState(2)} prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
+          <DeliverySection state={stepState(3)} slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
             {forbidden && (
               <p role="alert" className="text-sm font-medium text-red-700">

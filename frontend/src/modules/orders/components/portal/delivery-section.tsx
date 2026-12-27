@@ -2,6 +2,7 @@
 
 import { CalendarClock, Clock, MapPin, PackageCheck, Store, Zap } from "lucide-react";
 import type { DeliverySlot } from "../../dto/portal";
+import type { StepState } from "@/components/layout/timeline";
 import { IntakeSection, Segment } from "../intake-section";
 
 const NOTE_MAX = 300;
@@ -23,7 +24,9 @@ export function DeliverySection({
   todayClosed = false,
   note,
   onNote,
+  state,
 }: {
+  state: StepState;
   slot: DeliverySlot;
   onSlot: (s: DeliverySlot) => void;
   /** Giờ hẹn lấy, ví dụ "16:00" */
@@ -37,7 +40,7 @@ export function DeliverySection({
 }) {
   return (
     <IntakeSection
-      step="4"
+      step="4" state={state} last
       title="Nhận tại quầy"
       subtitle=""
     >
