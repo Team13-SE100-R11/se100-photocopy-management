@@ -1,71 +1,90 @@
-import { ArrowRight, Printer } from "lucide-react";
-import Image from "next/image";
+import { ArrowDown, Bell, Check, FileText, Printer } from "lucide-react";
 import Link from "next/link";
 
 const links = [
-  { href: "/", label: "Trang chủ" },
-  { href: "/order", label: "Đặt in" },
+  { href: "#services", label: "Dịch vụ" },
+  { href: "#steps", label: "Cách đặt" },
+  { href: "#prices", label: "Bảng giá" },
   { href: "/order/tracking", label: "Theo dõi đơn" },
-  { href: "/order/pricing", label: "Bảng giá" },
   { href: "/order/support", label: "Hỗ trợ" },
 ];
+const chips = ["PDF", "Word", "PowerPoint", "Ảnh", "A4 · A3", "Đóng cuốn", "Ép plastic"];
+const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-const focus = "focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none";
-
-/** Khối đầu trang: ảnh nền, thanh điều hướng kính mờ, tiêu đề lệch trái và thẻ nổi góc phải */
+/** Đầu trang giới thiệu: thanh điều hướng, tiêu đề lớn và cụm thẻ minh họa */
 export function Hero() {
   return (
-    <section className="relative isolate flex min-h-[min(46rem,calc(100svh-1rem))] w-full flex-col overflow-hidden rounded-[1.5rem] bg-slate-800 md:rounded-[2.5rem]">
-      <Image src="/landing/copier.jpg" alt="Nhân viên đặt tài liệu vào máy photocopy" fill preload sizes="100vw" className="-z-20 object-cover object-center" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-900/90 via-slate-900/60 to-slate-900/15" />
-
-      <header className="m-3 flex items-center justify-between gap-3 rounded-full bg-slate-900/40 p-2 ring-1 ring-white/20 backdrop-blur-xl sm:m-5">
-        <Link href="/" className={`flex items-center gap-2 rounded-full pl-3 text-lg font-bold text-white ${focus}`}>
-          <Printer className="size-5" />
+    <>
+      <header className="flex items-center justify-between gap-3 py-2">
+        <Link href="/" className={`flex items-center gap-2 rounded-full text-2xl font-extrabold tracking-tight text-primary ${focus}`}>
+          <Printer className="size-6 text-brand-accent" />
           PrintFlow
         </Link>
-        <nav aria-label="Điều hướng chính" className="hidden gap-1 lg:flex">
+        <nav aria-label="Điều hướng chính" className="hidden gap-6 text-sm font-medium lg:flex">
           {links.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={l.href === "/" ? "page" : undefined}
-              className={`rounded-full px-4 py-2 text-sm font-medium ${focus} ${l.href === "/" ? "bg-white text-slate-900" : "text-white hover:bg-white/15"}`}
-            >
-              {l.label}
-            </Link>
+            <Link key={l.href} href={l.href} className={`rounded hover:text-brand-accent ${focus}`}>{l.label}</Link>
           ))}
         </nav>
-        <Link href="/login" className={`rounded-full bg-white px-5 py-2 text-sm font-semibold whitespace-nowrap text-slate-900 ${focus}`}>Đăng nhập</Link>
+        <div className="flex items-center gap-3 text-sm font-semibold">
+          <Link href="/login" className={`rounded text-primary ${focus}`}>Đăng nhập</Link>
+          <Link href="/order" className={`hidden rounded-full border-2 border-primary px-5 py-2 text-primary hover:bg-primary hover:text-primary-foreground sm:block ${focus}`}>Đặt in</Link>
+        </div>
       </header>
 
-      <div className="px-5 pt-10 text-white sm:px-10 md:pt-16">
-        <p className="inline-flex rounded-full px-4 py-1.5 text-xs font-medium ring-1 ring-white/45">Đặt in online cho sinh viên và văn phòng</p>
-        <h1 className="mt-5 text-4xl leading-[1.12] font-bold tracking-tight sm:text-6xl lg:text-7xl">
-          In thật nhanh,
-          <br />
-          nhận thật gọn.
-        </h1>
-        <p className="mt-5 max-w-md text-sm text-white/90 sm:text-base">
-          Tải tệp lên, chọn cách in, biết giá ngay. Tiệm in sẵn, bạn chỉ việc ghé quầy lấy đúng giờ hẹn.
-        </p>
-        <Link href="/order" className={`group mt-7 inline-flex h-13 items-center gap-4 rounded-full bg-white py-1.5 pr-1.5 pl-6 text-sm font-semibold text-slate-900 hover:shadow-xl ${focus}`}>
-          Đặt in ngay
-          <span className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-transform group-hover:translate-x-0.5"><ArrowRight className="size-4" /></span>
-        </Link>
-      </div>
-
-      <div className="mt-auto flex justify-end p-3 pt-10 sm:p-6">
-        <div className="flex max-w-md items-center gap-4 rounded-3xl bg-white p-3 pr-5 text-slate-900 shadow-xl">
-          <div className="relative size-24 shrink-0 overflow-hidden rounded-2xl">
-            <Image src="/landing/print-output.jpg" alt="" fill sizes="96px" className="object-cover" />
+      <section className="grid items-center gap-10 py-10 lg:grid-cols-2 lg:py-16">
+        <div>
+          <h1 className="text-4xl leading-[1.08] font-bold tracking-tight sm:text-6xl">
+            Tiệm in của bạn,
+            <br />
+            <span className="text-primary">đặt online,</span>{" "}
+            <span className="text-brand-accent">nhận đúng hẹn</span>
+          </h1>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <Link href="/order" className={`rounded-full bg-brand-accent px-7 py-3.5 text-sm font-bold text-slate-950 hover:shadow-xl ${focus}`}>Đặt in ngay</Link>
+            <Link href="#steps" className={`group flex items-center gap-3 rounded-full text-sm font-semibold ${focus}`}>
+              <span className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground group-hover:translate-y-0.5"><ArrowDown className="size-5" /></span>
+              Xem cách đặt
+            </Link>
           </div>
-          <div>
-            <p className="text-3xl font-bold tracking-tight text-primary">30 phút</p>
-            <p className="mt-1 text-sm text-slate-600">Báo giá được giữ để bạn xem lại cấu hình. Không cần tài khoản.</p>
-          </div>
+          <ul className="mt-10 flex max-w-md flex-wrap gap-2 border-t border-foreground/15 pt-6">
+            {chips.map((c) => (
+              <li key={c} className="rounded-full border border-foreground/30 px-4 py-1 text-xs font-medium">{c}</li>
+            ))}
+          </ul>
         </div>
-      </div>
-    </section>
+
+        {/* Minh họa một đơn in, chỉ để trang trí */}
+        <div aria-hidden className="relative mx-auto h-80 w-full max-w-md sm:h-[27rem]">
+          <span className="absolute top-1/2 left-1/2 aspect-square h-full -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/10" />
+          <span className="absolute top-1/2 left-1/2 aspect-square h-[76%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-brand-accent/50" />
+          <span className="absolute top-1/2 left-1/2 size-56 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-accent/25 blur-3xl" />
+
+          <div className="absolute top-[14%] right-0 w-[68%] rounded-3xl bg-gradient-to-br from-orange-300 to-brand-accent p-5 text-slate-950 shadow-2xl">
+            <p className="flex items-center justify-between text-xs font-bold">Đơn mẫu<Printer className="size-5" /></p>
+            <p className="mt-6 font-mono text-lg tracking-widest sm:text-2xl">ĐANG IN</p>
+            <div className="mt-4 h-2 rounded-full bg-slate-950/20"><div className="h-full w-2/3 rounded-full bg-slate-950" /></div>
+          </div>
+          <div className="absolute bottom-[12%] left-0 w-[70%] rounded-3xl bg-gradient-to-br from-sky-700 to-primary p-5 text-white shadow-2xl">
+            <p className="flex items-center justify-between text-sm font-extrabold">PrintFlow<FileText className="size-5" /></p>
+            <p className="mt-8 font-mono text-base tracking-widest sm:text-xl">GIAO-TRINH.PDF</p>
+            <p className="mt-2 flex justify-between text-xs text-white/80"><span>A4 · 2 mặt</span><span>Gáy lò xo</span></p>
+          </div>
+
+          <div className="absolute top-0 left-[8%] rounded-2xl bg-card p-3 shadow-xl">
+            <p className="text-xs font-bold">Tiến độ</p>
+            <div className="mt-2 flex h-12 items-end gap-1.5">
+              {[35, 55, 45, 75, 60, 90, 70, 100].map((h, i) => (
+                <span key={i} className={i % 2 ? "w-2 rounded-full bg-brand-accent" : "w-2 rounded-full bg-primary"} style={{ height: `${h}%` }} />
+              ))}
+            </div>
+          </div>
+          <p className="absolute right-[4%] bottom-[26%] flex items-center gap-2 rounded-full bg-card/95 py-2 pr-4 pl-2 text-xs font-semibold shadow-xl">
+            <span className="grid size-7 place-items-center rounded-full bg-emerald-600 text-white"><Check className="size-4" /></span>
+            Sẵn sàng nhận
+          </p>
+          <span className="absolute right-[14%] bottom-0 grid size-14 place-items-center rounded-full bg-brand-accent text-slate-950 shadow-xl"><Bell className="size-6" /></span>
+        </div>
+      </section>
+    </>
   );
 }
