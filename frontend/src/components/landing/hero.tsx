@@ -12,11 +12,10 @@ const links = [
 ];
 const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
-/** Đầu trang giới thiệu: thanh điều hướng, tiêu đề cỡ lớn có sticker và câu giới thiệu */
-export function Hero() {
+/** Thanh điều hướng của trang giới thiệu */
+export function LandingHeader() {
   return (
-    <>
-      <header className="sticky top-3 z-30 flex items-center justify-between gap-3 rounded-full bg-card/90 py-2 pr-2 pl-5 shadow-lg ring-1 shadow-slate-900/5 ring-foreground/8 backdrop-blur-xl">
+      <header className="flex items-center justify-between gap-3 rounded-full bg-card/90 py-2 pr-2 pl-5 shadow-lg ring-1 shadow-slate-900/5 ring-foreground/8 backdrop-blur-xl">
         <Link href="/" className={`flex items-center gap-2 rounded-full text-2xl font-extrabold tracking-tight text-primary ${focus}`}>
           <BrandLogo />
         </Link>
@@ -30,7 +29,12 @@ export function Hero() {
           <Link href="/order" className={`hidden rounded-full border-2 border-primary px-5 py-2 text-primary hover:bg-primary hover:text-primary-foreground sm:block ${focus}`}>Đặt in</Link>
         </div>
       </header>
+  );
+}
 
+/** Đầu trang giới thiệu: tiêu đề cỡ lớn có sticker và câu giới thiệu */
+export function Hero() {
+  return (
       <section className="flex flex-col items-center py-14 text-center sm:py-20">
         <div className="relative w-fit">
           <h1 className="font-extrabold tracking-[-0.055em] text-primary">
@@ -54,6 +58,5 @@ export function Hero() {
           “Gửi tệp hôm nay, ghé quầy là có ngay.”
         </p>
       </section>
-    </>
   );
 }

@@ -6,7 +6,7 @@ import { PortalFooter } from "@/components/layout/portal-chrome";
 import { formatVnd } from "@/lib/format";
 import { finishPriceLabel, portalFinishings, unitPricePerPage } from "@/modules/orders/services";
 import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
-import { Hero } from "./hero";
+import { Hero, LandingHeader } from "./hero";
 
 const formats = ["PDF", "DOCX", "PPTX", "JPG", "PNG", "Google Drive", "OneDrive"];
 
@@ -64,6 +64,11 @@ export function Landing() {
     <>
       <main className="w-full p-2 sm:p-4">
         <div className="sheet overflow-clip py-1">
+          {/* Nằm ngoài khối nội dung để thanh điều hướng bám theo suốt trang */}
+          <div className={`${wrap} sticky top-3 z-30`}>
+            <LandingHeader />
+          </div>
+
           <div className={wrap}>
             <Hero />
 
@@ -74,7 +79,7 @@ export function Landing() {
               </ul>
             </section>
 
-            <section id="services" aria-labelledby="services-title" className="scroll-mt-4 pb-16">
+            <section id="services" aria-labelledby="services-title" className="scroll-mt-24 pb-16">
               <h2 id="services-title" className="max-w-3xl text-2xl leading-snug font-bold tracking-tight sm:text-4xl">
                 Lo gọn <span className="text-primary">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
                 theo dõi <span className="text-primary">tiến độ đơn</span> ngay trên điện thoại.
@@ -94,7 +99,7 @@ export function Landing() {
             </section>
           </div>
 
-          <section id="steps" aria-labelledby="steps-title" className="relative scroll-mt-4 overflow-hidden bg-primary py-14 text-white">
+          <section id="steps" aria-labelledby="steps-title" className="relative scroll-mt-24 overflow-hidden bg-primary py-14 text-white">
             <p aria-hidden className="pointer-events-none absolute -bottom-6 left-0 text-[9rem] leading-none font-extrabold whitespace-nowrap text-white/5 sm:text-[14rem]">Printora</p>
             <div className={`${wrap} relative grid items-center gap-10 lg:grid-cols-2`}>
               <div className="rounded-[2rem] bg-blue-950 p-6 shadow-2xl">
@@ -133,7 +138,7 @@ export function Landing() {
           </section>
 
           <div className={wrap}>
-            <section id="prices" aria-labelledby="prices-title" className="scroll-mt-4 py-16">
+            <section id="prices" aria-labelledby="prices-title" className="scroll-mt-24 py-16">
               <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-primary">đặt là biết</span></h2>
               <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-3xl bg-card" />}>
                 <PriceCards />
