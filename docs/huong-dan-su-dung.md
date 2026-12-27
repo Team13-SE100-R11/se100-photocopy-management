@@ -28,7 +28,7 @@ Khách hàng không bắt buộc có tài khoản. Tạo tài khoản ở mục 
 
 ![Màn hình đặt in](hinh/huong-dan/dat-in.jpg)
 
-Khách có tài khoản xem lại đơn cũ ở **Hồ sơ** và bấm **Đặt lại** để dùng lại cấu hình.
+Khách có tài khoản xem lại đơn cũ ở **Hồ sơ** và bấm **Đặt lại** để dùng lại cấu hình, sau đó tải lại tệp. Giá tính theo bảng giá hiện tại.
 
 Tệp có tên trùng danh mục cấm sao chép sẽ không gửi được. Tệp trùng danh mục hạn chế vẫn gửi được, nhưng phải chờ nhân viên duyệt.
 
