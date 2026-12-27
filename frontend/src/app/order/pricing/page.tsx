@@ -61,7 +61,8 @@ async function PriceList() {
           <p className="text-lg font-semibold">A4 in màu</p>
           <p className="text-4xl font-bold tracking-tight">{formatVnd(price("A4", "color"))}<span className="ml-2 text-sm font-medium text-white/80">/trang</span></p>
         </li>
-        <li className="flex min-h-44 flex-col justify-between gap-6 rounded-3xl bg-primary p-6 text-primary-foreground">
+        <li className="relative flex min-h-44 flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-gradient-to-br from-sky-700 to-primary p-6 text-primary-foreground">
+          <Scissors aria-hidden className="pointer-events-none absolute -right-6 -bottom-8 size-36 opacity-10" />
           <p className="flex items-center justify-between gap-3 text-lg font-semibold">
             Cắt viền
             <span className="grid size-10 place-items-center rounded-full bg-white text-primary"><Scissors className="size-5" /></span>

@@ -55,7 +55,8 @@ export default function SupportPage() {
 
       <ul className="grid gap-4 md:grid-cols-3">
         <li>
-          <a href="tel:0909000000" className="group flex h-full min-h-40 flex-col justify-between gap-6 rounded-3xl bg-primary p-6 text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none">
+          <a href="tel:0909000000" className="group relative flex h-full min-h-40 flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-gradient-to-br from-sky-700 to-primary p-6 text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none">
+            <Headset aria-hidden className="pointer-events-none absolute -right-6 -bottom-8 size-36 opacity-10" />
             <span className="flex items-center justify-between gap-3 text-lg font-semibold">
               <span className="flex items-center gap-2"><Headset className="size-5" />Hotline</span>
               <ArrowUpRight aria-hidden className="size-5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

@@ -44,6 +44,7 @@ function KpiCard({
 }) {
   return (
     <Link href={href} className={cn("group relative flex flex-col overflow-hidden rounded-3xl p-5 transition-all hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", featured ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-foreground/8")}>
+      <span aria-hidden className={cn("pointer-events-none absolute -right-5 -bottom-6 opacity-[0.07] [&>svg]:size-28", featured && "opacity-15")}>{icon}</span>
       <div className="flex items-start justify-between">
         <p className={cn("text-sm font-semibold", featured ? "text-white/85" : "text-muted-foreground")}>
           {title}
