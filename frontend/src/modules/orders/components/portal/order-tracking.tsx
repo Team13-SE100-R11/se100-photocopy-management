@@ -1,10 +1,10 @@
 "use client";
 
-import { Ban, Clock, PackageCheck, PackageSearch, PauseCircle, Phone, Search } from "lucide-react";
+import { Ban, CheckCheck, Clock, FileSearch, Hourglass, LoaderCircle, PackageCheck, PackageSearch, PauseCircle, Phone, Printer, Search, Wallet } from "lucide-react";
 import { OrderItems } from "../order-items";
 import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,22 @@ const depositMeta: Record<DepositState, { label: string; cls: string }> = {
   confirmed: { label: "Đã xác nhận đặt cọc", cls: "bg-emerald-100 text-emerald-800" },
 };
 
+/** Biểu tượng và màu nhận diện theo trạng thái, cùng thứ tự với trackingSteps */
+const stepLooks = [
+  { icon: FileSearch, stripe: "bg-amber-500", tone: "bg-amber-100 text-amber-800" },
+  { icon: Wallet, stripe: "bg-orange-500", tone: "bg-orange-100 text-orange-800" },
+  { icon: Hourglass, stripe: "bg-violet-500", tone: "bg-violet-100 text-violet-800" },
+  { icon: Printer, stripe: "bg-blue-600", tone: "bg-blue-100 text-blue-800" },
+  { icon: PackageCheck, stripe: "bg-emerald-500", tone: "bg-emerald-100 text-emerald-800" },
+  { icon: CheckCheck, stripe: "bg-slate-400", tone: "bg-slate-100 text-slate-700" },
+];
+
+function orderLook(o: TrackedOrder) {
+  if (o.dbStatus === "cancelled") return { icon: Ban, stripe: "bg-red-600", tone: "bg-red-100 text-red-800", label: "Đã hủy" };
+  if (o.isPaused) return { icon: PauseCircle, stripe: "bg-yellow-500", tone: "bg-yellow-100 text-yellow-900", label: "Tạm dừng" };
+  return { ...(stepLooks[o.step] ?? stepLooks[0]), label: trackingSteps[o.step] };
+}
+
 /** Tra cứu bằng mã đơn và số điện thoại đặt đơn; khách có tài khoản còn thấy danh sách đơn của mình. */
 export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; defaultPhone?: string }) {
   const live = isLive("orders");
@@ -37,6 +53,9 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [showCancel, setShowCancel] = useState(false);
+
+  // Chỉ nhận kết quả của lần tra cứu mới nhất
+  const lookupRun = useRef(0);
 
   // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ khi ở chế độ mock
   const saved = useSyncExternalStore(
@@ -97,15 +116,15 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   // Luôn hiện bản mới nhất của đơn đang xem
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const lookup = async (rawCode: string, rawPhone: string) => {
+    const run = ++lookupRun.current;
     setActionErr(null);
     setActionMsg(null);
     setShowCancel(false);
-    const code = normalizeOrderCode(query);
+    const code = normalizeOrderCode(rawCode);
     if (!live) {
       // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
-      setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(phone)) ?? "none");
+      setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(rawPhone)) ?? "none");
       return;
     }
     setLoading(true);
@@ -113,8 +132,9 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       const res = await fetch("/api/orders/lookup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code, phone }),
+        body: JSON.stringify({ code, phone: rawPhone }),
       });
+      if (run !== lookupRun.current) return;
       if (res.status === 404) {
         setResult("none");
         return;
@@ -124,12 +144,22 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         setActionErr(body?.error ?? "Không tra cứu được đơn hàng.");
         return;
       }
-      setResult(body.order);
+      if (run === lookupRun.current) setResult(body.order);
     } catch {
-      setActionErr("Lỗi kết nối khi tra cứu đơn hàng.");
+      if (run === lookupRun.current) setActionErr("Lỗi kết nối khi tra cứu đơn hàng.");
     } finally {
-      setLoading(false);
+      if (run === lookupRun.current) setLoading(false);
     }
+  };
+
+  // Không có nút bấm: tự tra cứu khi đã nhập đủ mã đơn và số điện thoại, hoặc khi nhấn Enter
+  const lookupWhenComplete = (rawCode: string, rawPhone: string) => {
+    if (/^DH-\d{6}-\d{3}$/.test(normalizeOrderCode(rawCode)) && normalizePhone(rawPhone).length >= 10) void lookup(rawCode, rawPhone);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (query.trim() && phone.trim()) void lookup(query, phone);
   };
 
   const handleCancelOrder = async () => {
@@ -187,7 +217,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       </PageHero>
 
       <form
-        onSubmit={handleLookup}
+        onSubmit={handleSubmit}
         className="flex flex-wrap gap-2 rounded-2xl bg-card p-4 shadow-sm ring-1 ring-foreground/8"
       >
         <div className="relative min-w-52 flex-1">
@@ -196,7 +226,11 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
             aria-label="Mã đơn hàng"
             placeholder="Ví dụ: DH-250523-014"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            enterKeyHint="search"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              lookupWhenComplete(e.target.value, phone);
+            }}
             className="h-11 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
@@ -207,13 +241,23 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
             inputMode="tel"
             placeholder="Số điện thoại đặt đơn"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            enterKeyHint="search"
+            onChange={(e) => {
+              setPhone(e.target.value);
+              lookupWhenComplete(query, e.target.value);
+            }}
             className="h-11 w-full rounded-lg bg-primary/5 pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
-        <button type="submit" disabled={!query.trim() || !phone.trim() || loading} className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-all disabled:opacity-50 disabled:shadow-none">
-          {loading ? "Đang tra cứu…" : "Tra cứu"}
-        </button>
+        {/* Nút ẩn để phím Enter gửi được biểu mẫu có hai ô nhập */}
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only">Tra cứu</button>
+        <p role="status" className="flex w-full items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          {loading ? (
+            <><LoaderCircle aria-hidden className="size-3.5 animate-spin" />Đang tra cứu…</>
+          ) : (
+            "Nhập đủ mã đơn và số điện thoại, kết quả sẽ tự hiện (hoặc nhấn Enter)."
+          )}
+        </p>
       </form>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -228,6 +272,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
             {mine.map((o) => {
               const pct = Math.round((o.step / (trackingSteps.length - 1)) * 100);
               const active = result && result !== "none" && result.code === o.code;
+              const look = orderLook(o);
               return (
                 <li key={o.code}>
                   <button
@@ -238,19 +283,21 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
                       setResult(o);
                     }}
                     className={cn(
-                      "w-full rounded-2xl bg-card p-4 text-left shadow-sm ring-1 transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      "relative w-full overflow-hidden rounded-2xl bg-card py-4 pr-4 pl-6 text-left shadow-sm ring-1 transition-all hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       active ? "ring-2 ring-primary" : "ring-foreground/8",
                     )}
                   >
+                    <span aria-hidden className={cn("absolute inset-y-0 left-0 w-2", look.stripe)} />
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs text-muted-foreground">#{o.code}</span>
-                      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", o.step === 5 ? "bg-emerald-100 text-emerald-700" : "bg-primary/10 text-primary")}>
-                        {trackingSteps[o.step]}
+                      <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", look.tone)}>
+                        <look.icon aria-hidden className="size-3.5" />
+                        {look.label}
                       </span>
                     </div>
                     <p className="mt-1.5 line-clamp-2 text-sm font-semibold">{o.title}</p>
                     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(pct, 6)}%` }} />
+                      <div className={cn("h-full rounded-full", look.stripe)} style={{ width: `${Math.max(pct, 6)}%` }} />
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">Dự kiến: {o.eta}</p>
                   </button>
