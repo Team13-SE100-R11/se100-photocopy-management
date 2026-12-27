@@ -63,20 +63,20 @@ export function Landing() {
   return (
     <>
       <main className="w-full p-2 sm:p-4">
-        <div className="sheet overflow-hidden rounded-[2rem] py-3 md:rounded-[2.5rem]">
+        <div className="sheet overflow-clip rounded-[2rem] py-3 md:rounded-[2.5rem]">
           <div className={wrap}>
             <Hero />
 
             <section aria-label="Định dạng tệp nhận in" className="pb-14 text-center">
               <p className="text-xs font-medium text-primary">Nhận tệp từ</p>
-              <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xl font-extrabold tracking-tight text-foreground/45">
+              <ul className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xl font-extrabold tracking-tight text-foreground/70">
                 {formats.map((f) => <li key={f}>{f}</li>)}
               </ul>
             </section>
 
             <section id="services" aria-labelledby="services-title" className="scroll-mt-4 pb-16">
               <h2 id="services-title" className="max-w-3xl text-2xl leading-snug font-bold tracking-tight sm:text-4xl">
-                Lo gọn <span className="text-brand-accent">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
+                Lo gọn <span className="text-ember">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
                 theo dõi <span className="text-primary">tiến độ đơn</span> ngay trên điện thoại.
               </h2>
               <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -134,7 +134,7 @@ export function Landing() {
 
           <div className={wrap}>
             <section id="prices" aria-labelledby="prices-title" className="scroll-mt-4 py-16">
-              <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-brand-accent">đặt là biết</span></h2>
+              <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-ember">đặt là biết</span></h2>
               <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-3xl bg-card" />}>
                 <PriceCards />
               </Suspense>

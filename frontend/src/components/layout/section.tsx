@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 export function SectionTitle({ id, lead, rest, className }: { id?: string; lead: string; rest: string; className?: string }) {
   return (
     <h2 id={id} className={cn("text-3xl font-bold tracking-tight text-balance sm:text-4xl", className)}>
-      {lead} <span className="text-foreground/50">{rest}</span>
+      {lead} <span className="text-foreground/70">{rest}</span>
     </h2>
   );
 }

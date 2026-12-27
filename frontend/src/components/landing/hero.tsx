@@ -16,13 +16,13 @@ const focus = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outlin
 export function Hero() {
   return (
     <>
-      <header className="flex items-center justify-between gap-3 py-2">
+      <header className="sticky top-3 z-30 flex items-center justify-between gap-3 rounded-full bg-card/90 py-2 pr-2 pl-5 shadow-lg ring-1 shadow-slate-900/5 ring-foreground/8 backdrop-blur-xl">
         <Link href="/" className={`flex items-center gap-2 rounded-full text-2xl font-extrabold tracking-tight text-primary ${focus}`}>
           <BrandLogo />
         </Link>
-        <nav aria-label="Điều hướng chính" className="hidden gap-6 text-sm font-medium lg:flex">
+        <nav aria-label="Điều hướng chính" className="hidden gap-1 rounded-full bg-tile p-1 text-sm font-medium lg:flex">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className={`rounded hover:text-brand-accent ${focus}`}>{l.label}</Link>
+            <Link key={l.href} href={l.href} className={`rounded-full px-4 py-2 hover:bg-card hover:text-primary hover:shadow-sm ${focus}`}>{l.label}</Link>
           ))}
         </nav>
         <div className="flex items-center gap-3 text-sm font-semibold">
@@ -37,7 +37,7 @@ export function Hero() {
             Tiệm in của bạn,
             <br />
             <span className="text-primary">đặt online,</span>{" "}
-            <span className="text-brand-accent">nhận đúng hẹn</span>
+            <span className="text-ember">nhận đúng hẹn</span>
           </h1>
           <div className="mt-7 flex flex-wrap items-center gap-4">
             <Link href="/order" className={`rounded-full bg-brand-accent px-7 py-3.5 text-sm font-bold text-slate-950 hover:shadow-xl ${focus}`}>Đặt in ngay</Link>
@@ -48,7 +48,7 @@ export function Hero() {
           </div>
           <ul className="mt-10 flex max-w-md flex-wrap gap-2 border-t border-foreground/15 pt-6">
             {chips.map((c) => (
-              <li key={c} className="rounded-full border border-foreground/30 px-4 py-1 text-xs font-medium">{c}</li>
+              <li key={c} className="rounded-full border border-foreground/45 bg-card/50 px-4 py-1 text-xs font-medium">{c}</li>
             ))}
           </ul>
         </div>

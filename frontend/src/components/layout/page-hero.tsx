@@ -32,7 +32,7 @@ export function PageHero({
         <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
           {words && words.length > 2 ? (
             <>
-              {words.slice(0, -2).join(" ")} <span className="text-brand-accent">{words.slice(-2).join(" ")}</span>
+              {words.slice(0, -2).join(" ")} <span className="text-ember">{words.slice(-2).join(" ")}</span>
             </>
           ) : (
             title
