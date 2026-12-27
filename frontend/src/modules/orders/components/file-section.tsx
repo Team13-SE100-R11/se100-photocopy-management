@@ -2,11 +2,14 @@
 
 import { AlertTriangle, CheckCircle2, Eye, FilePlus2, FileText, FileType2, Layers, Loader2, Trash2, UploadCloud, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import type { OrderFile } from "../dto";
 import { configLabel, countRange } from "../services";
 import { IntakeSection } from "./intake-section";
 
+/** Tệp mẫu không có nội dung thật nên chỉ dùng khi chạy dữ liệu mẫu */
+const LIVE = isLive("orders");
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
 const EXT = /\.(pdf|docx|pptx|jpe?g|png)$/i;
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -124,14 +127,16 @@ export function FileSection({
           </button>
         </p>
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={handleLoadSamples}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <FilePlus2 className="size-3.5" />
-            Nạp tệp mẫu
-          </button>
+          {!LIVE && (
+            <button
+              type="button"
+              onClick={handleLoadSamples}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs font-semibold text-primary shadow-sm ring-1 ring-primary/20 transition-colors hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <FilePlus2 className="size-3.5" />
+              Nạp tệp mẫu
+            </button>
+          )}
           {imageCount >= 2 && (
             <button
               type="button"
@@ -282,7 +287,7 @@ export function FileSection({
         })}
         {files.length === 0 && (
           <li className="py-4 text-center text-sm text-muted-foreground">
-            Chưa có tệp nào. Tải tệp lên hoặc bấm &quot;Nạp tệp mẫu&quot; để cấu hình in.
+            {LIVE ? "Chưa có tệp nào. Tải tệp lên để cấu hình in." : 'Chưa có tệp nào. Tải tệp lên hoặc bấm "Nạp tệp mẫu" để cấu hình in.'}
           </li>
         )}
       </ul>
