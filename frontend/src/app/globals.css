@@ -51,7 +51,7 @@
 }
 
 :root {
-  /* Bảng màu PrintFlow: xanh mực (chính) + cam (nhấn), nền trung tính hơi ấm; tỷ lệ 60-30-10 */
+  /* Bảng màu Printora: xanh mực (chính) + cam (nhấn), nền trung tính hơi ấm; tỷ lệ 60-30-10 */
   --background: oklch(0.965 0.012 240);
   --foreground: oklch(0.22 0.012 85);
   --card: oklch(1 0 0);

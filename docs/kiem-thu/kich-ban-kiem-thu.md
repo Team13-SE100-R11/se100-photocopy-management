@@ -1,4 +1,4 @@
-# Kịch bản kiểm thử theo use-case (PrintFlow)
+# Kịch bản kiểm thử theo use-case (Printora)
 
 - **Issue:** #130 — Viết kịch bản kiểm thử theo use-case
 - **Thuộc epic:** #129 — `[Phase 3][Test] Kiểm thử trọn luồng và sửa lỗi`

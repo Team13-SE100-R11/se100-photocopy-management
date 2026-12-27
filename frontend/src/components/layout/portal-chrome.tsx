@@ -83,7 +83,7 @@ export function PortalFooter() {
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:px-6">
-          <span>© <CurrentDate format="year" /> PrintFlow. Đã đăng ký bản quyền.</span>
+          <span>© <CurrentDate format="year" /> Printora. Đã đăng ký bản quyền.</span>
           <Link href="/login" className="hover:text-primary hover:underline">Dành cho nhân viên tiệm</Link>
         </div>
       </div>

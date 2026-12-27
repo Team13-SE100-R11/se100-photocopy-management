@@ -4,7 +4,7 @@ import { AuthShell } from "@/components/layout/auth-shell";
 import { RegisterForm } from "./register-form";
 
 export const metadata: Metadata = {
-  title: "Đăng ký – PrintFlow",
+  title: "Đăng ký – Printora",
 };
 
 export default function RegisterPage() {

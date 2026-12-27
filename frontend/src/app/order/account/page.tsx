@@ -6,7 +6,7 @@ import { CustomerProfile } from "@/modules/accounts/components";
 import { UserRound } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Hồ sơ & lịch sử đơn – PrintFlow",
+  title: "Hồ sơ & lịch sử đơn – Printora",
 };
 
 async function ProfileContent() {

@@ -1,4 +1,4 @@
-# Hướng dẫn sử dụng PrintFlow
+# Hướng dẫn sử dụng Printora
 
 Hệ thống có ba khu vực. Đăng nhập xong, mỗi người được đưa thẳng vào khu vực của mình.
 

@@ -19,7 +19,7 @@ import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions"
 import { qtyDiscountLabel, type SizeKey } from "@/modules/pricing/services/price-engine";
 
 export const metadata: Metadata = {
-  title: "Bảng giá dịch vụ – PrintFlow",
+  title: "Bảng giá dịch vụ – Printora",
 };
 
 const card = "rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8";

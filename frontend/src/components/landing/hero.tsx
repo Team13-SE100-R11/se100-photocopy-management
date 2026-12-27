@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import { ArrowDown, Bell, Check, FileText, Printer } from "lucide-react";
 import Link from "next/link";
 
@@ -17,8 +18,7 @@ export function Hero() {
     <>
       <header className="flex items-center justify-between gap-3 py-2">
         <Link href="/" className={`flex items-center gap-2 rounded-full text-2xl font-extrabold tracking-tight text-primary ${focus}`}>
-          <Printer className="size-6 text-brand-accent" />
-          PrintFlow
+          <BrandLogo />
         </Link>
         <nav aria-label="Điều hướng chính" className="hidden gap-6 text-sm font-medium lg:flex">
           {links.map((l) => (
@@ -65,7 +65,7 @@ export function Hero() {
             <div className="mt-4 h-2 rounded-full bg-slate-950/20"><div className="h-full w-2/3 rounded-full bg-slate-950" /></div>
           </div>
           <div className="absolute bottom-[12%] left-0 w-[70%] rounded-3xl bg-gradient-to-br from-sky-700 to-primary p-5 text-white shadow-2xl">
-            <p className="flex items-center justify-between text-sm font-extrabold">PrintFlow<FileText className="size-5" /></p>
+            <p className="flex items-center justify-between text-sm font-extrabold">Printora<FileText className="size-5" /></p>
             <p className="mt-8 font-mono text-base tracking-widest sm:text-xl">GIAO-TRINH.PDF</p>
             <p className="mt-2 flex justify-between text-xs text-white/80"><span>A4 · 2 mặt</span><span>Gáy lò xo</span></p>
           </div>

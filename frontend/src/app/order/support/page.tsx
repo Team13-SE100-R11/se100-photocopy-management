@@ -7,7 +7,7 @@ import { SupportRequestForm } from "@/modules/accounts/components";
 import { PageHero } from "@/components/layout/page-hero";
 
 export const metadata: Metadata = {
-  title: "Hỗ trợ khách hàng – PrintFlow",
+  title: "Hỗ trợ khách hàng – Printora",
 };
 
 const faqs = [

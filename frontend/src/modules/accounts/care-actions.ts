@@ -45,7 +45,7 @@ function mapCareRequest(row: DbCareRequest, customer: DbCustomer | undefined, me
     interactions: messages.map((message): CareInteraction => ({
       id: message.id,
       time: timeLabel(message.created_at),
-      actor: message.direction === "outbound" ? "PrintFlow" : customer?.customer_name ?? "Khách hàng",
+      actor: message.direction === "outbound" ? "Printora" : customer?.customer_name ?? "Khách hàng",
       direction: message.direction === "outbound" ? "out" : "in",
       content: message.content,
     })),

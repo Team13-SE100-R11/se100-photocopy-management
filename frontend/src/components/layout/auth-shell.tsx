@@ -1,4 +1,5 @@
-import { Printer } from "lucide-react";
+
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { HeroArt } from "./hero-art";
@@ -9,8 +10,7 @@ export function AuthShell({ lead, accent, children }: { lead: string; accent: st
     <main className="flex min-h-screen p-2 sm:p-4">
       <div className="sheet flex w-full flex-col rounded-[2rem] p-4 sm:p-8 md:rounded-[2.5rem]">
         <Link href="/" className="flex w-fit items-center gap-2 rounded-full text-2xl font-extrabold tracking-tight text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-          <Printer className="size-6 text-brand-accent" />
-          PrintFlow
+          <BrandLogo />
         </Link>
         <div className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 py-8 lg:grid-cols-2">
           <div className="hidden text-center lg:block">

@@ -6,7 +6,7 @@ import { PortalFooter, PortalHeader } from "@/components/layout/portal-chrome";
 import { getCustomerOrGuest } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Đặt in trực tuyến – PrintFlow",
+  title: "Đặt in trực tuyến – Printora",
   description: "Đặt in trực tuyến và nhận báo giá tức thì.",
 };
 

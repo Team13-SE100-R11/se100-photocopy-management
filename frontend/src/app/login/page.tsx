@@ -6,7 +6,7 @@ import { AUTH_ENABLED } from "@/lib/auth-config";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
-  title: "Đăng nhập – PrintFlow",
+  title: "Đăng nhập – Printora",
 };
 
 async function Form({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ComplianceWorkspace } from "@/modules/production/components";
 
 export const metadata: Metadata = {
-  title: "Bản quyền & Khiếu nại – PrintFlow",
+  title: "Bản quyền & Khiếu nại – Printora",
 };
 
 export default function AdminCompliancePage() {

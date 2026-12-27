@@ -59,7 +59,7 @@ export function exportPdf(sheets: Sheet[], title: string): boolean {
 body{font-family:system-ui,Arial,sans-serif;color:#111;margin:24px;font-size:12px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 6px}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left}th{background:#eee}.r{text-align:right}
 thead{display:table-header-group}tr{break-inside:avoid}@media print{body{margin:0}}</style></head><body>
-<h1>${esc(title)}</h1><p>Tiệm photocopy PrintFlow – Chi nhánh Trung tâm</p>
+<h1>${esc(title)}</h1><p>Tiệm photocopy Printora – Chi nhánh Trung tâm</p>
 ${sheets.map((s) => `<h2>${esc(s.name)}</h2><table><thead><tr>${s.head.map((h) => cell(h, "th")).join("")}</tr></thead><tbody>${s.rows.map((r) => `<tr>${r.map((v) => cell(v, "td")).join("")}</tr>`).join("")}</tbody></table>`).join("")}
 <script>window.onload=function(){window.print()}</script></body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InventoryWorkspace } from "../../_workspaces/inventory-workspace";
 
 export const metadata: Metadata = {
-  title: "Thanh toán & Giao nhận – PrintFlow",
+  title: "Thanh toán & Giao nhận – Printora",
 };
 
 export default function StaffPaymentsPage() {

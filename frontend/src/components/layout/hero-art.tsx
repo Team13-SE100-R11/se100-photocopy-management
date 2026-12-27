@@ -14,7 +14,7 @@ export function HeroArt({ icon: Icon = Printer, card }: { icon?: LucideIcon; car
         <span className="mt-2 block h-2 w-20 rounded-full bg-slate-950/15" />
       </div>
       <div className="absolute bottom-4 left-0 h-36 w-56 -rotate-3 rounded-3xl bg-gradient-to-br from-sky-700 to-primary p-4 text-white shadow-2xl">
-        <p className="flex items-center justify-between text-xs font-semibold">PrintFlow<FileText className="size-4" /></p>
+        <p className="flex items-center justify-between text-xs font-semibold">Printora<FileText className="size-4" /></p>
         <p className="mt-6 font-mono text-lg tracking-widest">{card?.value ?? "A4 · A3"}</p>
         <p className="mt-1 line-clamp-2 text-[11px] text-white/80">{card?.text ?? "In, photocopy, đóng cuốn"}</p>
       </div>

@@ -99,7 +99,7 @@ export function Landing() {
           </div>
 
           <section id="steps" aria-labelledby="steps-title" className="relative scroll-mt-4 overflow-hidden bg-gradient-to-br from-primary to-sky-800 py-14 text-white">
-            <p aria-hidden className="pointer-events-none absolute -bottom-6 left-0 text-[9rem] leading-none font-extrabold whitespace-nowrap text-white/5 sm:text-[14rem]">PrintFlow</p>
+            <p aria-hidden className="pointer-events-none absolute -bottom-6 left-0 text-[9rem] leading-none font-extrabold whitespace-nowrap text-white/5 sm:text-[14rem]">Printora</p>
             <div className={`${wrap} relative grid items-center gap-10 lg:grid-cols-2`}>
               <div className="rounded-[2rem] bg-slate-950 p-6 shadow-2xl">
                 <div className="flex items-center justify-between">
