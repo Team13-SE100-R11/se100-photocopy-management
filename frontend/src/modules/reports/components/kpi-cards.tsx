@@ -25,9 +25,12 @@ function KpiCard({
   footer,
   footerClass,
   href,
+  featured,
 }: {
   /** Bấm vào thẻ thì mở trang chi tiết tương ứng */
   href: string;
+  /** Ô nhấn nền xanh mực, mỗi hàng chỉ một ô */
+  featured?: boolean;
   title: string;
   icon: ReactNode;
   iconClass: string;
@@ -40,36 +43,36 @@ function KpiCard({
   footerClass?: string;
 }) {
   return (
-    <Link href={href} className="group relative block overflow-hidden rounded-2xl bg-card p-5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none shadow-sm ring-1 ring-foreground/8 transition-all hover:shadow-xl">
+    <Link href={href} className={cn("group relative flex flex-col overflow-hidden rounded-3xl p-5 transition-all hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none", featured ? "bg-primary text-primary-foreground" : "bg-card ring-1 ring-foreground/8")}>
       <div className="flex items-start justify-between">
-        <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <p className={cn("text-sm font-semibold", featured ? "text-white/85" : "text-muted-foreground")}>
           {title}
         </p>
         <span
           className={cn(
-            "grid size-10 place-items-center rounded-xl shadow-sm transition-transform [&>svg]:size-5",
-            iconClass,
+            "grid size-10 shrink-0 place-items-center rounded-full [&>svg]:size-5",
+            featured ? "bg-white text-primary" : iconClass,
           )}
         >
           {icon}
         </span>
       </div>
-      <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-2xl font-extrabold tracking-tight">{value}</span>
+      <div className="mt-6 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="text-3xl font-bold tracking-tight">{value}</span>
         {suffix && (
           <span className="text-base text-muted-foreground">{suffix}</span>
         )}
         {badge}
       </div>
       {progress !== undefined && (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className={cn("mt-3 h-1.5 overflow-hidden rounded-full", featured ? "bg-white/25" : "bg-muted")}>
           <div
-            className={cn("h-full rounded-full transition-[width] duration-1000", barClass)}
+            className={cn("h-full rounded-full transition-[width] duration-1000", featured ? "bg-white" : barClass)}
             style={{ width: `${Math.min(100, progress)}%` }}
           />
         </div>
       )}
-      <p className={cn("mt-3 text-sm text-muted-foreground", footerClass)}>
+      <p className={cn("mt-3 text-sm", featured ? "text-white/80" : "text-muted-foreground", footerClass)}>
         {footer}
       </p>
     </Link>
@@ -84,6 +87,7 @@ export function KpiCards({ kpi }: { kpi: DashboardKpi }) {
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
         href="/admin/reports"
+        featured
         title="Doanh thu hôm nay"
         icon={<Banknote />}
         iconClass="bg-primary/10 text-primary"

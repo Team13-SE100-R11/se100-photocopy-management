@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Banknote, Coins, Layers, Percent, Scissors, Tags, Zap } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
+import { ListRow } from "@/components/layout/section";
 import { formatVnd } from "@/lib/format";
 import { MAX_REDEEM_PCT, POINT_EARN_PER_VND, POINT_VALUE_VND } from "@/modules/accounts/loyalty";
 import {
@@ -25,12 +27,6 @@ const card = "rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8";
 async function PriceList() {
   const prices = await getCurrentPrices();
   const price = (size: SizeKey, color: "color" | "bw") => unitPricePerPage({ size, paper: "ford80", color }, prices);
-  const stats = [
-    { icon: Banknote, tone: "bg-primary", label: "A4 trắng đen từ", value: formatVnd(price("A4", "bw")) },
-    { icon: Layers, tone: "bg-primary", label: "A4 màu từ", value: formatVnd(price("A4", "color")) },
-    { icon: Scissors, tone: "bg-primary", label: "Cắt viền", value: "Miễn phí" },
-  ];
-
   return (
     <div className="space-y-5">
       <PageHero
@@ -51,18 +47,27 @@ async function PriceList() {
         <HeroChip icon={Percent}>VAT {PORTAL_VAT_PCT}% xuất e-HĐ</HeroChip>
       </PageHero>
 
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s) => (
-          <li key={s.label} className={`${card} group flex items-center gap-4 transition-all hover:shadow-lg`}>
-            <span className={`grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary`}>
-              <s.icon className="size-6" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
-              <p className="text-xl font-extrabold tracking-tight">{s.value}</p>
-            </div>
-          </li>
-        ))}
+      <ul className="grid gap-4 md:grid-cols-3">
+        <li className="flex min-h-44 flex-col justify-between gap-6 rounded-3xl bg-card p-6 ring-1 ring-foreground/8">
+          <p className="flex items-center justify-between gap-3 text-lg font-semibold">
+            A4 trắng đen
+            <span className="grid size-10 place-items-center rounded-full bg-tile text-primary"><Banknote className="size-5" /></span>
+          </p>
+          <p className="text-4xl font-bold tracking-tight">{formatVnd(price("A4", "bw"))}<span className="ml-2 text-sm font-medium text-muted-foreground">/trang</span></p>
+        </li>
+        <li className="relative isolate flex min-h-44 flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-slate-800 p-6 text-white">
+          <Image src="/landing/print-output.jpg" alt="" fill sizes="(min-width: 768px) 33vw, 100vw" className="-z-20 object-cover" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-900/80 to-slate-900/55" />
+          <p className="text-lg font-semibold">A4 in màu</p>
+          <p className="text-4xl font-bold tracking-tight">{formatVnd(price("A4", "color"))}<span className="ml-2 text-sm font-medium text-white/80">/trang</span></p>
+        </li>
+        <li className="flex min-h-44 flex-col justify-between gap-6 rounded-3xl bg-primary p-6 text-primary-foreground">
+          <p className="flex items-center justify-between gap-3 text-lg font-semibold">
+            Cắt viền
+            <span className="grid size-10 place-items-center rounded-full bg-white text-primary"><Scissors className="size-5" /></span>
+          </p>
+          <p className="text-4xl font-bold tracking-tight">Miễn phí</p>
+        </li>
       </ul>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -100,15 +105,15 @@ async function PriceList() {
 
           <section className={card}>
             <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold"><Scissors className="size-5 text-primary" />Gia công sau in</h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="divide-y divide-border">
               {portalFinishings.map((f) => (
-                <li key={f.id} className="rounded-xl bg-primary/5 p-3.5 transition-all hover:bg-primary/10 hover:shadow-md">
-                  <p className="flex justify-between gap-2 text-sm font-semibold">
-                    {f.label}
-                    <span className={prices.finishing[f.id] === 0 ? "text-emerald-700" : "text-primary"}>{finishPriceLabel(f.id, prices)}</span>
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{f.desc}</p>
-                </li>
+                <ListRow
+                  key={f.id}
+                  icon={Scissors}
+                  title={f.label}
+                  text={f.desc}
+                  aside={<span className={`shrink-0 text-sm font-semibold ${prices.finishing[f.id] === 0 ? "text-emerald-700" : "text-primary"}`}>{finishPriceLabel(f.id, prices)}</span>}
+                />
               ))}
             </ul>
           </section>
