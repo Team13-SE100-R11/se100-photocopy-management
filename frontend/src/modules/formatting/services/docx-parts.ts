@@ -4,6 +4,27 @@ import { add, all, attr, attrs, CT, invalid, prop, R, REL, save, W, xml } from "
 const relPath = "word/_rels/document.xml.rels";
 const typesPath = "[Content_Types].xml";
 
+const pageField = /^\s*PAGE\b/i;
+
+function hasPageField(p: Element) {
+  // Each complex field has its own instruction, possibly split across runs.
+  const fields: (string | null)[] = [];
+  for (const el of all(p, "*")) {
+    if (el.localName === "fldSimple" && pageField.test(attr(el, "instr") ?? "")) return true;
+    const i = fields.length - 1;
+    if (el.localName === "instrText" && fields[i] != null) fields[i] += el.textContent ?? "";
+    if (el.localName !== "fldChar") continue;
+    const kind = attr(el, "fldCharType");
+    if (kind === "begin") fields.push("");
+    else if (i >= 0 && (kind === "separate" || kind === "end")) {
+      if (pageField.test(fields[i] ?? "")) return true;
+      if (kind === "end") fields.pop();
+      else fields[i] = null;
+    }
+  }
+  return false;
+}
+
 export async function documentParts(zip: JSZip, root: Element) {
   const create = (ns: string, tag: string) =>
     root.ownerDocument.implementation.createDocument(ns, tag).documentElement;
@@ -11,32 +32,40 @@ export async function documentParts(zip: JSZip, root: Element) {
   const types = await xml(zip, typesPath, "Types", CT);
   const links = Array.from(rels.children);
 
-  function newPart(kind: "footer" | "styles") {
+  function newPart(kind: "footer" | "styles", folder = "word/") {
     let n = 1;
     while (links.some(el => el.getAttribute("Id") === "rId" + n)) n++;
     const id = "rId" + n;
     let i = kind === "footer" ? 1 : 0;
     let target = kind + (i || "") + ".xml";
-    while (zip.file("word/" + target)) target = kind + (++i) + ".xml";
+    while (zip.file(folder + target)) target = kind + (++i) + ".xml";
+    const path = folder + target;
+    const partName = "/" + path.split("/").map(encodeURIComponent).join("/");
     const link = rels.ownerDocument.createElementNS(REL, "Relationship");
     link.setAttribute("Id", id);
     link.setAttribute("Type", R + "/" + kind);
-    link.setAttribute("Target", target);
+    link.setAttribute("Target", folder === "word/" ? target : partName);
     rels.append(link);
     links.push(link);
-    const override = types.ownerDocument.createElementNS(CT, "Override");
-    override.setAttribute("PartName", "/word/" + target);
+    const override = Array.from(types.children).find(el => el.getAttribute("PartName") === partName)
+      ?? types.ownerDocument.createElementNS(CT, "Override");
+    override.setAttribute("PartName", partName);
     override.setAttribute("ContentType", "application/vnd.openxmlformats-officedocument.wordprocessingml." + kind + "+xml");
-    types.append(override);
+    if (!override.parentNode) types.append(override);
     save(zip, relPath, rels);
     save(zip, typesPath, types);
-    return { id, path: "word/" + target };
+    return { id, path };
   }
 
   function pathOf(link: Element) {
     const target = link.getAttribute("Target");
     if (!target || link.getAttribute("TargetMode") === "External") throw invalid("Liên kết trong tệp Word bị hỏng.");
-    return new URL(target, "https://docx.local/word/document.xml").pathname.slice(1);
+    try {
+      const path = new URL(target, "https://docx.local/word/document.xml").pathname.slice(1);
+      return zip.file(path) ? path : decodeURIComponent(path);
+    } catch {
+      throw invalid("Liên kết trong tệp Word bị hỏng.");
+    }
   }
 
   async function ensureStyles(names: Set<string>) {
@@ -73,26 +102,40 @@ export async function documentParts(zip: JSZip, root: Element) {
       ref.setAttributeNS(R, "r:id", id);
       save(zip, path, create(W, "w:ftr"));
     }
-    const paths = new Set<string>();
+    const paths = new Map<string, Element[]>();
     for (const section of sections) {
       for (const ref of Array.from(section.children).filter(el => el.localName === "footerReference")) {
         const link = links.find(el => el.getAttribute("Id") === ref.getAttributeNS(R, "id") && el.getAttribute("Type") === R + "/footer");
         if (!link) throw invalid("Liên kết chân trang bị hỏng.");
-        paths.add(pathOf(link));
+        const path = pathOf(link);
+        const refs = paths.get(path) ?? [];
+        refs.push(ref);
+        paths.set(path, refs);
       }
     }
-    for (const path of paths) {
+    for (const [path, refs] of paths) {
       const footer = await xml(zip, path, "ftr");
-      let p = all(footer, "p").find(el =>
-        all(el, "fldSimple").some(f => /^\s*PAGE\b/i.test(attr(f, "instr") ?? "")) ||
-        all(el, "instrText").some(f => /^\s*PAGE\b/i.test(f.textContent ?? "")),
-      );
+      let destination = path;
+      let p = all(footer, "p").find(hasPageField);
       if (!p) {
+        const numbered = refs.filter(ref => ["default", "even"].includes(attr(ref, "type") ?? ""));
+        if (!numbered.length) continue;
+        // When the cover shares a footer, fork the numbered copy beside the original
+        // so relative links (images, hyperlinks) keep working.
+        if (numbered.length !== refs.length) {
+          const folder = path.slice(0, path.lastIndexOf("/") + 1);
+          const copy = newPart("footer", folder);
+          destination = copy.path;
+          const relsOf = (file: string) => folder + "_rels/" + file.slice(folder.length) + ".rels";
+          const original = zip.file(relsOf(path));
+          if (original) zip.file(relsOf(destination), await original.async("uint8array"));
+          for (const ref of numbered) ref.setAttributeNS(R, "r:id", copy.id);
+        }
         p = add(footer, "p");
         prop(p, "fldSimple", { instr: " PAGE " });
       }
       prop(prop(p, "pPr"), "jc", { val: position });
-      save(zip, path, footer);
+      save(zip, destination, footer);
     }
   }
   return { ensureStyles, numberPages };

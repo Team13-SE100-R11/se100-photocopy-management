@@ -15,7 +15,7 @@ export async function requestPlan(input: { outline: DocOutline; presetId: Preset
 
   if (SAMPLE_PLAN) {
     const plan = presetPlan(preset);
-    const first = input.outline.paragraphs.find(p => !p.inTable && p.text.trim());
+    const first = input.outline.paragraphs.find(p => !p.inTable && !/^TOC/i.test(p.style) && p.text.trim());
     if (first) plan.ops.splice(2, 0, {
       op: { type: "setStyle", paragraphIds: [first.id], style: "heading1" },
       reason: "Đoạn mở đầu chương đang dùng kiểu chữ thường, đặt thành tiêu đề để làm được mục lục.",

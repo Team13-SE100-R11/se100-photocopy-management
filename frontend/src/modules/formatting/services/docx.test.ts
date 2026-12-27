@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { FormatOp } from "../types";
 import { applyOps } from "./docx-apply";
 import { readDocx } from "./docx-read";
+import { parsePlanRequest } from "./plan-request";
 import { all, attr, CT, R, REL, W, xml } from "./docx-xml";
 
 const body: FormatOp = { type: "setBody", font: "Times New Roman", sizePt: 13, lineSpacing: 1.5, firstLineIndentCm: 1, align: "justify" };
@@ -37,6 +38,38 @@ const unpack = async (file: Blob) => JSZip.loadAsync(await file.arrayBuffer());
 const documentOf = async (file: Blob) => xml(await unpack(file), "word/document.xml", "document");
 
 describe("DOCX", () => {
+  it("chuẩn hóa lề âm, khổ giấy và kiểu dài theo giới hạn API", async () => {
+    const style = "a".repeat(90);
+    const input = await fixture(`<w:p><w:pPr><w:pStyle w:val="${style}"/><w:sectPr>
+      <w:pgSz w:w="-1440" w:h="120000"/>
+      <w:pgMar w:top="-720" w:bottom="-2880" w:left="60000" w:right="0"/>
+    </w:sectPr></w:pPr></w:p>`);
+    const outline = await readDocx(input);
+    expect(outline.page).toEqual({ widthCm: 21.59, heightCm: 27.94,
+      marginsCm: { top: 1.27, bottom: 5.08, left: 2.54, right: 0 } });
+    expect(outline.paragraphs[0].style).toBe(style.slice(0, 80));
+    expect(parsePlanRequest({ outline, consent: true, presetId: "thesis" })).toMatchObject({ outline });
+  });
+
+  it("không đọc lặp chữ hoặc trường trong hộp văn bản, giữ đúng mã đoạn", async () => {
+    const input = await fixture(`<w:p><w:r><w:t>Ngoài</w:t><w:txbxContent><w:p><w:r>
+      <w:fldChar w:fldCharType="begin"/><w:t>Trong</w:t></w:r></w:p></w:txbxContent></w:r></w:p>
+      <w:p><w:r><w:t>Sau</w:t></w:r></w:p>`);
+    const result = await applyOps(input, [{ ...heading, paragraphIds: [2] }]);
+    expect((await readDocx(result)).paragraphs.map(p => [p.id, p.text, p.style]))
+      .toEqual([[1, "Ngoài", "Normal"], [2, "Sau", "Heading1"]]);
+  });
+
+  it.each(["TextBody", "BodyTextFirstIndent", "Normal"])("giữ thụt lề danh sách %s khi đổi phông và giãn dòng", async style => {
+    const input = await fixture(`<w:p><w:pPr><w:pStyle w:val="${style}"/><w:numPr/><w:ind w:hanging="450"/></w:pPr>
+      <w:r><w:t>Danh sách</w:t></w:r></w:p>`);
+    const doc = await documentOf(await applyOps(input, [body]));
+    expect(attr(all(doc, "ind")[0], "hanging")).toBe("450");
+    expect(attr(all(doc, "ind")[0], "firstLine")).toBeNull();
+    expect(attr(all(doc, "spacing")[0], "line")).toBe("360");
+    expect(attr(all(doc, "rFonts")[0], "ascii")).toBe(body.font);
+  });
+
   it("ghép các run, giới hạn 120 ký tự, đánh dấu bảng và giữ thứ tự", async () => {
     const { paragraphs } = await readDocx(await fixture());
     expect(paragraphs[0]).toEqual({ id: 1, text: "Chương 1", style: "Normal", inTable: false });
@@ -92,10 +125,51 @@ describe("DOCX", () => {
     expect(zip.file("word/footer1.xml")).toBeNull();
   });
 
-  it("căn lại trường PAGE phức hợp mà không nhân đôi số trang", async () => {
+  it("tách chân trang dùng chung với bìa, giữ liên kết và tái sử dụng Override", async () => {
+    const zip = await unpack(await fixture("<w:p/>", true));
+    const doc = await zip.file("word/document.xml")!.async("string");
+    zip.file("word/document.xml", doc.replace("</w:sectPr>", '<w:footerReference w:type="first" r:id="f"/><w:titlePg/></w:sectPr>'));
+    zip.file("[Content_Types].xml", `<Types xmlns="${CT}"><Override PartName="/word/footer1.xml"/></Types>`);
+    const rels = "word/_rels/document.xml.rels";
+    zip.file(rels, (await zip.file(rels)!.async("string")).replace("footer9.xml", "footer%209.xml"));
+    const original = await zip.file("word/footer9.xml")!.async("string");
+    zip.file("word/footer 9.xml", original);
+    zip.file("word/_rels/footer 9.xml.rels", `<Relationships xmlns="${REL}"/>`);
+    const output = await unpack(await applyOps(await zip.generateAsync({ type: "blob" }), [number]));
+    expect(await output.file("word/footer 9.xml")!.async("string")).toBe(original);
+    expect(all(await xml(output, "word/footer1.xml", "ftr"), "fldSimple")).toHaveLength(1);
+    expect(output.file("word/_rels/footer1.xml.rels")).toBeTruthy();
+    expect((await xml(output, "[Content_Types].xml", "Types", CT)).childElementCount).toBe(1);
+    const refs = all(await xml(output, "word/document.xml", "document"), "footerReference");
+    expect(refs.map(ref => ref.getAttributeNS(R, "id"))).toEqual(["rId1", "f"]);
+  });
+
+  it("không ghép lệnh giữa hai trường riêng biệt", async () => {
+    const zip = await unpack(await fixture("<w:p/>", true));
+    const field = (code: string) => `<w:r><w:fldChar w:fldCharType="begin"/><w:instrText>${code}</w:instrText><w:fldChar w:fldCharType="end"/></w:r>`;
+    zip.file("word/footer9.xml", `<w:ftr xmlns:w="${W}"><w:p>${field("PA")}${field("GE")}${field("NUMPAGES")}</w:p></w:ftr>`);
+    const output = await unpack(await applyOps(await zip.generateAsync({ type: "blob" }), [number]));
+    expect(all(await xml(output, "word/footer9.xml", "ftr"), "fldSimple")).toHaveLength(1);
+  });
+
+  it.each(["", '<w:fldSimple w:instr=" PAGE "/>'])("giữ số trường PAGE trên trang bìa [%s]", async field => {
+    const zip = await unpack(await fixture("<w:p/>", true));
+    const doc = await zip.file("word/document.xml")!.async("string");
+    zip.file("word/document.xml", doc.replace('w:type="default"', 'w:type="first"').replace("</w:sectPr>", "<w:titlePg/></w:sectPr>"));
+    const original = `<w:ftr xmlns:w="${W}"><w:p>${field}</w:p></w:ftr>`;
+    zip.file("word/footer9.xml", original);
+    const output = await unpack(await applyOps(await zip.generateAsync({ type: "blob" }), [number]));
+    const first = await xml(output, "word/footer9.xml", "ftr");
+    expect(all(first, "fldSimple")).toHaveLength(field ? 1 : 0);
+    if (field) expect(attr(all(first, "jc")[0])).toBe("center");
+    else expect(await output.file("word/footer9.xml")!.async("string")).toBe(original);
+    expect(all(await xml(output, "word/footer1.xml", "ftr"), "fldSimple")).toHaveLength(1);
+  });
+
+  it.each([" PAGE ", " PA</w:instrText></w:r><w:r><w:instrText>GE "])("căn trường PAGE phức hợp %s mà không nhân đôi", async instruction => {
     const zip = await unpack(await fixture("<w:p/>", true));
     zip.file("word/footer9.xml", `<w:ftr xmlns:w="${W}"><w:p>
-      <w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>${instruction}</w:instrText></w:r>
       <w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r>
       <w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>`);
     const output = await applyOps(await zip.generateAsync({ type: "blob" }), [number]);

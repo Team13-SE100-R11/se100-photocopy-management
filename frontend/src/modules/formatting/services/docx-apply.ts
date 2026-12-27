@@ -22,8 +22,10 @@ function setPage(section: Element, op: Extract<FormatOp, { type: "setPage" }>) {
 function setBody(p: Element, op: Extract<FormatOp, { type: "setBody" }>) {
   const props = prop(p, "pPr");
   prop(props, "spacing", { line: Math.round(240 * op.lineSpacing), lineRule: "auto" });
-  const indent = prop(props, "ind", { firstLine: twips(op.firstLineIndentCm) });
-  for (const name of ["hanging", "hangingChars", "firstLineChars"]) indent.removeAttributeNS(W, name);
+  if (!child(props, "numPr")) {
+    const indent = prop(props, "ind", { firstLine: twips(op.firstLineIndentCm) });
+    for (const name of ["hanging", "hangingChars", "firstLineChars"]) indent.removeAttributeNS(W, name);
+  }
   prop(props, "jc", { val: op.align === "justify" ? "both" : "left" });
   for (const run of all(p, "r")) {
     if (!child(run, "t")) continue;
@@ -56,8 +58,7 @@ export async function applyOps(file: Blob, ops: FormatOp[]): Promise<Blob> {
     if (!editable) continue;
     const next = assigned.get(id);
     if (next) prop(prop(p, "pPr"), "pStyle", { val: next });
-    const props = child(p, "pPr");
-    if (bodyOp && /^(Normal|BodyText\d*)$/i.test(next ?? style) && !(props && child(props, "numPr")))
+    if (bodyOp && /^(Normal|BodyText\d*|TextBody|BodyTextFirstIndent)$/i.test(next ?? style))
       setBody(p, bodyOp);
   }
   const number = ops.findLast(o => o.type === "pageNumber");

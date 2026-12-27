@@ -27,7 +27,9 @@ describe("trợ lý định dạng", () => {
 
   it("đề xuất theo mẫu đã chọn, mỗi thay đổi có lý do và mô tả", async () => {
     const outline = await readDocx(await zipOf("word/document.xml"));
+    outline.paragraphs.unshift({ id: 0, text: "Mục lục", style: "TOC1", inTable: false });
     const plan = await requestPlan({ outline, presetId: "thesis", note: "" });
+    expect(plan.ops[2].op).toMatchObject({ type: "setStyle", paragraphIds: [1] });
     expect(plan.ops.map((o) => o.op.type)).toEqual(["setPage", "setBody", "setStyle", "pageNumber"]);
     for (const { op, reason } of plan.ops) {
       expect(reason).not.toBe("");
