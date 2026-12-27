@@ -14,10 +14,10 @@ export function AuthShell({ lead, accent, children }: { lead: string; accent: st
         </Link>
         <div className="mx-auto grid w-full max-w-5xl flex-1 items-center gap-10 py-8 lg:grid-cols-2">
           <div className="hidden text-center lg:block">
-            <p className="mb-10 text-5xl leading-[1.1] font-bold tracking-tight">
+            <p className="mb-10 font-heading text-3xl leading-tight font-extrabold tracking-[-0.045em] text-primary">
               {lead}
               <br />
-              <span className="text-brand-accent">{accent}</span>
+              <span className="block text-7xl leading-[1.08]">{accent}</span>
             </p>
             <HeroArt />
           </div>

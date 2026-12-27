@@ -4,11 +4,10 @@ import { cn } from "@/lib/utils";
 import { HeroArt } from "./hero-art";
 
 /**
- * Tiêu đề trang dùng chung: tiêu đề lớn (hai chữ cuối tô màu), nút thao tác, nhãn phụ và hình trang trí.
+ * Tiêu đề trang dùng chung: tiêu đề lớn trên một dòng, nút thao tác, nhãn phụ và sticker.
  * `eyebrow`, `description` vẫn nhận để không phải sửa nơi gọi, nhưng không hiển thị.
  */
 export function PageHero({
-  icon,
   title,
   actions,
   children,
@@ -25,23 +24,14 @@ export function PageHero({
   card?: { value: string; text: string };
   className?: string;
 }) {
-  const words = typeof title === "string" ? title.split(" ") : null;
   return (
     <header data-hero className={cn("flex items-center justify-between gap-6 overflow-hidden px-2 py-6 sm:px-6 sm:py-8", className)}>
       <div className="min-w-0 flex-1">
-        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-          {words && words.length > 2 ? (
-            <>
-              {words.slice(0, -2).join(" ")} <span className="text-ember">{words.slice(-2).join(" ")}</span>
-            </>
-          ) : (
-            title
-          )}
-        </h1>
+        <h1 className="text-4xl leading-[1.15] font-extrabold tracking-[-0.045em] text-balance text-primary sm:text-6xl">{title}</h1>
         {actions && <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div>}
         {children && <div className="mt-5 flex flex-wrap gap-2 border-t border-foreground/10 pt-4">{children}</div>}
       </div>
-      <HeroArt icon={icon} card={card} />
+      <HeroArt card={card} />
     </header>
   );
 }
