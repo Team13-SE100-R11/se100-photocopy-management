@@ -1,3 +1,4 @@
+import "./docx-test-dom";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { describeOp } from "./describe";
@@ -6,11 +7,11 @@ import { handOffToOrder, takeHandedOffFile } from "./handoff";
 
 const zipOf = async (path: string) => {
   const zip = new JSZip();
-  zip.file(path, "<w/>");
+  zip.file(path, '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Chương 1</w:t></w:r></w:p></w:body></w:document>');
   return new Blob([await zip.generateAsync({ type: "arraybuffer" })]);
 };
 
-describe("trợ lý định dạng (bộ xử lý mẫu)", () => {
+describe("trợ lý định dạng", () => {
   it("chỉ nhận tệp .docx không rỗng, không quá giới hạn", () => {
     expect(checkDocxFile({ name: "a.DOCX", size: 10 })).toBeNull();
     expect(checkDocxFile({ name: "a.doc", size: 10 })).toContain(".docx");

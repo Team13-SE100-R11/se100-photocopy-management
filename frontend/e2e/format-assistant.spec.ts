@@ -1,9 +1,19 @@
+import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { expect, test } from "@playwright/test";
 
 async function docx(name: string) {
   const zip = new JSZip();
-  zip.file("word/document.xml", "<w:document/>");
+  zip.file("[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  </Types>`);
+  zip.file("_rels/.rels", `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+  </Relationships>`);
+  zip.file("word/document.xml", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:body><w:p><w:r><w:t>Chương 1</w:t></w:r></w:p><w:p><w:r><w:t>Nội dung gốc</w:t></w:r></w:p></w:body>
+  </w:document>`);
   return {
     name,
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -33,7 +43,15 @@ test.describe("Trợ lý định dạng (#256)", () => {
 
     const download = page.waitForEvent("download");
     await page.getByRole("link", { name: "Tải tệp mới" }).click();
-    expect((await download).suggestedFilename()).toBe("Bao_cao-dinh-dang.docx");
+    const result = await download;
+    expect(result.suggestedFilename()).toBe("Bao_cao-dinh-dang.docx");
+    const zip = await JSZip.loadAsync(await readFile(await result.path()));
+    const documentXml = await zip.file("word/document.xml")!.async("string");
+    expect(documentXml).toContain("Nội dung gốc");
+    expect(documentXml).toContain("Heading1");
+    expect(documentXml).toContain("rFonts");
+    expect(documentXml).not.toContain("pgSz");
+    expect(await zip.file("word/footer1.xml")!.async("string")).toContain("PAGE");
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBe(0);
