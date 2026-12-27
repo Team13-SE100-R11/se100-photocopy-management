@@ -6,6 +6,7 @@ import { StoreMap, TrackingFlow } from "./tracking-visual";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
+import { normalizeVietnamesePhone } from "@/lib/phone";
 import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { orderRepository } from "../../repositories";
@@ -24,6 +25,10 @@ const depositMeta: Record<DepositState, { label: string; cls: string }> = {
   reported: { label: "Đã báo chuyển khoản – chờ nhân viên xác nhận", cls: "bg-amber-100 text-amber-800" },
   confirmed: { label: "Đã xác nhận đặt cọc", cls: "bg-emerald-100 text-emerald-800" },
 };
+
+/** So số điện thoại, coi +84 và 0 là một */
+const samePhone = (a: string, b: string) =>
+  (normalizeVietnamesePhone(a) ?? normalizePhone(a)) === (normalizeVietnamesePhone(b) ?? normalizePhone(b));
 
 /** Biểu tượng và màu nhận diện theo trạng thái, cùng thứ tự với trackingSteps */
 const stepLooks = [
@@ -49,6 +54,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
   const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
@@ -56,6 +62,11 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
 
   // Chỉ nhận kết quả của lần tra cứu mới nhất
   const lookupRun = useRef(0);
+  const dropPendingLookup = () => {
+    lookupRun.current += 1;
+    setSearching(false);
+    setActionErr(null);
+  };
 
   // Đơn vừa đặt (lưu trong trình duyệt) + đơn cũ khi ở chế độ mock
   const saved = useSyncExternalStore(
@@ -117,17 +128,18 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
   const lookup = async (rawCode: string, rawPhone: string) => {
-    const run = ++lookupRun.current;
+    dropPendingLookup();
+    const run = lookupRun.current;
     setActionErr(null);
     setActionMsg(null);
     setShowCancel(false);
     const code = normalizeOrderCode(rawCode);
     if (!live) {
       // Khách chỉ xem được đơn khi nhập đúng cả mã đơn và số điện thoại
-      setResult(all.find((o) => o.code === code && o.phone && normalizePhone(o.phone) === normalizePhone(rawPhone)) ?? "none");
+      setResult(all.find((o) => o.code === code && o.phone && samePhone(o.phone, rawPhone)) ?? "none");
       return;
     }
-    setLoading(true);
+    setSearching(true);
     try {
       const res = await fetch("/api/orders/lookup", {
         method: "POST",
@@ -140,21 +152,28 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         return;
       }
       const body = (await res.json().catch(() => null)) as { order?: TrackedOrder; error?: string } | null;
+      if (run !== lookupRun.current) return;
       if (!res.ok || !body?.order) {
         setActionErr(body?.error ?? "Không tra cứu được đơn hàng.");
         return;
       }
-      if (run === lookupRun.current) setResult(body.order);
+      setResult(body.order);
     } catch {
       if (run === lookupRun.current) setActionErr("Lỗi kết nối khi tra cứu đơn hàng.");
     } finally {
-      if (run === lookupRun.current) setLoading(false);
+      if (run === lookupRun.current) setSearching(false);
     }
   };
 
   // Không có nút bấm: tự tra cứu khi đã nhập đủ mã đơn và số điện thoại, hoặc khi nhấn Enter
   const lookupWhenComplete = (rawCode: string, rawPhone: string) => {
-    if (/^DH-\d{6}-\d{3}$/.test(normalizeOrderCode(rawCode)) && normalizePhone(rawPhone).length >= 10) void lookup(rawCode, rawPhone);
+    if (/^DH-\d{6}-\d{3,}$/.test(normalizeOrderCode(rawCode)) && normalizeVietnamesePhone(rawPhone)) {
+      void lookup(rawCode, rawPhone);
+      return;
+    }
+    // Đang sửa dở: bỏ lần tra cứu cũ và thông báo "không tìm thấy" của nó
+    dropPendingLookup();
+    if (picked === "none") setResult(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -252,7 +271,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         {/* Nút ẩn để phím Enter gửi được biểu mẫu có hai ô nhập */}
         <button type="submit" tabIndex={-1} aria-hidden className="sr-only">Tra cứu</button>
         <p role="status" className="flex w-full items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          {loading ? (
+          {searching ? (
             <><LoaderCircle aria-hidden className="size-3.5 animate-spin" />Đang tra cứu…</>
           ) : (
             "Nhập đủ mã đơn và số điện thoại, kết quả sẽ tự hiện (hoặc nhấn Enter)."
@@ -278,6 +297,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
                   <button
                     type="button"
                     onClick={() => {
+                      dropPendingLookup();
                       setQuery(o.code);
                       if (o.phone) setPhone(o.phone);
                       setResult(o);
@@ -324,6 +344,9 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm font-medium text-red-700">
           Không tìm thấy đơn hàng với mã đơn và số điện thoại này. Vui lòng kiểm tra lại thông tin trong phiếu xác nhận.
         </p>
+      )}
+      {actionErr && (!result || result === "none") && (
+        <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm font-medium text-red-700">{actionErr}</p>
       )}
       {result && result !== "none" && (
         <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8" aria-live="polite">

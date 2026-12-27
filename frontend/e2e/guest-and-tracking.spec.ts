@@ -171,6 +171,25 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     );
   });
 
+  test("tự tra cứu: nhận số +84, bỏ kết quả cũ khi đang sửa số", async ({ page }) => {
+    await page.goto("/order/tracking", { waitUntil: "networkidle" });
+    const phoneInput = page.locator('input[aria-label="Số điện thoại đặt đơn"]');
+    await page.locator('input[aria-label="Mã đơn hàng"]').fill("DH-250524-015");
+
+    await phoneInput.fill("0912 345 678");
+    const notFound = page.getByText("Không tìm thấy đơn hàng với mã đơn và số điện thoại này");
+    await expect(notFound).toBeVisible();
+
+    await phoneInput.fill("0977");
+    await expect(notFound).toHaveCount(0);
+
+    await phoneInput.fill("+84 977 888 999");
+    await expect(page.locator("section[aria-live='polite']")).toContainText("#DH-250524-015");
+
+    await phoneInput.fill("+84 977 888 9990");
+    await expect(notFound).toHaveCount(0);
+  });
+
   test("chặn khách vãng lai truy cập khu vực nội bộ /staff và /admin", async ({ page }) => {
     await page.goto("/staff/printing");
     await expect(page).toHaveURL(/\/login/);
