@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Tiêu đề trang dùng chung: một dòng tiêu đề và nút thao tác.
- * `icon`, `eyebrow`, `description`, `children` vẫn nhận để không phải sửa nơi gọi,
+ * Tiêu đề trang dùng chung: ảnh nền, nhãn nhỏ, một dòng tiêu đề lớn và nút thao tác.
+ * `icon`, `description`, `children` vẫn nhận để không phải sửa nơi gọi,
  * nhưng không hiển thị: người dùng mở trang để làm việc, không cần đọc giới thiệu.
  */
 export function PageHero({
+  eyebrow,
   title,
   actions,
   className,
@@ -22,10 +23,13 @@ export function PageHero({
   className?: string;
 }) {
   return (
-    <header className={cn("relative isolate flex min-h-28 flex-wrap items-end justify-between gap-3 overflow-hidden rounded-[2rem] bg-primary p-5 text-white shadow-lg sm:min-h-32 sm:p-6", className)}>
+    <header className={cn("relative isolate flex min-h-36 flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[2rem] bg-primary p-5 text-white sm:min-h-44 sm:p-7", className)}>
       <Image src="/landing/paper-stack.jpg" alt="" fill sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-primary via-primary/80 to-primary/10" />
-      <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-primary via-primary/85 to-primary/20" />
+      <div>
+        {eyebrow && <p className="mb-3 inline-flex rounded-full px-3 py-1 text-xs font-medium ring-1 ring-white/45">{eyebrow}</p>}
+        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{title}</h1>
+      </div>
       {actions && <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/90 p-1.5 text-foreground backdrop-blur">{actions}</div>}
     </header>
   );
