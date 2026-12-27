@@ -9,10 +9,40 @@ import {
   UserSearch,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { isLive } from "@/lib/mock-config";
+import { searchCustomersAction } from "@/modules/accounts/customer-actions";
 import type { Customer } from "../dto";
 import { orderRepository } from "../repositories";
 import { IntakeSection } from "./intake-section";
+
+const LIVE = isLive("orders");
+
+/** Khách khớp ô tìm: đọc database khi đơn hàng đã nối Supabase, ngược lại lọc danh sách mẫu. */
+function useCustomerMatches(query: string, open: boolean) {
+  const [found, setFound] = useState<{ query: string; list: Customer[]; error?: string } | null>(null);
+
+  useEffect(() => {
+    if (!LIVE || !open) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const r = await searchCustomersAction(query).catch(() => ({ ok: false as const, error: "Không kết nối được. Vui lòng thử lại." }));
+      if (stale) return;
+      setFound(r.ok ? { query, list: r.data.map((c) => ({ ...c, invoice: false })) } : { query, list: [], error: r.error });
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [query, open]);
+
+  if (LIVE) return found?.query === query ? { matches: found.list, error: found.error } : { matches: [], loading: true };
+  const q = query.trim().toLowerCase();
+  const matches = orderRepository
+    .listCustomers()
+    .filter((c) => !q || c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, "")) || c.name.toLowerCase().includes(q));
+  return { matches };
+}
 
 export function CustomerSection({
   customer,
@@ -21,19 +51,12 @@ export function CustomerSection({
   customer: Customer | null;
   onCustomerChange: (c: Customer | null) => void;
 }) {
-  const customers = useMemo(() => orderRepository.listCustomers(), []);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState({ name: "", phone: "" });
 
-  const q = query.trim().toLowerCase();
-  const matches = customers.filter(
-    (c) =>
-      !q ||
-      c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, "")) ||
-      c.name.toLowerCase().includes(q),
-  );
+  const { matches, loading, error } = useCustomerMatches(query, open);
 
   const createCustomer = () => {
     if (!draft.name.trim() || !draft.phone.trim()) return;
@@ -93,7 +116,7 @@ export function CustomerSection({
               ))}
               {matches.length === 0 && (
                 <li className="px-3 py-2 text-sm text-muted-foreground">
-                  Không tìm thấy – bấm &quot;Khách mới&quot; để tạo.
+                  {loading ? "Đang tìm…" : (error ?? 'Không tìm thấy – bấm "Khách mới" để tạo.')}
                 </li>
               )}
             </ul>

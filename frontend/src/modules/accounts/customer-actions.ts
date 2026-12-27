@@ -6,11 +6,13 @@ import { normalizeVietnamesePhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AccountCustomer, NewCustomerInput } from "./dto";
 import { toAccountCustomers, type DbCustomerOrderRow, type DbCustomerRow } from "./services/customer-mapper";
+import { customerSearchFilter } from "./services/customer-search";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const CUSTOMER_FIELDS = "id, customer_name, phone, email, no_show_count";
 const PAGE = 1000;
+const SEARCH_LIMIT = 20;
 
 async function isStaff() {
   const user = await getCurrentUser();
@@ -37,6 +39,17 @@ export async function listCustomersAction(): Promise<Result<AccountCustomer[]>> 
     if ((data ?? []).length < PAGE) break;
   }
   return { ok: true, data: toAccountCustomers((customers ?? []) as DbCustomerRow[], orders) };
+}
+
+/** Tìm khách theo SĐT hoặc tên khi lập đơn tại quầy; không kèm lịch sử đơn. */
+export async function searchCustomersAction(query: string): Promise<Result<AccountCustomer[]>> {
+  if (!(await isStaff())) return { ok: false, error: "Bạn không có quyền xem khách hàng." };
+  const filter = customerSearchFilter(String(query).slice(0, 100));
+  let request = createAdminClient().from("customers").select(CUSTOMER_FIELDS).eq("is_active", true);
+  if (filter) request = request.ilike(filter.column, filter.pattern);
+  const { data, error } = await request.order("created_at", { ascending: false }).limit(SEARCH_LIMIT);
+  if (error) return { ok: false, error: "Không tìm được khách hàng. Vui lòng thử lại." };
+  return { ok: true, data: toAccountCustomers((data ?? []) as DbCustomerRow[], []) };
 }
 
 export async function createCustomerAction(input: NewCustomerInput): Promise<Result<AccountCustomer>> {

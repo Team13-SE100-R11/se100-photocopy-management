@@ -107,6 +107,48 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     await expect(detailPanel).toContainText("Đã báo chuyển khoản – chờ nhân viên xác nhận");
   });
 
+  test("khách vãng lai bỏ đơn ≥ 2 lần đặt đơn nhỏ ≤ 200.000đ vẫn phải trả trước 100% (#222)", async ({
+    page,
+  }) => {
+    await page.goto("/order");
+    await clearMockStorage(page);
+    await page.reload({ waitUntil: "networkidle" });
+
+    await page.locator("#guest-name").fill("Phạm Gia Hân");
+    await page.locator("#guest-phone").fill("0938 445 566");
+
+    const pdf = await createPdfFile("Don_nho_prepay.pdf", 10);
+    await page.locator('input[aria-label="Chọn tệp tài liệu"]').setInputFiles(pdf);
+    await page.getByRole("radio", { name: "In màu" }).click();
+
+    const quoteAside = page.locator("aside");
+    await expect(quoteAside).toContainText("Cần trả trước toàn bộ (số điện thoại đã bỏ đơn từ 2 lần)");
+    await expect(quoteAside.getByText("20.000đ").first()).toBeVisible();
+    await expect(quoteAside.getByText("0đ", { exact: true })).toBeVisible();
+
+    await page.getByLabel(/Tôi cam kết có quyền sao chép/).check();
+    await quoteAside.getByRole("button", { name: "Đặt in và đặt cọc" }).click();
+
+    const depositDialog = page.getByRole("dialog");
+    await expect(depositDialog).toBeVisible();
+    await expect(depositDialog.getByText("20.000đ")).toBeVisible();
+    const depositTitle = (await depositDialog.locator("#deposit-title").textContent()) ?? "";
+    const codeMatch = /#(DH-\d{6}-\d{3})/.exec(depositTitle);
+    expect(codeMatch, `Không tách được mã đơn từ "${depositTitle}"`).not.toBeNull();
+    const orderCode = codeMatch![1];
+
+    await depositDialog.getByRole("button", { name: "Tôi đã chuyển khoản" }).click();
+
+    await page.goto("/order/tracking");
+    await page.locator('input[aria-label="Mã đơn hàng"]').fill(orderCode);
+    await page.locator('input[aria-label="Số điện thoại đặt đơn"]').fill("0938445566");
+    await page.getByRole("button", { name: "Tra cứu", exact: true }).click();
+
+    const detailPanel = page.locator("section[aria-live='polite']");
+    await expect(detailPanel).toContainText("Đặt cọc 20.000đ");
+    await expect(detailPanel).toContainText("Đã báo chuyển khoản – chờ nhân viên xác nhận");
+  });
+
   test("tra cứu đơn mẫu của khách vãng lai DH-250524-015 và từ chối SĐT khách khác", async ({
     page,
   }) => {
