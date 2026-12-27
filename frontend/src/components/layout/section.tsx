@@ -3,16 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Nhãn nhỏ có chấm, đặt trên tiêu đề khối */
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-medium ring-1 ring-foreground/10">
-      <span aria-hidden className="size-1.5 rounded-full bg-brand-accent" />
-      {children}
-    </p>
-  );
-}
-
 /** Tiêu đề khối hai tông: phần đầu đậm, phần sau nhạt */
 export function SectionTitle({ id, lead, rest, className }: { id?: string; lead: string; rest: string; className?: string }) {
   return (

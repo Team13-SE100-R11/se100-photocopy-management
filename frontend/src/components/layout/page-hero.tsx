@@ -4,12 +4,11 @@ import { cn } from "@/lib/utils";
 import { HeroArt } from "./hero-art";
 
 /**
- * Tiêu đề trang dùng chung: nhãn, tiêu đề lớn (hai chữ cuối tô màu), nút thao tác, nhãn phụ và hình trang trí.
- * `description` vẫn nhận để không phải sửa nơi gọi, nhưng không hiển thị.
+ * Tiêu đề trang dùng chung: tiêu đề lớn (hai chữ cuối tô màu), nút thao tác, nhãn phụ và hình trang trí.
+ * `eyebrow`, `description` vẫn nhận để không phải sửa nơi gọi, nhưng không hiển thị.
  */
 export function PageHero({
   icon,
-  eyebrow,
   title,
   actions,
   children,
@@ -30,7 +29,6 @@ export function PageHero({
   return (
     <header data-hero className={cn("flex items-center justify-between gap-6 overflow-hidden px-2 py-6 sm:px-6 sm:py-8", className)}>
       <div className="min-w-0 flex-1">
-        {eyebrow && <p className="mb-4 inline-flex rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">{eyebrow}</p>}
         <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
           {words && words.length > 2 ? (
             <>

@@ -22,7 +22,6 @@ const steps = [
   { icon: PackageCheck, title: "Ghé quầy lấy", text: "Theo dõi tiến độ online, thành phẩm được giữ 7 ngày." },
 ];
 
-const pill = "inline-flex rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground";
 const wrap = "mx-auto max-w-6xl px-4 sm:px-8";
 
 /** Giá đang áp dụng: thẻ tạm tính mẫu trong dải ba bước */
@@ -76,10 +75,7 @@ export function Landing() {
             </section>
 
             <section id="services" aria-labelledby="services-title" className="scroll-mt-4 pb-16">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className={pill}>Dịch vụ</p>
-              </div>
-              <h2 id="services-title" className="mt-5 max-w-3xl text-2xl leading-snug font-bold tracking-tight sm:text-4xl">
+              <h2 id="services-title" className="max-w-3xl text-2xl leading-snug font-bold tracking-tight sm:text-4xl">
                 Lo gọn <span className="text-brand-accent">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
                 theo dõi <span className="text-primary">tiến độ đơn</span> ngay trên điện thoại.
               </h2>
@@ -138,10 +134,7 @@ export function Landing() {
 
           <div className={wrap}>
             <section id="prices" aria-labelledby="prices-title" className="scroll-mt-4 py-16">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className={pill}>Bảng giá</p>
-              </div>
-              <h2 id="prices-title" className="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-brand-accent">đặt là biết</span></h2>
+              <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-brand-accent">đặt là biết</span></h2>
               <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-3xl bg-card" />}>
                 <PriceCards />
               </Suspense>
