@@ -10,8 +10,8 @@ import { UserMenu } from "./user-menu";
 
 export function PortalHeader({ user }: { user: SessionUser | null }) {
   return (
-    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.75rem] bg-card/85 px-4 py-2 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur-xl">
+    <header className="portal-header sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3">
+      <div className="portal-bar mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.75rem] bg-card/85 px-4 py-2 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur-xl">
         <BrandMark />
         <p className="hidden items-center gap-2 rounded-full bg-primary/5 px-4 py-2 text-sm min-[1800px]:flex">
           <Store className="size-4 text-muted-foreground" />
@@ -19,7 +19,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
           <b className="font-medium">Chi nhánh Trung tâm</b>
         </p>
         <PortalNav />
-        <div className="ml-auto flex items-center gap-3">
+        <div className="portal-user ml-auto flex items-center gap-3">
           {user ? (
             <>
               <PortalNotifications userId={user.id} phone={user.phone} />

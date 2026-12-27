@@ -1,17 +1,19 @@
 import type { LucideIcon } from "lucide-react";
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { HeroArt } from "./hero-art";
 
 /**
- * Tiêu đề trang dùng chung: ảnh nền, nhãn nhỏ, một dòng tiêu đề lớn và nút thao tác.
- * `icon`, `description`, `children` vẫn nhận để không phải sửa nơi gọi,
- * nhưng không hiển thị: người dùng mở trang để làm việc, không cần đọc giới thiệu.
+ * Tiêu đề trang dùng chung: nhãn, tiêu đề lớn (hai chữ cuối tô màu), nút thao tác, nhãn phụ và hình trang trí.
+ * `description` vẫn nhận để không phải sửa nơi gọi, nhưng không hiển thị.
  */
 export function PageHero({
+  icon,
   eyebrow,
   title,
   actions,
+  children,
+  card,
   className,
 }: {
   icon?: LucideIcon;
@@ -20,22 +22,33 @@ export function PageHero({
   description?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  /** Nội dung trên thẻ xanh của hình trang trí */
+  card?: { value: string; text: string };
   className?: string;
 }) {
+  const words = typeof title === "string" ? title.split(" ") : null;
   return (
-    <header className={cn("relative isolate flex min-h-36 flex-wrap items-end justify-between gap-4 overflow-hidden rounded-[2rem] bg-primary p-5 text-white sm:min-h-44 sm:p-7", className)}>
-      <Image src="/landing/paper-stack.jpg" alt="" fill sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-primary via-primary/85 to-primary/20" />
-      <div>
-        {eyebrow && <p className="mb-3 inline-flex rounded-full px-3 py-1 text-xs font-medium ring-1 ring-white/45">{eyebrow}</p>}
-        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{title}</h1>
+    <header data-hero className={cn("flex items-center justify-between gap-6 overflow-hidden px-2 py-6 sm:px-6 sm:py-8", className)}>
+      <div className="min-w-0 flex-1">
+        {eyebrow && <p className="mb-4 inline-flex rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground">{eyebrow}</p>}
+        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+          {words && words.length > 2 ? (
+            <>
+              {words.slice(0, -2).join(" ")} <span className="text-brand-accent">{words.slice(-2).join(" ")}</span>
+            </>
+          ) : (
+            title
+          )}
+        </h1>
+        {actions && <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div>}
+        {children && <div className="mt-5 flex flex-wrap gap-2 border-t border-foreground/10 pt-4">{children}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/90 p-1.5 text-foreground backdrop-blur">{actions}</div>}
+      <HeroArt icon={icon} card={card} />
     </header>
   );
 }
 
-/** Giữ để tương thích nơi gọi; không còn hiển thị trong PageHero. */
+/** Nhãn nhỏ dưới tiêu đề trang */
 export function HeroChip({ icon: Icon, children, tone = "default" }: { icon?: LucideIcon; children: ReactNode; tone?: "default" | "success" | "warn" }) {
   return (
     <span
