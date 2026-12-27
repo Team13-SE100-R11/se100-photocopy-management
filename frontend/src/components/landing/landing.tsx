@@ -11,9 +11,9 @@ import { Hero } from "./hero";
 const formats = ["PDF", "DOCX", "PPTX", "JPG", "PNG", "Google Drive", "OneDrive"];
 
 const services = [
-  { icon: Copy, title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3.", tone: "from-sky-700 to-primary text-white" },
-  { icon: BookOpen, title: "Đóng cuốn giáo trình", text: "Gáy lò xo hoặc gáy keo, chắc tay, lật dễ.", tone: "from-orange-300 to-brand-accent text-slate-950" },
-  { icon: Layers, title: "In số lượng lớn", text: "Đề cương cho cả lớp, hẹn giờ lấy một lần.", tone: "from-sky-100 to-sky-200 text-slate-950" },
+  { icon: Copy, title: "In và photocopy", text: "Trắng đen hoặc màu, một hay hai mặt, khổ A4 và A3.", tone: "bg-primary text-white" },
+  { icon: BookOpen, title: "Đóng cuốn giáo trình", text: "Gáy lò xo hoặc gáy keo, chắc tay, lật dễ.", tone: "bg-brand-accent text-slate-950" },
+  { icon: Layers, title: "In số lượng lớn", text: "Đề cương cho cả lớp, hẹn giờ lấy một lần.", tone: "bg-card text-foreground" },
 ];
 
 const steps = [
@@ -46,7 +46,7 @@ async function PriceCards() {
   return (
     <ul className="mt-8 grid gap-4 md:grid-cols-3">
       {cards.map((c) => (
-        <li key={c.name} className={`flex flex-col rounded-3xl p-6 ${c.hot ? "bg-gradient-to-br from-sky-700 to-primary text-white shadow-xl" : "bg-card"}`}>
+        <li key={c.name} className={`flex flex-col rounded-3xl p-6 ${c.hot ? "bg-primary text-white shadow-xl" : "bg-card"}`}>
           <h3 className="font-semibold">{c.name}</h3>
           <p className="mt-3 text-4xl font-bold tracking-tight">{c.value}<span className="ml-1 text-sm font-medium opacity-70">{c.unit}</span></p>
           <ul className="mt-5 flex-1 space-y-2 text-sm opacity-80">
@@ -63,7 +63,7 @@ export function Landing() {
   return (
     <>
       <main className="w-full p-2 sm:p-4">
-        <div className="sheet overflow-clip rounded-[2rem] py-3 md:rounded-[2.5rem]">
+        <div className="sheet overflow-clip py-1">
           <div className={wrap}>
             <Hero />
 
@@ -76,7 +76,7 @@ export function Landing() {
 
             <section id="services" aria-labelledby="services-title" className="scroll-mt-4 pb-16">
               <h2 id="services-title" className="max-w-3xl text-2xl leading-snug font-bold tracking-tight sm:text-4xl">
-                Lo gọn <span className="text-ember">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
+                Lo gọn <span className="text-primary">tài liệu học tập</span> và công việc: in, đóng cuốn, ép plastic,
                 theo dõi <span className="text-primary">tiến độ đơn</span> ngay trên điện thoại.
               </h2>
               <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -84,7 +84,7 @@ export function Landing() {
                   <Image src="/landing/books.jpg" alt="Chồng sách đã đóng gáy" fill sizes="(min-width: 1024px) 270px, (min-width: 640px) 50vw, 100vw" className="object-cover" />
                 </li>
                 {services.map((s) => (
-                  <li key={s.title} className={`relative flex min-h-72 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-5 ${s.tone}`}>
+                  <li key={s.title} className={`relative flex min-h-72 flex-col justify-between overflow-hidden rounded-3xl p-5 ${s.tone}`}>
                     <s.icon aria-hidden className="pointer-events-none absolute -bottom-6 -left-8 size-52 opacity-15" strokeWidth={2.5} />
                     <h3 className="text-base font-bold">{s.title}</h3>
                     <p className="relative text-sm">{s.text}</p>
@@ -94,10 +94,10 @@ export function Landing() {
             </section>
           </div>
 
-          <section id="steps" aria-labelledby="steps-title" className="relative scroll-mt-4 overflow-hidden bg-gradient-to-br from-primary to-sky-800 py-14 text-white">
+          <section id="steps" aria-labelledby="steps-title" className="relative scroll-mt-4 overflow-hidden bg-primary py-14 text-white">
             <p aria-hidden className="pointer-events-none absolute -bottom-6 left-0 text-[9rem] leading-none font-extrabold whitespace-nowrap text-white/5 sm:text-[14rem]">Printora</p>
             <div className={`${wrap} relative grid items-center gap-10 lg:grid-cols-2`}>
-              <div className="rounded-[2rem] bg-slate-950 p-6 shadow-2xl">
+              <div className="rounded-[2rem] bg-blue-950 p-6 shadow-2xl">
                 <div className="flex items-center justify-between">
                   <span className="rounded-full border border-white/25 px-4 py-1.5 text-xs font-semibold">Tạm tính</span>
                   <span className="grid size-9 place-items-center rounded-full border border-white/25"><Copy aria-hidden className="size-4" /></span>
@@ -134,7 +134,7 @@ export function Landing() {
 
           <div className={wrap}>
             <section id="prices" aria-labelledby="prices-title" className="scroll-mt-4 py-16">
-              <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-ember">đặt là biết</span></h2>
+              <h2 id="prices-title" className="text-3xl font-bold tracking-tight sm:text-4xl">Giá rõ ràng, <span className="text-primary">đặt là biết</span></h2>
               <Suspense fallback={<div className="mt-8 h-64 animate-pulse rounded-3xl bg-card" />}>
                 <PriceCards />
               </Suspense>
