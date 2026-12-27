@@ -15,7 +15,7 @@ export default function RegisterPage() {
           <Printer className="size-7" />
           <span className="text-xl font-bold tracking-tight">PrintFlow</span>
         </Link>
-        <div className="rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/8">
+        <div className="rounded-[2rem] bg-card p-6 shadow-2xl ring-8 ring-white sm:p-8">
           <h1 className="text-center text-xl font-bold">Tạo tài khoản</h1>
           <RegisterForm />
         </div>

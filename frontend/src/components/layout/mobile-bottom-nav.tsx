@@ -9,7 +9,7 @@ import { AdminNav, BrandMark } from "./admin-sidebar";
 import { navFor, type StaffRole } from "./nav-config";
 
 const barCls =
-  "fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.18)] backdrop-blur-xl";
+  "fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.18)] backdrop-blur-xl";
 
 function Tab({ href, label, icon: Icon, active }: { href: string; label: string; icon: LucideIcon; active: boolean }) {
   return (

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -21,9 +22,11 @@ export function PageHero({
   className?: string;
 }) {
   return (
-    <header className={cn("flex flex-wrap items-center justify-between gap-3", className)}>
-      <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    <header className={cn("relative isolate flex min-h-28 flex-wrap items-end justify-between gap-3 overflow-hidden rounded-[2rem] bg-primary p-5 text-white shadow-lg sm:min-h-32 sm:p-6", className)}>
+      <Image src="/landing/paper-stack.jpg" alt="" fill sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-primary via-primary/80 to-primary/10" />
+      <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
+      {actions && <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/90 p-1.5 text-foreground backdrop-blur">{actions}</div>}
     </header>
   );
 }

@@ -10,10 +10,10 @@ import { UserMenu } from "./user-menu";
 
 export function PortalHeader({ user }: { user: SessionUser | null }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/80 shadow-sm backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
+    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 rounded-[1.75rem] bg-card/85 px-4 py-2 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur-xl">
         <BrandMark />
-        <p className="hidden items-center gap-2 rounded-lg bg-primary/5 px-3 py-2 text-sm 2xl:flex">
+        <p className="hidden items-center gap-2 rounded-full bg-primary/5 px-4 py-2 text-sm min-[1800px]:flex">
           <Store className="size-4 text-muted-foreground" />
           <span className="text-muted-foreground">Nhận in tại:</span>
           <b className="font-medium">Chi nhánh Trung tâm</b>
@@ -41,7 +41,7 @@ export function PortalHeader({ user }: { user: SessionUser | null }) {
               <span className="hidden text-xs text-muted-foreground sm:block">Đặt in với tư cách khách vãng lai</span>
               <Link
                 href="/login?next=/order"
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm"
               >
                 <LogIn className="size-4" />
                 Đăng nhập
@@ -62,7 +62,7 @@ const cols: { title: string; icon: LucideIcon; items: string[] }[] = [
 
 export function PortalFooter() {
   return (
-    <footer className="mt-10 border-t border-border bg-card">
+    <footer className="mx-2 mt-10 mb-2 overflow-hidden rounded-[2rem] bg-card shadow-sm ring-1 ring-foreground/8 sm:mx-4 sm:mb-4">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 sm:px-6 md:grid-cols-[1.2fr_repeat(3,1fr)]">
         <div>
           <BrandMark />

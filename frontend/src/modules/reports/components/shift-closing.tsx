@@ -352,7 +352,7 @@ export function ShiftClosing({
       {error && <Notice tone="error">{error}</Notice>}
 
       <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-lg ring-1 ring-foreground/8 lg:bottom-4">
-        <ul className="min-w-0 flex-1 space-y-0.5 text-sm text-muted-foreground">
+        <ul className="min-w-0 flex-1 basis-60 space-y-0.5 text-sm text-muted-foreground">
           {problems.length === 0 ? (
             <li className="flex items-center gap-1.5 font-medium text-emerald-700"><CheckCircle2 className="size-4" />Sẵn sàng chốt ca.</li>
           ) : (
@@ -376,7 +376,7 @@ export function ShiftClosing({
               onConfirm: () => void submit(),
             })
           }
-          className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm sm:w-auto font-semibold text-primary-foreground shadow-sm transition-all hover:shadow-lg disabled:opacity-50 disabled:shadow-none"
         >
           <Send className="size-5" />
           {busy ? "Đang lưu…" : "Chốt ca và gửi Admin"}

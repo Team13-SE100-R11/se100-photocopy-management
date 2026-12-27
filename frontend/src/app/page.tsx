@@ -1,6 +1,12 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { Landing } from "@/components/landing/landing";
 
-// Trang đầu là trang đặt in của khách. Nhân viên và Admin vào qua link ở chân trang (/login).
+export const metadata: Metadata = {
+  title: "PrintFlow – Đặt in online, nhận tại quầy",
+  description: "Tải tệp, chọn cách in, biết giá ngay và hẹn giờ nhận tại tiệm.",
+};
+
+// Trang giới thiệu. Người đã đăng nhập được proxy chuyển thẳng về khu vực của mình.
 export default function Home() {
-  redirect("/order");
+  return <Landing />;
 }
