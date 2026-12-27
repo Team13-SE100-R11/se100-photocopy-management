@@ -28,7 +28,7 @@ export default defineConfig({
     },
     {
       name: "guest-and-tracking",
-      testMatch: /guest-and-tracking\.spec\.ts/,
+      testMatch: /(guest-and-tracking|format-assistant)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
