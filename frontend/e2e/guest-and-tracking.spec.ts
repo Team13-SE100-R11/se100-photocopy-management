@@ -142,7 +142,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     await page.goto("/order/tracking");
     await page.locator('input[aria-label="Mã đơn hàng"]').fill(orderCode);
     await page.locator('input[aria-label="Số điện thoại đặt đơn"]').fill("0938445566");
-    await page.getByRole("button", { name: "Tra cứu", exact: true }).click();
+    await page.locator('input[aria-label="Số điện thoại đặt đơn"]').press("Enter");
 
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText("Đặt cọc 20.000đ");
