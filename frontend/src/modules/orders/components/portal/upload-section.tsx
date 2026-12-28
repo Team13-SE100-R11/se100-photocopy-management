@@ -3,6 +3,7 @@
 import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { takeHandedOffFile } from "@/modules/formatting/services";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
@@ -84,7 +85,7 @@ export function UploadSection({
     };
   };
 
-  const accept = async (list: FileList | null) => {
+  const accept = async (list: FileList | File[] | null) => {
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
@@ -128,6 +129,19 @@ export function UploadSection({
       setBusy(null);
     }
   };
+
+  // Tệp do trang trợ lý định dạng gửi sang (#256)
+  const acceptRef = useRef(accept);
+  useEffect(() => {
+    acceptRef.current = accept;
+  });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const file = takeHandedOffFile();
+      if (file) void acceptRef.current([file]);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const addLink = () => {
     const url = link.trim();
