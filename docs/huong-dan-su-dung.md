@@ -6,7 +6,7 @@ Hệ thống có ba khu vực. Đăng nhập xong, mỗi người được đưa
 
 | Người dùng | Khu vực | Việc chính |
 | --- | --- | --- |
-| Khách hàng, khách vãng lai | `/order` | Đặt in, chuyển khoản, theo dõi đơn, gửi yêu cầu hỗ trợ |
+| Khách hàng, khách vãng lai | `/order` | Đặt in, kiểm tra định dạng tệp Word, chuyển khoản, theo dõi đơn, gửi yêu cầu hỗ trợ |
 | Nhân viên | `/staff` | Lập đơn, in, thu tiền, giao hàng, chốt ca |
 | Admin | `/admin` | Mọi việc của nhân viên, thêm báo cáo, kho, giá, chính sách, tài khoản |
 
@@ -36,6 +36,26 @@ Nhân viên xử lý tài khoản ở trang **Khách hàng**, mục "Tài khoả
 Khách có tài khoản xem lại đơn cũ ở **Hồ sơ** và bấm **Đặt lại** để dùng lại cấu hình, sau đó tải lại tệp. Giá tính theo bảng giá hiện tại.
 
 Tệp có tên trùng danh mục cấm sao chép sẽ không gửi được. Tệp trùng danh mục hạn chế vẫn gửi được, nhưng phải chờ nhân viên duyệt.
+
+Tệp PDF được đếm số trang tự động. Tệp Word chưa lưu sẵn số trang, hoặc vừa được AI sửa, thì phải mở bằng Word xem rồi bấm **Xác nhận … trang** trước khi đặt.
+
+### Kiểm tra định dạng tệp Word
+Dùng để xem lề, phông, cỡ chữ, giãn dòng, tiêu đề và số trang của tệp có đúng quy định không. Nhận tệp `.docx` tối đa 5 MB và 300 đoạn.
+
+1. Ở trang **Đặt in**, bấm **Kiểm tra** cạnh tệp Word, hoặc bấm **Kiểm tra định dạng** rồi chọn tệp.
+2. Chọn mẫu Báo cáo môn học, Khóa luận hoặc Văn bản hành chính, rồi sửa tiêu chí theo quy định của trường.
+3. Xem báo cáo: **Cần sửa**, **Nên sửa** và **Tự kiểm tra**. Mỗi mục có cách sửa trong Word. Phần này chạy ngay trên máy, không gửi tệp đi và không cần đăng nhập.
+
+![Màn hình kiểm tra định dạng](hinh/huong-dan/kiem-tra-dinh-dang.jpg)
+
+Khách đã đăng nhập có thể nhờ AI:
+
+- **Nhờ AI đọc:** dán quy định của khoa, AI điền tiêu chí và tìm tiêu đề, chú thích. Chỉ gửi tối đa 120 ký tự đầu mỗi đoạn.
+- **AI sửa:** bỏ tick những mục không muốn sửa, chọn thêm việc như mục lục, bảng, ngắt chương, chính tả, tick đồng ý gửi cả tệp rồi bấm **AI sửa**. Tệp tối đa 3 MB, có thể chờ gần 3 phút.
+
+AI sửa xong thì bấm **Tải bản đã sửa**, mở bằng Word và xem lại danh sách thay đổi. Muốn in bản này thì bấm **Đưa vào đơn in**: bản mới thay tệp cũ, giữ nguyên cách in, và phải xác nhận lại số trang.
+
+Mỗi tài khoản có 5 lượt AI một giờ và 20 lượt một ngày. Không dùng AI cho tài liệu mật, vì nhà cung cấp có thể giữ dữ liệu xử lý tới 30 ngày.
 
 ### Đặt cọc
 Đơn trên 200.000đ cần đặt cọc 50%. Khách đã bỏ đơn từ 2 lần phải trả trước 100%. Quét mã QR để chuyển khoản, giữ đúng nội dung chuyển khoản, sau đó bấm **Tôi đã chuyển khoản**. Mã hết hiệu lực thì bấm **Tạo mã QR mới**. Đơn được in khi nhân viên xác nhận đã nhận cọc.
@@ -152,3 +172,7 @@ Nếu có giao dịch mới trong lúc đang đếm, hệ thống yêu cầu t�
 | Tài liệu đang chờ duyệt bản quyền | Duyệt ở mục Bản quyền & Khiếu nại |
 | Vừa có giao dịch mới trong ca | Tải lại trang Chốt ca và đếm lại |
 | Còn chênh lệch chưa xử lý | Xử lý hết các dòng "Cần xử lý" rồi chốt kỳ |
+| Số trang có thể đã đổi sau khi định dạng | Mở tệp bằng Word xem số trang rồi bấm Xác nhận |
+| Tài liệu dài hơn 300 đoạn | Chia nhỏ tệp để kiểm tra, hoặc đặt in luôn không cần kiểm tra |
+| AI chưa sửa được tệp này | Tệp gốc vẫn giữ nguyên. Thử lại với ít mục hơn, hoặc tự sửa theo báo cáo |
+| Bạn đã nhờ AI 5 lần trong một giờ | Chờ rồi thử lại; phần báo cáo vẫn dùng được |

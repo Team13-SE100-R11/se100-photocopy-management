@@ -47,6 +47,8 @@ Sao chép `frontend/.env.example` thành `frontend/.env.local`. Mặc định `N
 | `AUTH_SECRET` | Khóa ký phiên, tối thiểu 32 ký tự |
 | `NEXT_PUBLIC_USE_MOCK=false` | Tắt dữ liệu giả; chỉ bật sau khi dịch vụ live tương ứng đã sẵn sàng |
 | `NEXT_PUBLIC_LIVE_MODULES` | Danh sách phân hệ live cách nhau bằng dấu phẩy; ví dụ `accounts,delivery` |
+| `AI_FORMAT_ENABLED=true`, `AI_API_KEY` | Bật phần AI của trang Kiểm tra định dạng. Khóa chỉ dùng phía server, không đặt vào biến `NEXT_PUBLIC_*` và không commit |
+| `AI_MODEL` | Model AI, để trống thì dùng `claude-haiku-5-5` |
 | `CRON_SECRET` | Bearer secret cho `POST /api/cron/delivery`, tối thiểu 32 ký tự |
 
 Đăng ký chỉ cần điền đủ thông tin, không có mã OTP. Số điện thoại đã có hồ sơ tại tiệm sẽ không tự đăng ký được. Chạy `npm run dev` khi chưa cấu hình Supabase thì tự vào sẵn tài khoản mẫu, không cần đăng nhập.

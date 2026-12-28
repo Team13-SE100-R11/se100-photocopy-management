@@ -22,7 +22,7 @@ Phân hệ khác chỉ được import qua `index.ts` của `services/` hoặc `
 | `delivery`    | Giao nhận, thông báo                      |
 | `inventory`   | Vật tư, nhập kho                          |
 | `reports`     | Chính sách, bản quyền, báo cáo            |
-| `formatting`  | Trợ lý AI định dạng tệp Word (bản phát triển) |
+| `formatting`  | Kiểm tra định dạng tệp Word, nhờ AI đọc và sửa |
 
 Code dùng chung giữa các phân hệ: `src/components/ui` (shadcn/ui), `src/lib`.
 

@@ -13,6 +13,7 @@
 
 /order                    Khu vực khách hàng (mở cho khách vãng lai)
 ├─ /order                 Đặt in & báo giá tức thì
+├─ /order/format          Kiểm tra định dạng tệp Word, nhờ AI sửa (mở từ trang Đặt in)
 ├─ /order/tracking        Theo dõi đơn (mã đơn + số điện thoại)
 ├─ /order/pricing         Bảng giá dịch vụ
 ├─ /order/account         Hồ sơ khách hàng

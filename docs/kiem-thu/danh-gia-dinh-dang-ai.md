@@ -8,6 +8,8 @@
 - **Môi trường kiểm thử:** Node.js `v24.15.0`, Vitest `3.2.7`, Microsoft Word `16.0` (COM Automation, `OpenAndRepair=false`)
 - **Mô hình AI (Đợt 2):** *Chờ cấu hình `AI_MODEL` (mặc định `claude-haiku-5-5`)*
 
+> Báo cáo này đánh giá trợ lý định dạng bản đầu. Từ #271, trang `/order/format` đã đổi thành **Kiểm tra định dạng** và AI sửa tệp trong sandbox; phần đó chưa nằm trong báo cáo này.
+
 ---
 
 ## 1. Tóm tắt kết quả Đợt 1
