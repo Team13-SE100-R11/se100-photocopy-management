@@ -5,7 +5,7 @@ import { claimFormatRequest, finishFormatRequest } from "@/modules/formatting/re
 import { runFormatAgent } from "@/modules/formatting/services/agent";
 import { aiConfig, createModelClient } from "@/modules/formatting/services/agent-client";
 import { PLAN_LIMITS, parsePlanRequest } from "@/modules/formatting/services/plan-request";
-import { presetPlan } from "@/modules/formatting/services/presets";
+import { planWithoutAi } from "@/modules/formatting/services/guess-styles";
 
 /** Dài hơn hạn 60 giây của vòng lặp AI để còn kịp trả lời khách */
 export const maxDuration = 90;
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   if (typeof input === "string") return json({ error: input }, 400);
 
   // Chạy ở máy khi chưa có key: trả kế hoạch lấy từ mẫu để làm giao diện
-  if (!config) return json({ ...presetPlan(input.preset), source: "preset" });
+  if (!config) return json({ ...planWithoutAi(input.preset, input.outline), source: "preset" });
 
   // Đăng nhập mẫu ở máy không có tài khoản trong database nên không đếm lượt
   let claimId: string | null = null;
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
 
   // Không ghi nội dung tài liệu vào log, chỉ ghi mã lỗi và số liệu
   console.error("[format/plan]", result.reason, result.status ?? "", JSON.stringify(result.usage));
-  const fallback = presetPlan(input.preset);
+  const fallback = planWithoutAi(input.preset, input.outline);
   return json({
     ...fallback,
     summary: `Trợ lý AI chưa trả lời được. Dưới đây là đề xuất lấy từ mẫu ${input.preset.name.toLowerCase()}, chưa xét yêu cầu thêm của bạn.`,

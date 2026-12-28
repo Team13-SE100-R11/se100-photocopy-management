@@ -1,10 +1,11 @@
 import { isLive } from "@/lib/mock-config";
 import type { DocOutline, FormatPlan } from "../types";
 import { FormatError } from "./docx-file";
-import { getPreset, presetPlan, type PresetId } from "./presets";
+import { planWithoutAi } from "./guess-styles";
+import { getPreset, type PresetId } from "./presets";
 
 export { checkDocxFile, FormatError, MAX_DOCX_MB } from "./docx-file";
-export { readDocx } from "./docx-read";
+export { readDocx, readLayout } from "./docx-read";
 export { applyOps } from "./docx-apply";
 
 export const SAMPLE_PLAN = !isLive("formatting");
@@ -13,15 +14,7 @@ export async function requestPlan(input: { outline: DocOutline; presetId: Preset
   const preset = getPreset(input.presetId);
   if (!preset) throw new FormatError("Mẫu định dạng không tồn tại.", "invalid");
 
-  if (SAMPLE_PLAN) {
-    const plan = presetPlan(preset);
-    const first = input.outline.paragraphs.find(p => !p.inTable && !/^TOC/i.test(p.style) && p.text.trim());
-    if (first) plan.ops.splice(2, 0, {
-      op: { type: "setStyle", paragraphIds: [first.id], style: "heading1" },
-      reason: "Đoạn mở đầu chương đang dùng kiểu chữ thường, đặt thành tiêu đề để làm được mục lục.",
-    });
-    return plan;
-  }
+  if (SAMPLE_PLAN) return planWithoutAi(preset, input.outline);
 
   const res = await fetch("/api/format/plan", {
     method: "POST",

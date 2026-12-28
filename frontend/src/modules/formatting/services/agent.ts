@@ -25,6 +25,7 @@ Quy tắc:
 - Khổ giấy, chữ và số trang lấy đúng số đo của mẫu, trừ khi khách ghi yêu cầu khác.
 - Tiêu đề chương hoặc phần lớn là heading1, mục là heading2, tiểu mục là heading3. "Hình 1", "Bảng 2" là caption.
 - styles chỉ liệt kê đoạn cần đổi kiểu. Chỉ dùng style "body" cho đoạn thường đang bị đặt nhầm thành tiêu đề. Đừng liệt kê các đoạn văn thường khác.
+- Chữ trên trang bìa (tên trường, khoa, tên đề tài, giảng viên, sinh viên, địa điểm, năm) không phải tiêu đề, bỏ qua.
 - Bỏ qua dòng mục lục, đoạn trống và đoạn trong bảng. Không chắc thì bỏ qua.
 - reason và summary viết tiếng Việt, ngắn, dễ hiểu với khách, không nhắc mã đoạn hay tên công cụ.
 - summary dài 1 đến 3 câu, chỉ nói về các thay đổi trong đề xuất. Không nhắc số thứ tự đoạn.

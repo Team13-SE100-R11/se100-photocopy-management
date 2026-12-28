@@ -22,7 +22,9 @@ import {
   requestPlan,
   SAMPLE_PLAN,
   takeAssistantFile,
+  readLayout,
   type FormatPreset,
+  type Layout,
   type PresetId,
 } from "../services";
 import type { DocOutline, FormatOp, FormatPlan } from "../types";
@@ -41,7 +43,9 @@ const SAMPLE_TEXT = [
 const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary/10 px-4 text-sm font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50";
 
-type Proposal = { outline: DocOutline; plan: FormatPlan };
+const SAMPLE_STYLES = new Map([[0, "heading1"], [2, "heading2"]]);
+
+type Proposal = { outline: DocOutline; plan: FormatPlan; layout: Map<number, Layout> };
 
 function Notice({ icon: Icon, title, text, children }: { icon: typeof PowerOff; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -134,11 +138,11 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
     const current = run.current;
     setBusy("plan");
     try {
-      const outline = await readDocx(file);
+      const [outline, layout] = await Promise.all([readDocx(file), readLayout(file)]);
       if (current !== run.current) return;
       const plan = await requestPlan({ outline, presetId, note: note.trim() });
       if (current !== run.current) return;
-      setProposal({ outline, plan });
+      setProposal({ outline, plan, layout });
       setPicked(new Set(plan.ops.map((_, i) => i)));
       setView("after");
     } catch (e) {
@@ -199,7 +203,7 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
   const pageOp = chosen.find((o) => o.type === "setPage");
   const bodyOp = chosen.find((o) => o.type === "setBody");
   const numberOp = chosen.find((o) => o.type === "pageNumber");
-  const headingIds = chosen.flatMap((o) => (o.type === "setStyle" && o.style.startsWith("heading") ? o.paragraphIds : []));
+  const styleOf = new Map(chosen.flatMap((o) => (o.type === "setStyle" ? o.paragraphIds.map((id) => [id, o.style] as const) : [])));
   const after = proposal && {
     ...proposal.outline.page,
     ...(pageOp && {
@@ -408,9 +412,9 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
             <>
               <Segment label="Trước hoặc sau" value={view} onChange={setView} options={[{ value: "before", label: "Trước" }, { value: "after", label: "Sau" }]} />
               {view === "before" ? (
-                <PagePreview page={proposal.outline.page} headingIds={[]} paragraphs={proposal.outline.paragraphs} />
+                <PagePreview page={proposal.outline.page} layout={proposal.layout} paragraphs={proposal.outline.paragraphs} />
               ) : (
-                <PagePreview page={after} body={bodyOp} headingIds={headingIds} pageNumber={numberOp?.position} paragraphs={proposal.outline.paragraphs} />
+                <PagePreview page={after} body={bodyOp} styleOf={styleOf} layout={proposal.layout} pageNumber={numberOp?.position} paragraphs={proposal.outline.paragraphs} />
               )}
               <p className="text-xs text-muted-foreground">Lề {describeMargins((view === "before" ? proposal.outline.page : after).marginsCm)}</p>
               {output ? (
@@ -433,7 +437,7 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
             <PagePreview
               page={{ widthCm: 21, heightCm: 29.7, marginsCm: preset.page.marginsCm }}
               body={preset.body}
-              headingIds={[0, 2]}
+              styleOf={SAMPLE_STYLES}
               pageNumber={preset.pageNumber.position}
               paragraphs={SAMPLE_TEXT}
             />

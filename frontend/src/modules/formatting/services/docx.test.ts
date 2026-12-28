@@ -85,6 +85,12 @@ describe("DOCX", () => {
     expect(attr(all(doc, "pgMar")[1], "gutter")).toBe("12");
   });
 
+  it("setPage giữ trang ngang xen giữa các trang dọc", async () => {
+    const input = await fixture('<w:p><w:pPr><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/></w:sectPr></w:pPr></w:p>');
+    const doc = await documentOf(await applyOps(input, [{ ...page, paper: "A4", orientation: "portrait" }]));
+    expect(all(doc, "pgSz").map(s => [attr(s, "orient"), attr(s, "w")])).toEqual([["landscape", "16838"], ["portrait", "11906"]]);
+  });
+
   it("setBody dùng đúng đơn vị Word và giữ chữ đậm", async () => {
     const p = all(await documentOf(await applyOps(await fixture(), [body])), "p")[1];
     expect(attr(all(p, "rFonts")[0], "ascii")).toBe(body.font);
@@ -100,7 +106,10 @@ describe("DOCX", () => {
     const file = await applyOps(await fixture(), [body, heading]);
     const doc = await documentOf(file);
     expect(all(doc, "pStyle").map(el => attr(el))).toEqual(["Heading1"]);
-    expect(all(all(doc, "p")[0], "rFonts")).toHaveLength(0);
+    const title = all(doc, "p")[0];
+    expect(attr(all(title, "rFonts")[0], "ascii")).toBe(body.font);
+    expect(attr(all(title, "sz")[0])).toBe("32");
+    expect(attr(all(title, "ind")[0], "firstLine")).toBe("0");
     const styles = await xml(await unpack(file), "word/styles.xml", "styles");
     expect(attr(all(styles, "outlineLvl")[0])).toBe("0");
   });
@@ -115,6 +124,16 @@ describe("DOCX", () => {
     const footer = await xml(zip, "word/footer1.xml", "ftr");
     expect(all(footer, "fldSimple").map(f => attr(f, "instr")?.trim())).toEqual(["PAGE"]);
     expect(attr(all(footer, "jc")[0])).toBe("right");
+  });
+
+  it("đầu trang đã có số trang thì không đánh số lần nữa", async () => {
+    const zip = await unpack(await fixture("<w:p/>"));
+    const path = "word/document.xml";
+    zip.file(path, (await zip.file(path)!.async("string")).replace("<w:pgMar", '<w:headerReference w:type="default" r:id="h"/><w:pgMar'));
+    zip.file("word/_rels/document.xml.rels", `<Relationships xmlns="${REL}"><Relationship Id="h" Type="${R}/header" Target="header1.xml"/></Relationships>`);
+    zip.file("word/header1.xml", `<w:hdr xmlns:w="${W}"><w:p><w:fldSimple w:instr=" PAGE "/></w:p></w:hdr>`);
+    const output = await applyOps(await zip.generateAsync({ type: "blob" }), [number]);
+    expect(all(await documentOf(output), "footerReference")).toHaveLength(0);
   });
 
   it("giữ chân trang có sẵn", async () => {
@@ -188,9 +207,33 @@ describe("DOCX", () => {
     const before = await documentOf(input);
     const after = await documentOf(output);
     expect(all(after, "t").map(t => t.textContent)).toEqual(all(before, "t").map(t => t.textContent));
-    expect(all(after, "p").slice(2).map(p => p.outerHTML)).toEqual(all(before, "p").slice(2).map(p => p.outerHTML));
+    // Ô bảng chỉ đổi phông, các đoạn hình, công thức, mục lục giữ nguyên hoàn toàn
+    expect(all(all(after, "tbl")[0], "sz")).toHaveLength(0);
+    expect(all(after, "p").slice(3).map(p => p.outerHTML)).toEqual(all(before, "p").slice(3).map(p => p.outerHTML));
     for (const path of ["word/media/1.png", "word/footnotes.xml"])
       expect(await (await unpack(output)).file(path)!.async("uint8array")).toEqual(await (await unpack(input)).file(path)!.async("uint8array"));
+  });
+
+  it("giữ bìa, dòng căn giữa, căn phải và cỡ chữ bìa", async () => {
+    const line = (jc: string, size: number, t: string) => `<w:p><w:pPr><w:jc w:val="${jc}"/></w:pPr><w:r><w:rPr><w:sz w:val="${size}"/></w:rPr><w:t>${t}</w:t></w:r></w:p>`;
+    const input = await fixture(`${line("center", 40, "ĐỒ ÁN MÔN HỌC")}${line("center", 28, "Nhóm 1")}
+      <w:p><w:r><w:br w:type="page"/></w:r></w:p>${line("both", 22, text)}${line("right", 22, "Người viết")}`);
+    const rows = all(await documentOf(await applyOps(input, [body])), "p");
+    expect(rows.map(p => attr(all(p, "jc")[0]) ?? null)).toEqual(["center", "center", null, "both", "right"]);
+    expect([0, 1, 3, 4].map(i => attr(all(rows[i], "sz")[0]))).toEqual(["40", "28", "26", "26"]);
+    expect(all(rows[0], "ind")).toHaveLength(0);
+    expect(all(rows[4], "ind")).toHaveLength(0);
+    expect([0, 3, 4].every(i => attr(all(rows[i], "rFonts")[0], "ascii") === body.font)).toBe(true);
+  });
+
+  it("nhận kiểu tiêu đề của Word tiếng Việt theo tên", async () => {
+    const zip = await unpack(await fixture('<w:p><w:pPr><w:pStyle w:val="u1"/></w:pPr><w:r><w:t>Mở đầu</w:t></w:r></w:p><w:p><w:r><w:t>Chương 2</w:t></w:r></w:p>'));
+    zip.file("word/styles.xml", `<w:styles xmlns:w="${W}"><w:style w:type="paragraph" w:styleId="u1"><w:name w:val="heading 1"/></w:style></w:styles>`);
+    zip.file("word/_rels/document.xml.rels", `<Relationships xmlns="${REL}"><Relationship Id="s" Type="${R}/styles" Target="styles.xml"/></Relationships>`);
+    const file = await zip.generateAsync({ type: "blob" });
+    const doc = await documentOf(await applyOps(file, [body, { ...heading, paragraphIds: [2] }]));
+    expect(all(doc, "pStyle").map(el => attr(el))).toEqual(["u1", "u1"]);
+    expect(all(doc, "sz").map(el => attr(el))).toEqual(["32", "32"]);
   });
 
   it("từ chối XML lỗi, tệp mã hóa và tệp lớn ở cả hai đầu vào", async () => {
