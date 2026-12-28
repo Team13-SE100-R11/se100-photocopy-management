@@ -3,7 +3,7 @@ import type { ColorMode, Sides } from "./index";
 export type PortalSize = "A4" | "A3" | "A2" | "A1" | "A0" | "Decal" | "Photo";
 export type PortalPaper = "ford80" | "couche150" | "couche300";
 export type PortalFinishId = "spiral" | "glue" | "laminate" | "plastic" | "fold" | "trim";
-export type DeliverySlot = "today" | "tomorrow";
+export type DeliverySlot = "today" | "later";
 
 export interface PortalConfig {
   size: PortalSize;
@@ -57,8 +57,6 @@ export interface PortalQuote {
   printLines: PortalQuoteLine[];
   finishLines: PortalQuoteLine[];
   subtotal: number;
-  /** Phần cộng thêm do làm tròn tổng tiền lên 1.000đ */
-  rounding: number;
   redeemablePoints: number;
   pointsUsed: number;
   pointsDiscount: number;

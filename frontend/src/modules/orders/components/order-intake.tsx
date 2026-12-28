@@ -20,6 +20,7 @@ import {
   countRange,
   defaultConfig,
   formatPickupEta,
+  resolvePickupDate,
   mergeImagesToPdf,
   nowStamp,
 } from "../services";
@@ -43,6 +44,7 @@ const initial = () => ({
   selectedId: null as string | null,
   deposit: 0,
   pickupSlot: "today" as DeliverySlot,
+  pickedDate: null as string | null,
   pickupTime: "16:00",
   note: "",
   agreed: false,
@@ -66,7 +68,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
   const fileSeqRef = useRef(0);
   const manualPageIdsRef = useRef<Set<string>>(new Set());
 
-  const { customer, files, selectedId, deposit, pickupSlot, pickupTime, note, agreed } = state;
+  const { customer, files, selectedId, deposit, pickupSlot, pickedDate, pickupTime, note, agreed } = state;
 
   useEffect(() => {
     const tick = () => setNowHour(readHour());
@@ -85,7 +87,8 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
   }, []);
 
   const todayFull = PICKUP_TIMES.every((t) => timeValue(t) < nowHour + 1);
-  const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : pickupSlot;
+  const effectiveSlot: DeliverySlot = todayFull ? "later" : pickupSlot;
+  const { date: pickupDate, min: minDate, max: maxDate } = resolvePickupDate(effectiveSlot, pickedDate);
   const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
   const effectiveTime = pastTimes.includes(pickupTime)
     ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime)
@@ -403,6 +406,11 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
           onDepositChange={(v) => patch({ deposit: Math.max(0, v) })}
           pickupSlot={effectiveSlot}
           onPickupSlotChange={(s) => patch({ pickupSlot: s })}
+          pickupDate={pickedDate ?? pickupDate}
+          minDate={minDate}
+          maxDate={maxDate}
+          onPickupDateChange={(d) => patch({ pickedDate: d })}
+          onPickupDateBlur={() => { if (pickedDate !== pickupDate) patch({ pickedDate: null }); }}
           pickupTime={effectiveTime}
           onPickupTimeChange={(t) => patch({ pickupTime: t })}
           disabledTimes={pastTimes}
@@ -421,7 +429,6 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
               ]),
               summary: [
                 ["Tạm tính", formatVnd(quote.subtotal)],
-                ...(quote.rounding > 0 ? [["Làm tròn lên 1.000đ", formatVnd(quote.rounding)] as [string, string]] : []),
                 ["Đã thu trước", formatVnd(paidDeposit)],
               ],
               total: { label: "Tổng tiền", value: formatVnd(quote.total) },
@@ -437,7 +444,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
             setErrorMsg(null);
             const n = new Date();
             const t = nowStamp(n);
-            const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime, n);
+            const dueAt = buildPickupDueAt(pickupDate, effectiveTime);
             const finishingCatalog = orderRepository.listFinishings();
 
             if (isLive("orders")) {
@@ -575,9 +582,9 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
                 ? { deposit: paidDeposit, depositState: "confirmed" as const, depositAt: t }
                 : {}),
               step: 2,
-              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              eta: formatPickupEta(pickupDate, effectiveTime),
               dueAt,
-              pickupSlot: effectiveSlot,
+              pickupDate,
               pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [t, t, t],

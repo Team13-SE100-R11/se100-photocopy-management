@@ -126,12 +126,10 @@ export function computeQuote(
   const redeemablePoints = maxRedeemable(loyalty.points, subtotal);
   const pointsUsed = loyalty.usePoints ? redeemablePoints : 0;
   const pointsDiscount = pointsToVnd(pointsUsed);
-  // Làm tròn tới 1.000đ như trang đặt in của khách
-  const total = Math.ceil((subtotal - pointsDiscount) / 1000) * 1000;
+  const total = subtotal - pointsDiscount;
   return {
     lines,
     subtotal,
-    rounding: total - (subtotal - pointsDiscount),
     redeemablePoints,
     pointsUsed,
     pointsDiscount,

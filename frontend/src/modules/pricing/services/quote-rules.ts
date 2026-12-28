@@ -44,12 +44,10 @@ export function needsPrepay(
   return customer?.is_prepay_required === true || (policy.noShowPrepay > 0 && (customer?.no_show_count ?? 0) >= policy.noShowPrepay);
 }
 
-const roundUp1000 = (v: number) => Math.ceil(v / 1000) * 1000;
-
 /**
  * Số tiền phải trả trước khi in:
  * - khách bị gắn cờ trả trước (bỏ đơn từ 2 lần): 100% tổng tiền, bất kể giá trị đơn;
- * - đơn trên ngưỡng của chính sách (mặc định 200.000đ): cọc theo tỷ lệ (mặc định 50%, làm tròn lên 1.000đ);
+ * - đơn trên ngưỡng của chính sách (mặc định 200.000đ): cọc theo tỷ lệ (mặc định 50%, tính đến đồng);
  * - còn lại: 0.
  */
 export function computeDeposit(input: { total: number; prepayRequired: boolean; policy?: DepositPolicy }): number {
@@ -57,5 +55,5 @@ export function computeDeposit(input: { total: number; prepayRequired: boolean; 
   if (total <= 0) return 0;
   if (prepayRequired) return total;
   if (total <= policy.threshold) return 0;
-  return Math.min(total, roundUp1000((total * policy.pct) / 100));
+  return Math.min(total, Math.round((total * policy.pct) / 100));
 }

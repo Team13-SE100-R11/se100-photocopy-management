@@ -362,7 +362,7 @@ export function priceOrder(
 ) {
   const pricedFiles = files.map((f) => priceOrderFile(prices, f));
   const subtotal = pricedFiles.reduce((sum, f) => sum + f.lineTotal, 0);
-  const totalAmount = subtotal > 0 ? Math.ceil(subtotal / 1000) * 1000 : 0;
+  const totalAmount = Math.max(0, subtotal);
   const depositRequired = computeDeposit({
     total: totalAmount,
     prepayRequired: opts.prepayRequired === true,

@@ -1,4 +1,6 @@
 // Dữ liệu mẫu cho trang theo dõi đơn của khách – thay bằng repository khi nối Supabase.
+import { normalizeVietnamesePhone } from "@/lib/phone";
+
 /** Các chặng của đơn, rút gọn từ chuỗi trạng thái đơn trong báo cáo */
 export const trackingSteps = [
   "Chờ kiểm tra",
@@ -60,7 +62,8 @@ export interface TrackedOrder {
   /** Mốc giờ hẹn lấy chuẩn ISO 8601 (+07:00), ánh xạ cột print_orders.due_at (#173) */
   dueAt?: string;
   /** Lựa chọn ngày và giờ hẹn lấy */
-  pickupSlot?: "today" | "tomorrow";
+  /** Ngày hẹn lấy, YYYY-MM-DD */
+  pickupDate?: string;
   pickupTime?: string;
   receive: string;
   /** Số tiền đặt cọc và tình trạng chuyển khoản */
@@ -126,23 +129,36 @@ export const trackedOrders: TrackedOrder[] = [
   { code: "DH-250524-015", ownerId: "guest", phone: "0977 888 999", title: "Hồ sơ xin việc (3 bộ)", step: 2, eta: "Hôm nay 16:00", receive: POINT, times: ["24/05 10:05", "24/05 10:20", "24/05 10:25"] },
 ];
 
-/** Chuỗi hiển thị giờ hẹn lấy hàng (#173) */
-export const formatPickupEta = (slot: "today" | "tomorrow", time: string) =>
-  `${slot === "today" ? "Hôm nay" : "Ngày mai"} lúc ${time}`;
+/** Khách hẹn lấy xa nhất bao nhiêu ngày kể từ hôm nay */
+export const PICKUP_MAX_DAYS = 30;
 
-/** Sinh mốc thời gian ISO 8601 theo giờ Việt Nam (+07:00) cho print_orders.due_at (#173) */
-export function buildPickupDueAt(
-  slot: "today" | "tomorrow",
-  time: string,
-  now = new Date(),
-): string {
-  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (slot === "tomorrow" ? 1 : 0));
-  const [hh = "16", mm = "00"] = time.split(":");
-  const datePart = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}`;
-  return `${datePart}T${hh.padStart(2, "0")}:${mm.padStart(2, "0")}:00+07:00`;
+const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const daysAfter = (now: Date, days: number) => dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
+
+/** Ngày hẹn lấy dạng YYYY-MM-DD; ngày khách chọn mà trống hoặc ngoài khoảng cho phép thì lấy ngày mai. */
+export function resolvePickupDate(slot: "today" | "later", picked: string | null, now = new Date()) {
+  const min = daysAfter(now, 1);
+  const max = daysAfter(now, PICKUP_MAX_DAYS);
+  if (slot === "today") return { date: daysAfter(now, 0), min, max };
+  const valid = picked !== null && /^\d{4}-\d{2}-\d{2}$/.test(picked) && picked >= min && picked <= max;
+  return { date: valid ? picked : min, min, max };
 }
 
-/** Chỉ giữ chữ số để so sánh số điện thoại */
-export const normalizePhone = (s: string) => s.replace(/\D/g, "");
+/** Chuỗi hiển thị giờ hẹn lấy hàng (#173) */
+export function formatPickupEta(date: string, time: string, now = new Date()): string {
+  if (date === daysAfter(now, 0)) return `Hôm nay lúc ${time}`;
+  if (date === daysAfter(now, 1)) return `Ngày mai lúc ${time}`;
+  const [, month, day] = date.split("-");
+  return `Ngày ${day}/${month} lúc ${time}`;
+}
+
+/** Sinh mốc thời gian ISO 8601 theo giờ Việt Nam (+07:00) cho print_orders.due_at (#173) */
+export function buildPickupDueAt(date: string, time: string): string {
+  const [hh = "16", mm = "00"] = time.split(":");
+  return `${date}T${hh.padStart(2, "0")}:${mm.padStart(2, "0")}:00+07:00`;
+}
+
+/** Đưa số điện thoại về một dạng để so sánh: +84, 84 và 0 là một */
+export const normalizePhone = (s: string) => normalizeVietnamesePhone(s) ?? s.replace(/\D/g, "");
 
 export const normalizeOrderCode = (s: string) => s.trim().toUpperCase().replace(/^#/, "").replace(/\s+/g, "");

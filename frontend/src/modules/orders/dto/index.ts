@@ -62,8 +62,6 @@ export interface QuoteLine {
 export interface Quote {
   lines: QuoteLine[];
   subtotal: number;
-  /** Phần cộng thêm do làm tròn tổng tiền lên 1.000đ */
-  rounding: number;
   /** Số điểm tối đa có thể dùng cho đơn này (0 nếu chưa đủ điều kiện) */
   redeemablePoints: number;
   pointsUsed: number;

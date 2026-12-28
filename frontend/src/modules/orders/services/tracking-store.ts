@@ -213,3 +213,26 @@ export function createReprintOrder(source: TrackedOrder, reason: string, defectQ
   saveOrder(order);
   return order;
 }
+
+// ---- Đơn thật đã đặt trên trình duyệt này ----
+const DEVICE_KEY = "printflow.device-orders";
+export type DeviceOrder = { code: string; phone: string };
+
+/** Chỉ giữ mã đơn và số điện thoại; nội dung đơn luôn lấy lại từ máy chủ. */
+export function getDeviceOrders(): DeviceOrder[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? "[]") as DeviceOrder[];
+    return Array.isArray(list) ? list.filter((o) => typeof o?.code === "string" && typeof o?.phone === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberDeviceOrder(code: string, phone: string) {
+  try {
+    const list = [{ code, phone }, ...getDeviceOrders().filter((o) => o.code !== code)];
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(list.slice(0, 8)));
+  } catch {
+    /* bộ nhớ trình duyệt bị chặn: khách vẫn tra cứu được bằng mã đơn */
+  }
+}

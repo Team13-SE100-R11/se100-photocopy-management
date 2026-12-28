@@ -18,6 +18,7 @@ import {
   buildPickupDueAt,
   computePortalQuote,
   formatPickupEta,
+  resolvePickupDate,
   nowStamp,
 } from "../../services";
 import { countRange } from "../../services/page-count";
@@ -25,6 +26,7 @@ import { applyReorder, takeReorder, type ReorderPreset } from "../../services/re
 import { uploadPrintFile } from "../../services/upload-client";
 import { BuyerSection } from "./buyer-section";
 import { DeliverySection, PICKUP_TIMES, timeValue } from "./delivery-section";
+import { rememberDeviceOrder } from "../../services/tracking-store";
 import { DepositDialog, type DepositRequest } from "./deposit-dialog";
 import { QuotePanel } from "./quote-panel";
 import { ReorderBanner } from "./reorder-banner";
@@ -60,6 +62,7 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
   const [activeId, setActiveId] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [slot, setSlot] = useState<DeliverySlot>("today");
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
   const [pickupTime, setPickupTime] = useState("16:00");
   // Giờ hiện tại chỉ đọc ở trình duyệt để không lệch giữa server và client
   const [nowHour, setNowHour] = useState(0);
@@ -75,7 +78,8 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
   }, []);
   // Hôm nay chỉ nhận giờ hẹn cách hiện tại ít nhất 1 tiếng
   const todayFull = PICKUP_TIMES.every((t) => timeValue(t) < nowHour + 1);
-  const effectiveSlot: DeliverySlot = todayFull ? "tomorrow" : slot;
+  const effectiveSlot: DeliverySlot = todayFull ? "later" : slot;
+  const { date: pickupDate, min: minDate, max: maxDate } = resolvePickupDate(effectiveSlot, pickedDate);
   const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
   const effectiveTime = pastTimes.includes(pickupTime) ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime) : pickupTime;
   const [note, setNote] = useState("");
@@ -197,7 +201,7 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
           />
           <UploadSection state={stepState(1)} files={files} onChange={updateFiles} onAdded={setActiveId} assistant={assistant} />
           <SpecSection state={stepState(2)} prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
-          <DeliverySection state={stepState(3)} slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
+          <DeliverySection state={stepState(3)} slot={effectiveSlot} onSlot={setSlot} date={pickedDate ?? pickupDate} minDate={minDate} maxDate={maxDate} onDate={setPickedDate} onDateBlur={() => { if (pickedDate !== pickupDate) setPickedDate(null); }} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
             {forbidden && (
               <p role="alert" className="text-sm font-medium text-red-700">
@@ -241,7 +245,6 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
               })),
               summary: [
                 ["Tạm tính", formatVnd(quote.subtotal)],
-                ...(quote.rounding > 0 ? [["Làm tròn lên 1.000đ", formatVnd(quote.rounding)] as [string, string]] : []),
               ],
               total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: quote.deposit
@@ -258,7 +261,7 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
             setErrorMsg(null);
             if (hold.checkExpired()) return;
             const needDeposit = quote.deposit > 0;
-            const dueAt = buildPickupDueAt(effectiveSlot, effectiveTime);
+            const dueAt = buildPickupDueAt(pickupDate, effectiveTime);
             const live = isLive("orders");
 
             if (live) {
@@ -356,6 +359,7 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
                 }
 
                 const serverCode = body.order.order_code;
+                rememberDeviceOrder(serverCode, buyer.phone ?? "");
                 const parsedDeposit = Number(body.order.deposit_required);
                 const serverDeposit =
                   body.order.deposit_required !== undefined && Number.isFinite(parsedDeposit)
@@ -414,9 +418,9 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
               ...(needReview.length ? { copyright: "review" as const } : {}),
               step: 0,
               total: quote.total,
-              eta: formatPickupEta(effectiveSlot, effectiveTime),
+              eta: formatPickupEta(pickupDate, effectiveTime),
               dueAt,
-              pickupSlot: effectiveSlot,
+              pickupDate,
               pickupTime: effectiveTime,
               receive: "Nhận tại quầy Chi nhánh Trung tâm",
               times: [nowStamp()],

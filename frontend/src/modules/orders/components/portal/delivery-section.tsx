@@ -18,6 +18,11 @@ export const timeValue = (t: string) => Number(t.slice(0, 2)) + Number(t.slice(3
 export function DeliverySection({
   slot,
   onSlot,
+  date,
+  minDate,
+  maxDate,
+  onDate,
+  onDateBlur,
   time,
   onTime,
   disabledTimes = [],
@@ -29,6 +34,13 @@ export function DeliverySection({
   state: StepState;
   slot: DeliverySlot;
   onSlot: (s: DeliverySlot) => void;
+  /** Ngày đang chọn (YYYY-MM-DD) khi hẹn ngày khác */
+  date: string;
+  minDate: string;
+  maxDate: string;
+  onDate: (d: string) => void;
+  /** Đưa ô ngày về giá trị hợp lệ sau khi khách gõ xong */
+  onDateBlur: () => void;
   /** Giờ hẹn lấy, ví dụ "16:00" */
   time: string;
   onTime: (t: string) => void;
@@ -73,10 +85,27 @@ export function DeliverySection({
           onChange={onSlot}
           options={[
             ...(todayClosed ? [] : [{ value: "today" as const, label: "Trong hôm nay", icon: <Zap className="size-4" /> }]),
-            { value: "tomorrow", label: "Hẹn ngày mai" },
+            { value: "later", label: "Hẹn ngày khác" },
           ]}
         />
-        <label htmlFor="pickup-time" className="mt-3 mb-1.5 block text-sm font-medium">Giờ hẹn lấy</label>
+        <div className="mt-3 flex flex-wrap gap-4">
+        {slot === "later" && (
+          <div>
+            <label htmlFor="pickup-date" className="mb-1.5 block text-sm font-medium">Ngày hẹn lấy</label>
+            <input
+              id="pickup-date"
+              type="date"
+              value={date}
+              min={minDate}
+              max={maxDate}
+              onChange={(e) => onDate(e.target.value)}
+              onBlur={onDateBlur}
+              className="h-10 w-44 rounded-lg bg-primary/5 px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        )}
+        <div>
+        <label htmlFor="pickup-time" className="mb-1.5 block text-sm font-medium">Giờ hẹn lấy</label>
         <select
           id="pickup-time"
           value={time}
@@ -87,6 +116,8 @@ export function DeliverySection({
             <option key={t} value={t}>{t}</option>
           ))}
         </select>
+        </div>
+        </div>
       </div>
 
       <div className="mt-5">

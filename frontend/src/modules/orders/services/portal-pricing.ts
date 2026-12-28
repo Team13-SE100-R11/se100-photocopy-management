@@ -144,8 +144,7 @@ export function computePortalQuote(
   // Công thức thuế: VAT tính trên (tạm tính − giảm giá từ điểm), cộng thêm vào tổng.
   const taxable = subtotal - pointsDiscount;
   const vat = Math.round((taxable * PORTAL_VAT_PCT) / 100);
-  // Làm tròn lên 1.000đ để thu tiền mặt không phải thối tiền lẻ
-  const total = Math.ceil((taxable + vat) / 1000) * 1000;
+  const total = taxable + vat;
   const prepayAll = needsPrepay({ no_show_count: opts.noShowCount }, policy);
   const deposit = computeDeposit({ total, prepayRequired: prepayAll, policy });
 
@@ -153,7 +152,6 @@ export function computePortalQuote(
     printLines,
     finishLines,
     subtotal,
-    rounding: total - (taxable + vat),
     redeemablePoints,
     pointsUsed,
     pointsDiscount,
