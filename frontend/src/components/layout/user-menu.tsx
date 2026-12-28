@@ -4,6 +4,7 @@ import { Home, LogOut, Repeat } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { logout } from "@/app/login/actions";
+import { clearDeviceOrders } from "@/modules/orders/services/tracking-store";
 
 export interface MenuUser {
   name: string;
@@ -79,7 +80,7 @@ export function UserMenu({
             </span>
           </div>
           {authEnabled ? (
-            <form action={logout} className="border-t border-border pt-1">
+            <form action={logout} onSubmit={clearDeviceOrders} className="border-t border-border pt-1">
               <button
                 type="submit"
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-700 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

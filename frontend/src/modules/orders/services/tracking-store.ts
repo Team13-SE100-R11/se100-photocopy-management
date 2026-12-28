@@ -216,13 +216,16 @@ export function createReprintOrder(source: TrackedOrder, reason: string, defectQ
 
 // ---- Đơn thật đã đặt trên trình duyệt này ----
 const DEVICE_KEY = "printflow.device-orders";
-export type DeviceOrder = { code: string; phone: string };
+export type DeviceOrder = { code: string; phone: string; savedAt: number };
+/** Máy dùng chung: đơn của khách vãng lai tự mất sau 30 ngày */
+const DEVICE_TTL = 30 * 24 * 60 * 60 * 1000;
 
 /** Chỉ giữ mã đơn và số điện thoại; nội dung đơn luôn lấy lại từ máy chủ. */
 export function getDeviceOrders(): DeviceOrder[] {
   try {
     const list = JSON.parse(localStorage.getItem(DEVICE_KEY) ?? "[]") as DeviceOrder[];
-    return Array.isArray(list) ? list.filter((o) => typeof o?.code === "string" && typeof o?.phone === "string") : [];
+    if (!Array.isArray(list)) return [];
+    return list.filter((o) => typeof o?.code === "string" && typeof o?.phone === "string" && Date.now() - o.savedAt < DEVICE_TTL);
   } catch {
     return [];
   }
@@ -230,9 +233,25 @@ export function getDeviceOrders(): DeviceOrder[] {
 
 export function rememberDeviceOrder(code: string, phone: string) {
   try {
-    const list = [{ code, phone }, ...getDeviceOrders().filter((o) => o.code !== code)];
+    const list = [{ code, phone, savedAt: Date.now() }, ...getDeviceOrders().filter((o) => o.code !== code)];
     localStorage.setItem(DEVICE_KEY, JSON.stringify(list.slice(0, 8)));
   } catch {
     /* bộ nhớ trình duyệt bị chặn: khách vẫn tra cứu được bằng mã đơn */
+  }
+}
+
+export function forgetDeviceOrder(code: string) {
+  try {
+    localStorage.setItem(DEVICE_KEY, JSON.stringify(getDeviceOrders().filter((o) => o.code !== code)));
+  } catch {
+    /* bộ nhớ trình duyệt bị chặn */
+  }
+}
+
+export function clearDeviceOrders() {
+  try {
+    localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    /* bộ nhớ trình duyệt bị chặn */
   }
 }

@@ -116,6 +116,7 @@ export function QuoteSummary({
                 onChange={(e) =>
                   onDepositChange(Number(e.target.value.replace(/\D/g, "")) || 0)
                 }
+                onBlur={() => onDepositChange(roundCash(deposit))}
                 className="h-9 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <span className="text-muted-foreground">đ</span>
@@ -135,6 +136,11 @@ export function QuoteSummary({
           {deposit > 0 && (
             <p className="mt-2 text-right text-xs text-muted-foreground">
               Còn phải thu: <b className="text-foreground">{formatVnd(remaining)}</b>
+            </p>
+          )}
+          {roundCash(deposit) !== deposit && (
+            <p className="mt-1 text-right text-xs text-muted-foreground">
+              Thu trước bằng tiền mặt: <b className="text-foreground">{formatVnd(roundCash(deposit))}</b>
             </p>
           )}
           {roundCash(remaining) !== remaining && (

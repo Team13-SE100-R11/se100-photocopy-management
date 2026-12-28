@@ -50,6 +50,7 @@ beforeEach(() => {
   auth.signUp.mockResolvedValue({ data: { user, session: null } });
   db.rpc.mockResolvedValue({ error: null });
   rows.customers = null;
+  rows.employees = null;
 });
 
 describe("unified login", () => {
@@ -86,6 +87,12 @@ describe("unified login", () => {
 });
 
 describe("customer registration", () => {
+  it("refuses a phone used by an employee", async () => {
+    rows.employees = { account_id: "account" };
+    expect((await register({}, registration())).error).toContain("nhân viên");
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
   it("refuses a phone that already has a customer record", async () => {
     rows.customers = { account_id: null };
     expect((await register({}, registration())).error).toContain("liên hệ tiệm");

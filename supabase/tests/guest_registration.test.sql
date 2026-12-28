@@ -22,12 +22,35 @@ begin
     raise exception 'Guest history was linked';
   end if;
 
+  insert into public.accounts(username, role_id)
+    select 'staff-62', id from public.roles where code = 'staff';
+  insert into public.employees(account_id, employee_code, full_name, phone)
+    select id, 'NV62', 'Staff', '0906235816' from public.accounts where username = 'staff-62';
+  begin
+    perform public.create_customer_account_profile(uid, '0906235816', 'emp62@example.test', 'Squatter', '0906235816');
+    raise exception 'Took an employee phone';
+  exception when raise_exception then
+    if sqlerrm <> 'Phone number belongs to an employee' then raise; end if;
+  end;
+
   select * into strict profile from public.create_customer_account_profile(
     uid, '0906235815', 'new62@example.test', 'New customer', '+84906235815');
   if not exists (
     select 1 from public.customers c join public.accounts a on a.id = c.account_id
     where c.id = profile.customer_id and a.auth_user_id = uid and c.phone = '0906235815' and not c.is_guest
   ) then raise exception 'Profile not created'; end if;
+
+  -- Số chưa xác minh: đơn vãng lai/đơn tại quầy không được gắn vào tài khoản này.
+  begin
+    perform public.upsert_guest_customer('Real owner', '0906235815');
+    raise exception 'Attached a walk-in order to an unverified account';
+  exception when raise_exception then
+    if sqlerrm not like 'Số điện thoại này thuộc tài khoản chưa được tiệm xác minh%' then raise; end if;
+  end;
+  update public.customers set phone_verified = true where id = profile.customer_id;
+  if public.upsert_guest_customer('Owner', '0906235815') <> profile.customer_id then
+    raise exception 'Verified profile not reused';
+  end if;
 end;
 $$;
 select pass('registration without OTP');

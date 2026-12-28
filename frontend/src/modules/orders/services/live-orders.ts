@@ -53,6 +53,7 @@ function toTrackedOrder(row: OrderRecord, phone?: string): TrackedOrder {
     amountPaid: paidOf(row),
     times,
     readyAt: completedAt ?? undefined,
+    dueAt: row.due_at ?? undefined,
     deliveredAt: deliveredAt ?? undefined,
   };
 }

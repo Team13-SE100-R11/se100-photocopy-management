@@ -6,7 +6,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
-import { getSavedOrders, getServerSavedOrders, setOrderAbandoned, setOrderPayment, setOrderStep, subscribeOrders, trackedOrders, type TrackedOrder } from "@/modules/orders/services";
+import { buildPickupDueAt, getSavedOrders, getServerSavedOrders, setOrderAbandoned, setOrderPayment, setOrderStep, subscribeOrders, trackedOrders, type TrackedOrder } from "@/modules/orders/services";
 import { cn } from "@/lib/utils";
 import { orderRepository } from "@/modules/orders/repositories";
 import {
@@ -33,7 +33,7 @@ import {
   recordPaymentAction,
 } from "@/modules/pricing/actions";
 import { PaymentDialog, SettlementTable } from "@/modules/pricing/components";
-import { confirmOrderAbandoned, getDeliveryState, getNoShowCount, getServerDeliveryState, recordPickupContact, subscribeDelivery, syncPickupReminders, type PickupContactLog } from "@/modules/delivery/services";
+import { confirmOrderAbandoned, getDeliveryState, getNoShowCount, getServerDeliveryState, recordPickupContact, subscribeDelivery, syncPickupReminders, pickupWaitingSince, type PickupContactLog } from "@/modules/delivery/services";
 import { Field, inputCls } from "@/components/ui-kit";
 import { confirmAbandonedOrderForAdmin, listPickupFollowupsForStaff, recordPickupContactForOrder } from "@/modules/delivery/actions";
 import type { SettlementRow } from "@/modules/pricing/dto";
@@ -136,6 +136,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
       title: order.title,
       step: order.step,
       readyAt: order.readyAt ?? legacyReadyAt(order),
+      dueAt: dueAtOf(order),
       abandonedAt: order.abandonedAt ?? delivery.abandoned[order.code]?.createdAt,
     })));
   }, [allOrders, delivery.abandoned, deliveryLive]);
@@ -660,6 +661,11 @@ function settlementFromOrder(order: TrackedOrder): SettlementRow | undefined {
   };
 }
 
+function dueAtOf(order: TrackedOrder) {
+  if (order.dueAt) return order.dueAt;
+  return order.pickupDate && order.pickupTime ? buildPickupDueAt(order.pickupDate, order.pickupTime) : undefined;
+}
+
 function legacyReadyAt(order: TrackedOrder) {
   if (order.readyAt) return order.readyAt;
   const stamp = order.times?.[4];
@@ -707,7 +713,7 @@ function PickupFollowupPanel({
     .filter((order) => order.step === 4 && !order.abandonedAt && (live || !abandoned[order.code]))
     .map((order) => ({ order, readyAt: legacyReadyAt(order) }))
     .filter((item): item is { order: TrackedOrder; readyAt: string } => Boolean(item.readyAt))
-    .map((item) => ({ ...item, age: now - new Date(item.readyAt).getTime() }))
+    .map((item) => ({ ...item, age: now - new Date(pickupWaitingSince(item.readyAt, dueAtOf(item.order))).getTime() }))
     .filter((item) => item.age >= 24 * 60 * 60 * 1000)
     .sort((a, b) => a.readyAt.localeCompare(b.readyAt));
 

@@ -117,6 +117,10 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
     // Số điện thoại không được xác minh, nên không cho nhận hồ sơ và đơn đã có của số đó.
     const { data: existing, error: phoneError } = await admin.from("customers")
       .select("id").eq("phone", normalizedPhone).maybeSingle();
+    const { data: employee, error: employeeError } = await admin.from("employees")
+      .select("account_id").eq("phone", normalizedPhone).maybeSingle();
+    if (employeeError) return { error: "Không kiểm tra được số điện thoại. Vui lòng thử lại.", values };
+    if (employee) return { error: "Số điện thoại này đang dùng cho tài khoản nhân viên. Vui lòng dùng số khác.", values };
     if (phoneError) return { error: "Không kiểm tra được số điện thoại. Vui lòng thử lại.", values };
     if (existing) return { error: "Số điện thoại này đã có hồ sơ tại tiệm. Vui lòng đăng nhập hoặc liên hệ tiệm để được hỗ trợ.", values };
     const supabase = await createClient();

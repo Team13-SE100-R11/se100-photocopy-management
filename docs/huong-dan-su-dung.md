@@ -17,6 +17,11 @@ Bấm **Đăng nhập** ở trang chủ, nhập số điện thoại, email ho�
 
 Khách hàng không bắt buộc có tài khoản. Tạo tài khoản ở mục **Đăng ký**, chỉ cần điền đủ thông tin. Số điện thoại đã từng đặt in tại tiệm thì liên hệ tiệm để được tạo tài khoản.
 
+Nhân viên xử lý tài khoản ở trang **Khách hàng**, mục "Tài khoản đăng nhập" của hồ sơ:
+
+- Hồ sơ chưa có tài khoản: nhập email, để khách tự nhập mật khẩu rồi bấm **Tạo tài khoản**.
+- Khách tự đăng ký (số điện thoại chưa xác minh): đơn tại quầy và đơn vãng lai của số này bị chặn cho đến khi bấm **Đúng chủ số, xác minh**. Nếu người đăng ký không phải chủ số, bấm **Không phải chủ số, gỡ** để khóa tài khoản đó.
+
 ## 1. Khách hàng
 
 ### Đặt in

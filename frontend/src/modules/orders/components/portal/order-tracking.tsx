@@ -19,7 +19,7 @@ import {
   type TrackedOrder,
 } from "../../services";
 import { fetchCustomerOrders, subscribeCustomerOrders } from "../../services/live-orders";
-import { getDeviceOrders } from "../../services/tracking-store";
+import { forgetDeviceOrder, getDeviceOrders } from "../../services/tracking-store";
 
 const depositMeta: Record<DepositState, { label: string; cls: string }> = {
   unpaid: { label: "Chưa chuyển khoản đặt cọc", cls: "bg-red-100 text-red-700" },
@@ -58,6 +58,8 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
   const [deviceOrders, setDeviceOrders] = useState<TrackedOrder[]>([]);
   const [phoneFilter, setPhoneFilter] = useState("");
+  // Đã tải được đơn của tài khoản, tức là đang đăng nhập thật
+  const [accountLoaded, setAccountLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         if (!res.ok || !Array.isArray(body?.orders)) throw new Error("load");
         if (!closed && request === generation) {
           setLiveOrders(body.orders.map(order => ({ ...order, ownerId: userId })));
+          setAccountLoaded(true);
           setActionErr(current => current === "Không tải được đơn hàng từ máy chủ." ? null : current);
         }
       } catch {
@@ -236,7 +239,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           action: "cancel",
           expectedVersion: result.version,
           reason: cancelReason.trim(),
-          phone: phone || result.phone,
+          phone: result.phone || phone,
         }),
       });
       const body = (await res.json().catch(() => null)) as {
@@ -457,7 +460,22 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
               </span>
             </p>
           )}
-          {live && result.dbStatus && canCancelOrder(result.dbStatus, "customer") && (
+          {deviceOrders.some((o) => o.code === result.code) && (
+            <button
+              type="button"
+              onClick={() => {
+                forgetDeviceOrder(result.code);
+                setDeviceOrders((prev) => prev.filter((o) => o.code !== result.code));
+                setResult(null);
+              }}
+              className="mt-4 h-9 rounded-lg px-3.5 text-sm font-medium text-muted-foreground ring-1 ring-foreground/10 hover:bg-primary/5"
+            >
+              Xóa đơn khỏi máy này
+            </button>
+          )}
+
+          {/* Đã đăng nhập thì máy chủ chỉ cho hủy đơn của chính tài khoản */}
+          {live && result.dbStatus && canCancelOrder(result.dbStatus, "customer") && (!accountLoaded || liveOrders.some((o) => o.code === result.code)) && (
             <div className="mt-4 border-t border-border pt-4">
               {!showCancel ? (
                 <button

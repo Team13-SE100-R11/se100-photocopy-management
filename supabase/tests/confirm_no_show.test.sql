@@ -37,6 +37,14 @@ begin
     if sqlerrm not like 'A staff contact%' then raise; end if;
   end;
   perform record_pickup_contact(job,employee,'no_answer','No answer',null,'test-pickup');
+  update print_orders set due_at = now() - interval '1 day' where id=job;
+  begin
+    perform confirm_abandoned_order(job,manager,'Appointment was yesterday');
+    raise exception 'Abandoned before 7 days after the appointment';
+  exception when raise_exception then
+    if sqlerrm <> 'The order has not been waiting for pickup for 168 hours' then raise; end if;
+  end;
+  update print_orders set due_at = null where id=job;
   begin
     perform confirm_abandoned_order(job,employee,'No answer');
     raise exception 'Staff could confirm no-show';

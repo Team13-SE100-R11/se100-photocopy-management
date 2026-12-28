@@ -23,6 +23,8 @@ export interface AccountCustomer {
   points: number;
   /** Số lần khách đã bỏ đơn; từ 2 lần trở lên phải trả trước 100% (QĐ thanh toán) */
   noShowCount: number;
+  /** Tài khoản đăng nhập của hồ sơ; chỉ có ở dữ liệu thật */
+  account?: "none" | "unverified" | "verified";
   orders: CustomerOrder[];
 }
 

@@ -352,6 +352,7 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
                 });
                 const body = (await res.json().catch(() => null)) as {
                   order?: { order_code: string; deposit_required?: number | string };
+                  guest?: boolean;
                   error?: string;
                 } | null;
                 if (!res.ok || !body?.order?.order_code) {
@@ -359,7 +360,8 @@ export function PortalOrder({ customer, prices, policy, assistant = false }: { c
                 }
 
                 const serverCode = body.order.order_code;
-                rememberDeviceOrder(serverCode, buyer.phone ?? "");
+                // Đơn gắn với tài khoản đã hiện khi đăng nhập, không lưu lại trên máy
+                if (body.guest) rememberDeviceOrder(serverCode, buyer.phone ?? "");
                 const parsedDeposit = Number(body.order.deposit_required);
                 const serverDeposit =
                   body.order.deposit_required !== undefined && Number.isFinite(parsedDeposit)
