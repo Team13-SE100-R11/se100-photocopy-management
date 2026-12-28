@@ -15,7 +15,8 @@ const handoverMeta: Record<HandoverStatus, { label: string; cls: string }> = {
 const handoverOf = (r: SettlementRow) =>
   r.handover !== "done" && r.readyForPickup === false ? { label: "Chưa sẵn sàng giao", cls: "bg-muted text-muted-foreground" } : handoverMeta[r.handover];
 
-const due = (r: SettlementRow) => r.total - r.paid;
+// Thu tiền mặt có làm tròn lên nên số đã thu có thể nhỉnh hơn tổng đơn
+const due = (r: SettlementRow) => Math.max(0, r.total - r.paid);
 
 export function SettlementTable({
   rows,

@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, Loader2 } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import { register, type RegisterState } from "../login/actions";
 
 const field =
@@ -9,53 +9,7 @@ const field =
 
 export function RegisterForm() {
   const [state, action, pending] = useActionState<RegisterState, FormData>(register, {});
-  const [phone, setPhone] = useState("");
-  const [code, setCode] = useState("");
-  const [verified, setVerified] = useState(false);
-  const [otpPending, setOtpPending] = useState(false);
-  const [otpMessage, setOtpMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const v = state.values;
-
-  const requestOtp = async () => {
-    setOtpPending(true);
-    setOtpMessage(null);
-    setVerified(false);
-    try {
-      const response = await fetch("/api/auth/phone-otp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "send", phone }),
-      });
-      const result = await response.json() as { error?: string; demoCode?: string };
-      if (!response.ok) throw new Error(result.error ?? "Không gửi được mã OTP.");
-      setOtpMessage({ text: result.demoCode ? `Mã OTP dùng thử: ${result.demoCode}` : "Mã OTP đã được gửi đến số điện thoại." });
-    } catch (error) {
-      setOtpMessage({ text: error instanceof Error ? error.message : "Không gửi được mã OTP.", error: true });
-    } finally {
-      setOtpPending(false);
-    }
-  };
-
-  const verifyOtp = async () => {
-    setOtpPending(true);
-    setOtpMessage(null);
-    try {
-      const response = await fetch("/api/auth/phone-otp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "verify", phone, code }),
-      });
-      const result = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Mã OTP chưa được xác minh.");
-      setVerified(true);
-      setOtpMessage({ text: "Đã xác minh số điện thoại. Mã có hiệu lực trong 10 phút." });
-    } catch (error) {
-      setVerified(false);
-      setOtpMessage({ text: error instanceof Error ? error.message : "Mã OTP chưa được xác minh.", error: true });
-    } finally {
-      setOtpPending(false);
-    }
-  };
 
   return (
     <form action={action} className="space-y-4" noValidate>
@@ -72,16 +26,8 @@ export function RegisterForm() {
       </div>
       <div>
         <label htmlFor="phone" className="mb-1.5 block text-sm font-medium">Số điện thoại</label>
-        <div className="flex gap-2">
-          <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" value={phone} onChange={(event) => { setPhone(event.target.value); setVerified(false); setOtpMessage(null); }} className={field} />
-          <button type="button" disabled={otpPending || phone.replace(/\D/g, "").length < 9} onClick={() => void requestOtp()} className="shrink-0 rounded-lg bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50">{otpPending ? "Đang gửi…" : "Gửi OTP"}</button>
-        </div>
-        <div className="mt-2 flex gap-2">
-          <input aria-label="Mã OTP số điện thoại" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} placeholder="Nhập mã 6 số" className={`${field} max-w-40`} />
-          <button type="button" disabled={otpPending || code.length !== 6 || !phone} onClick={() => void verifyOtp()} className="rounded-lg bg-primary/10 px-3 text-xs font-semibold text-primary disabled:opacity-50">Xác minh</button>
-        </div>
-        {otpMessage && <p role={otpMessage.error ? "alert" : "status"} className={`mt-1 text-xs ${otpMessage.error ? "text-red-700" : "text-emerald-800"}`}>{otpMessage.text}</p>}
-        <p className="mt-1 text-xs text-muted-foreground">Dùng để đăng nhập. Đơn đã đặt bằng số này trước đây sẽ được gắn vào tài khoản sau khi xác minh.</p>
+        <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" defaultValue={v?.phone} className={field} />
+        <p className="mt-1 text-xs text-muted-foreground">Dùng để đăng nhập. Nếu số này từng đặt in tại tiệm, hãy liên hệ tiệm để được tạo tài khoản.</p>
       </div>
       <div>
         <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
@@ -97,7 +43,7 @@ export function RegisterForm() {
       </div>
       <button
         type="submit"
-        disabled={pending || !verified}
+        disabled={pending}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-accent text-sm font-bold text-slate-950 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
       >
         {pending && <Loader2 className="size-4 animate-spin" />}

@@ -1,7 +1,7 @@
 -- Run against an isolated, migrated PostgreSQL database.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(1);
+select plan(2);
 do $$
 declare
   customer uuid;
@@ -47,5 +47,23 @@ begin
   assert (select count(*) from notifications where order_id=job and recipient_account_id in (employee,manager))=2;
 end $$;
 select pass('pickup reminders');
+
+-- In xong từ 8 ngày trước nhưng khách hẹn lấy sau đó 7 ngày: mốc đếm từ ngày hẹn.
+do $$
+declare
+  job uuid;
+  ready timestamptz := now() - interval '8 days';
+  due timestamptz := now() - interval '1 day';
+begin
+  insert into print_orders(order_code,customer_id,channel,created_at,due_at)
+    select 'DH-261201-91235', id, 'counter', ready, due from customers where customer_code='test-pickup' returning id into job;
+  update print_orders set status='printing' where id=job;
+  update print_orders set status='completed',completed_at=ready where id=job;
+  perform run_pickup_reminders(due+interval '23 hours 59 minutes',100);
+  assert not exists (select from delivery_contact_logs where order_id=job);
+  perform run_pickup_reminders(due+interval '24 hours',100);
+  assert (select count(*) from delivery_contact_logs where order_id=job)=1;
+end $$;
+select pass('pickup window starts at the appointment');
 select * from finish();
 rollback;

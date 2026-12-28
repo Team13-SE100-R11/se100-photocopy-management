@@ -3,6 +3,7 @@
 import { requirePermission } from "@/lib/action-auth";
 import { randomBytes } from "node:crypto";
 import { getCurrentUser } from "@/lib/auth";
+import { AUTH_ENABLED } from "@/lib/auth-config";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeVietnamesePhone } from "@/lib/phone";
@@ -90,15 +91,30 @@ export async function listCareRequestsForStaff() {
   });
 }
 
-async function resolveCustomerAndOrder(db: ReturnType<typeof createAdminClient>, input: { name: string; phone: string; order?: string }) {
+/** Hồ sơ của khách đang đăng nhập khi khách dùng chính số của mình; null thì xử lý như khách vãng lai. */
+async function ownCustomerId(db: ReturnType<typeof createAdminClient>, phoneInput: string): Promise<string | null> {
+  // Tắt đăng nhập thì người dùng là tài khoản mẫu, không có trong database
+  const user = AUTH_ENABLED ? await getCurrentUser() : null;
+  const phone = normalizeVietnamesePhone(phoneInput);
+  if (user?.role !== "customer" || !phone) return null;
+  const { data, error } = await db.from("customers").select("id").eq("account_id", user.id).eq("phone", phone).maybeSingle();
+  if (error) throw new UserError("Không tải được hồ sơ khách hàng. Vui lòng thử lại.");
+  return data?.id ?? null;
+}
+
+async function resolveCustomerAndOrder(db: ReturnType<typeof createAdminClient>, input: { name: string; phone: string; order?: string; customerId?: string | null }) {
   const phone = normalizeVietnamesePhone(input.phone);
   if (!phone || input.name.trim().length < 2) throw new UserError("Tên và số điện thoại chưa hợp lệ.");
-  const { data: customerId, error: customerError } = await db.rpc("upsert_guest_customer", {
-    p_customer_name: input.name.trim(),
-    p_phone: phone,
-    p_email: null,
-  });
-  if (customerError || !customerId) throw new UserError("Không xác minh được hồ sơ khách hàng.");
+  let customerId = input.customerId ?? null;
+  if (!customerId) {
+    const { data, error } = await db.rpc("upsert_guest_customer", {
+      p_customer_name: input.name.trim(),
+      p_phone: phone,
+      p_email: null,
+    });
+    if (error || !data) throw new UserError("Không xác minh được hồ sơ khách hàng.");
+    customerId = data as string;
+  }
   let orderId: string | null = null;
   if (input.order?.trim()) {
     const { data: order } = await db.from("print_orders").select("id, customer_id").eq("order_code", input.order.trim().toUpperCase()).maybeSingle();
@@ -114,7 +130,9 @@ export async function createPublicCareRequest(input: { customer: string; phone: 
     const content = input.content.trim();
     if (name.length < 2 || content.length < 10) throw new UserError("Hãy nhập họ tên và nội dung hỗ trợ ít nhất 10 ký tự.");
     const db = createAdminClient();
-    const { customerId, orderId, phone } = await resolveCustomerAndOrder(db, { name, phone: input.phone, order: input.order });
+    // upsert_guest_customer từ chối số chưa xác minh, nên khách đã đăng nhập dùng thẳng hồ sơ của mình
+    const own = await ownCustomerId(db, input.phone);
+    const { customerId, orderId, phone } = await resolveCustomerAndOrder(db, { name, phone: input.phone, order: input.order, customerId: own });
     const { data, error } = await db.from("customer_care_requests").insert({
       care_code: careCode(),
       customer_id: customerId,

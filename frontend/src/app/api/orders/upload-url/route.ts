@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
 import { isLive } from "@/lib/mock-config";
+import { createClient } from "@/lib/supabase/server";
 import { createPrintFileSignedUpload } from "@/modules/orders/repositories/supabase";
 import { validateUploadRequest } from "@/modules/orders/services";
 
@@ -32,8 +32,11 @@ export async function POST(request: Request) {
   if (invalid) return json({ error: invalid }, 400);
 
   try {
-    const user = await getCurrentUser().catch(() => null);
-    const ownerFolder = user ? `customers/${user.id}` : "guests";
+    // Cùng cách xác định tài khoản như POST /api/orders, nếu không tệp vừa tải sẽ bị từ chối khi tạo đơn
+    const db = await createClient();
+    const { data: auth } = await db.auth.getUser().catch(() => ({ data: { user: null } }));
+    const accountId = auth?.user ? ((await db.rpc("current_account_id")).data as string | null) : null;
+    const ownerFolder = accountId ? `customers/${accountId}` : "guests";
     const result = await createPrintFileSignedUpload({
       fileName,
       mimeType,

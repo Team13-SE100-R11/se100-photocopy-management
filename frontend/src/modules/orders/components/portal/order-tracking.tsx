@@ -19,6 +19,7 @@ import {
   type TrackedOrder,
 } from "../../services";
 import { fetchCustomerOrders, subscribeCustomerOrders } from "../../services/live-orders";
+import { forgetDeviceOrder, getDeviceOrders } from "../../services/tracking-store";
 
 const depositMeta: Record<DepositState, { label: string; cls: string }> = {
   unpaid: { label: "Chưa chuyển khoản đặt cọc", cls: "bg-red-100 text-red-700" },
@@ -27,8 +28,7 @@ const depositMeta: Record<DepositState, { label: string; cls: string }> = {
 };
 
 /** So số điện thoại, coi +84 và 0 là một */
-const samePhone = (a: string, b: string) =>
-  (normalizeVietnamesePhone(a) ?? normalizePhone(a)) === (normalizeVietnamesePhone(b) ?? normalizePhone(b));
+const samePhone = (a: string, b: string) => normalizePhone(a) === normalizePhone(b);
 
 /** Biểu tượng và màu nhận diện theo trạng thái, cùng thứ tự với trackingSteps */
 const stepLooks = [
@@ -46,13 +46,20 @@ function orderLook(o: TrackedOrder) {
   return { ...(stepLooks[o.step] ?? stepLooks[0]), label: trackingSteps[o.step] };
 }
 
-/** Tra cứu bằng mã đơn và số điện thoại đặt đơn; khách có tài khoản còn thấy danh sách đơn của mình. */
+/**
+ * Hiện sẵn đơn của tài khoản và đơn đã đặt trên trình duyệt này. Lọc được bằng số điện thoại
+ * trong các đơn đó; đơn đặt nơi khác cần cả mã đơn và số điện thoại.
+ */
 export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; defaultPhone?: string }) {
   const live = isLive("orders");
   const [query, setQuery] = useState("");
   const [phone, setPhone] = useState(defaultPhone);
   const [picked, setResult] = useState<TrackedOrder | "none" | null>(null);
   const [liveOrders, setLiveOrders] = useState<TrackedOrder[]>([]);
+  const [deviceOrders, setDeviceOrders] = useState<TrackedOrder[]>([]);
+  const [phoneFilter, setPhoneFilter] = useState("");
+  // Đã tải được đơn của tài khoản, tức là đang đăng nhập thật
+  const [accountLoaded, setAccountLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [searching, setSearching] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -76,7 +83,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   );
   const trackedOrders = live ? [] : orderRepository.listTracked();
   const all = live
-    ? liveOrders
+    ? [...liveOrders, ...deviceOrders.filter((d) => !liveOrders.some((o) => o.code === d.code))]
     : [...saved, ...trackedOrders.filter((o) => !saved.some((s) => s.code === o.code))];
 
   useEffect(() => {
@@ -93,6 +100,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         if (!res.ok || !Array.isArray(body?.orders)) throw new Error("load");
         if (!closed && request === generation) {
           setLiveOrders(body.orders.map(order => ({ ...order, ownerId: userId })));
+          setAccountLoaded(true);
           setActionErr(current => current === "Không tải được đơn hàng từ máy chủ." ? null : current);
         }
       } catch {
@@ -117,13 +125,47 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
     };
   }, [defaultPhone, live, userId]);
 
-  // Đơn của tài khoản, kể cả đơn đặt trước khi đăng ký bằng cùng số điện thoại
-  const digits = (v?: string) => (v ?? "").replace(/\D/g, "");
-  const mine = userId
-    ? live
-      ? all
-      : all.filter((o) => o.ownerId === userId || (!!defaultPhone && digits(o.phone) === digits(defaultPhone)))
-    : [];
+  // Đơn thật đặt trên trình duyệt này (kể cả khi không đăng nhập): lấy bản mới nhất từ máy chủ
+  useEffect(() => {
+    if (!live) return;
+    let closed = false;
+    const load = async () => {
+      const found: TrackedOrder[] = [];
+      for (const saved of getDeviceOrders()) {
+        try {
+          const res = await fetch("/api/orders/lookup", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(saved),
+          });
+          if (res.status === 429) break;
+          const body = (await res.json().catch(() => null)) as { order?: TrackedOrder } | null;
+          if (res.ok && body?.order) found.push(body.order);
+        } catch {
+          /* mất mạng: thử lại ở lần sau */
+        }
+      }
+      if (!closed) setDeviceOrders(found);
+    };
+    void load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      closed = true;
+      window.clearInterval(timer);
+    };
+  }, [live]);
+
+  // Đơn của tài khoản (kể cả đơn đặt trước khi đăng ký bằng cùng số) và đơn khách vãng lai đặt ở máy này
+  const mine = live
+    ? all
+    : all.filter(
+        (o) =>
+          (!!userId && o.ownerId === userId) ||
+          (!!defaultPhone && !!o.phone && samePhone(o.phone, defaultPhone)) ||
+          (o.ownerId === "guest" && saved.some((s) => s.code === o.code)),
+      );
+  // Dữ liệu mẫu nằm ngay trong trình duyệt nên lọc số điện thoại được trên tất cả
+  const shown = phoneFilter ? (live ? mine : all).filter((o) => !!o.phone && samePhone(o.phone, phoneFilter)) : mine;
   // Luôn hiện bản mới nhất của đơn đang xem
   const result = picked && picked !== "none" ? (all.find((o) => o.code === picked.code) ?? picked) : picked;
 
@@ -167,6 +209,8 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
 
   // Không có nút bấm: tự tra cứu khi đã nhập đủ mã đơn và số điện thoại, hoặc khi nhấn Enter
   const lookupWhenComplete = (rawCode: string, rawPhone: string) => {
+    // Chỉ nhập số điện thoại: lọc danh sách, không cần mã đơn
+    setPhoneFilter(!rawCode.trim() && normalizeVietnamesePhone(rawPhone) ? rawPhone : "");
     if (/^DH-\d{6}-\d{3,}$/.test(normalizeOrderCode(rawCode)) && normalizeVietnamesePhone(rawPhone)) {
       void lookup(rawCode, rawPhone);
       return;
@@ -179,6 +223,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim() && phone.trim()) void lookup(query, phone);
+    else if (normalizeVietnamesePhone(phone)) setPhoneFilter(phone);
   };
 
   const handleCancelOrder = async () => {
@@ -194,7 +239,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           action: "cancel",
           expectedVersion: result.version,
           reason: cancelReason.trim(),
-          phone: phone || result.phone,
+          phone: result.phone || phone,
         }),
       });
       const body = (await res.json().catch(() => null)) as {
@@ -213,6 +258,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
       };
       setResult(updated);
       setLiveOrders((prev) => prev.map((o) => (o.code === updated.code ? updated : o)));
+      setDeviceOrders((prev) => prev.map((o) => (o.code === updated.code ? updated : o)));
       setShowCancel(false);
       setCancelReason("");
       setActionMsg(`Đã hủy đơn #${updated.code}.`);
@@ -229,9 +275,9 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
         icon={PackageSearch}
         eyebrow="Theo dõi đơn hàng"
         title="Tra cứu đơn"
-        description="Nhập mã đơn và số điện thoại đặt đơn để xem tiến độ, mốc thời gian từng giai đoạn và tình trạng nhận hàng."
+        description="Đơn vừa đặt hiện sẵn bên dưới. Nhập số điện thoại để lọc, hoặc thêm mã đơn để tìm đơn đặt ở nơi khác."
       >
-        <HeroChip icon={PackageCheck}>{mine.length} đơn gần đây</HeroChip>
+        <HeroChip icon={PackageCheck}>{shown.length} đơn gần đây</HeroChip>
         <HeroChip icon={Clock} tone="success">Cập nhật theo thời gian thực</HeroChip>
       </PageHero>
 
@@ -274,21 +320,26 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           {searching ? (
             <><LoaderCircle aria-hidden className="size-3.5 animate-spin" />Đang tra cứu…</>
           ) : (
-            "Nhập đủ mã đơn và số điện thoại, kết quả sẽ tự hiện (hoặc nhấn Enter)."
+            "Nhập số điện thoại để lọc đơn (0… hoặc +84…). Đơn đặt ở nơi khác cần thêm mã đơn."
           )}
         </p>
       </form>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-5">
-      {mine.length > 0 && (
+      {phoneFilter && shown.length === 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 p-4 text-sm font-medium text-amber-900">
+          Chưa thấy đơn nào của số này ở đây. Nếu đặt tại quầy hoặc trên máy khác, hãy nhập thêm mã đơn.
+        </p>
+      )}
+      {shown.length > 0 && (
         <section aria-label="Đơn gần đây">
           <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
             <PackageCheck className="size-4 text-primary" />
             Đơn hàng gần đây
           </h2>
           <ul className="space-y-3">
-            {mine.map((o) => {
+            {shown.map((o) => {
               const pct = Math.round((o.step / (trackingSteps.length - 1)) * 100);
               const active = result && result !== "none" && result.code === o.code;
               const look = orderLook(o);
@@ -336,7 +387,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
           </span>
           <h2 className="mt-4 text-lg font-bold">Chọn một đơn để xem tiến độ</h2>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            {mine.length ? "Chọn đơn trong danh sách hoặc nhập mã đơn và số điện thoại." : "Nhập mã đơn và số điện thoại đã dùng khi đặt."}
+            {shown.length ? "Chọn đơn trong danh sách để xem chi tiết." : "Nhập mã đơn và số điện thoại đã dùng khi đặt."}
           </p>
         </section>
       )}
@@ -409,7 +460,22 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
               </span>
             </p>
           )}
-          {live && result.dbStatus && canCancelOrder(result.dbStatus, "customer") && (
+          {deviceOrders.some((o) => o.code === result.code) && (
+            <button
+              type="button"
+              onClick={() => {
+                forgetDeviceOrder(result.code);
+                setDeviceOrders((prev) => prev.filter((o) => o.code !== result.code));
+                setResult(null);
+              }}
+              className="mt-4 h-9 rounded-lg px-3.5 text-sm font-medium text-muted-foreground ring-1 ring-foreground/10 hover:bg-primary/5"
+            >
+              Xóa đơn khỏi máy này
+            </button>
+          )}
+
+          {/* Đã đăng nhập thì máy chủ chỉ cho hủy đơn của chính tài khoản */}
+          {live && result.dbStatus && canCancelOrder(result.dbStatus, "customer") && (!accountLoaded || liveOrders.some((o) => o.code === result.code)) && (
             <div className="mt-4 border-t border-border pt-4">
               {!showCancel ? (
                 <button

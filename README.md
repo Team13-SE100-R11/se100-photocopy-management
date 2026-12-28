@@ -44,13 +44,12 @@ Sao chép `frontend/.env.example` thành `frontend/.env.local`. Mặc định `N
 | Biến | Ý nghĩa |
 | ---- | ------- |
 | `AUTH_ENABLED=true` | Bật bắt buộc đăng nhập; mỗi vai trò chỉ vào được khu vực của mình |
-| `AUTH_SECRET` | Khóa ký xác minh OTP, tối thiểu 32 ký tự |
+| `AUTH_SECRET` | Khóa ký phiên, tối thiểu 32 ký tự |
 | `NEXT_PUBLIC_USE_MOCK=false` | Tắt dữ liệu giả; chỉ bật sau khi dịch vụ live tương ứng đã sẵn sàng |
 | `NEXT_PUBLIC_LIVE_MODULES` | Danh sách phân hệ live cách nhau bằng dấu phẩy; ví dụ `accounts,delivery` |
-| `PHONE_OTP_PROVIDER_URL`, `PHONE_OTP_PROVIDER_TOKEN` | Webhook SMS OTP, cần khi tắt mock |
 | `CRON_SECRET` | Bearer secret cho `POST /api/cron/delivery`, tối thiểu 32 ký tự |
 
-Khi dùng mock, mã OTP thử là `123456` (chỉ development). Tạo tài khoản thật cần nhà cung cấp SMS OTP được cấu hình.
+Đăng ký chỉ cần điền đủ thông tin, không có mã OTP. Số điện thoại đã có hồ sơ tại tiệm sẽ không tự đăng ký được. Chạy `npm run dev` khi chưa cấu hình Supabase thì tự vào sẵn tài khoản mẫu, không cần đăng nhập.
 
 Áp dụng migration bằng Supabase CLI từ thư mục repo sau khi cấu hình local Supabase:
 
@@ -66,7 +65,7 @@ Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 
 | Phân hệ | Đã chạy dữ liệu thật | Còn dữ liệu mẫu |
 | ------- | -------------------- | --------------- |
-| `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký cần nhà cung cấp SMS |
+| `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký không cần OTP |
 | `orders` | Tạo đơn, tải và mở tệp, xác nhận, tạm dừng, hủy, theo dõi | |
 | `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy, báo giá 30 phút, cọc, lưu chính sách theo phiên bản | |
 | `printers` | Hàng đợi in, chọn máy, sản lượng, sự cố, máy in, lịch bảo trì, cập nhật tức thời. Bật cùng `orders` | Phân công theo ca |

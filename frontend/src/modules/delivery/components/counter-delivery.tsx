@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { inputCls } from "@/components/ui-kit";
-import { formatVnd } from "@/lib/format";
+import { formatVnd, roundCash } from "@/lib/format";
 import type { SettlementRow } from "@/modules/pricing/dto";
 import { loadCounterSummary, submitCounterDelivery, type CounterSummary } from "../actions";
 import { unwrap } from "@/lib/action-result";
@@ -79,7 +79,7 @@ export function CounterDelivery({ row, orderId, onClose, onDone }: {
           ))}
           {summary.due > 0 ? (
             <label className="block rounded-lg bg-muted p-3">
-              <input type="checkbox" name="cash" required /> Đã thu đủ {formatVnd(summary.due)} tiền mặt còn lại của cả đơn
+              <input type="checkbox" name="cash" required /> Đã thu đủ {formatVnd(roundCash(summary.due))} tiền mặt còn lại của cả đơn
               <span className="mt-1 block text-xs">Nếu khách chuyển khoản, hãy đóng phiếu và xác nhận qua Thu tiền trước khi bàn giao.</span>
             </label>
           ) : <p className="font-medium">Đã thanh toán đủ</p>}

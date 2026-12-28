@@ -1,7 +1,7 @@
 "use client";
 
 import { Calculator, CalendarClock, FileDown, Printer } from "lucide-react";
-import { formatVnd } from "@/lib/format";
+import { formatVnd, roundCash } from "@/lib/format";
 import type { Quote } from "../dto";
 import type { DeliverySlot } from "../dto/portal";
 import { PICKUP_TIMES } from "./portal/delivery-section";
@@ -13,6 +13,11 @@ export function QuoteSummary({
   onDepositChange,
   pickupSlot,
   onPickupSlotChange,
+  pickupDate,
+  minDate,
+  maxDate,
+  onPickupDateChange,
+  onPickupDateBlur,
   pickupTime,
   onPickupTimeChange,
   disabledTimes = [],
@@ -29,6 +34,11 @@ export function QuoteSummary({
   onDepositChange: (v: number) => void;
   pickupSlot: DeliverySlot;
   onPickupSlotChange: (s: DeliverySlot) => void;
+  pickupDate: string;
+  minDate: string;
+  maxDate: string;
+  onPickupDateChange: (d: string) => void;
+  onPickupDateBlur: () => void;
   pickupTime: string;
   onPickupTimeChange: (t: string) => void;
   disabledTimes?: string[];
@@ -94,12 +104,6 @@ export function QuoteSummary({
             <dt>Tạm tính</dt>
             <dd className="font-medium">{formatVnd(quote.subtotal)}</dd>
           </div>
-          {quote.rounding > 0 && (
-            <div className="flex justify-between text-muted-foreground">
-              <dt>Làm tròn lên 1.000đ</dt>
-              <dd>{formatVnd(quote.rounding)}</dd>
-            </div>
-          )}
           <div className="flex items-center justify-between gap-3">
             <dt>
               <label htmlFor="deposit">Thu trước (nếu có)</label>
@@ -112,6 +116,7 @@ export function QuoteSummary({
                 onChange={(e) =>
                   onDepositChange(Number(e.target.value.replace(/\D/g, "")) || 0)
                 }
+                onBlur={() => onDepositChange(roundCash(deposit))}
                 className="h-9 w-28 rounded-md bg-card px-2 text-right text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <span className="text-muted-foreground">đ</span>
@@ -133,6 +138,16 @@ export function QuoteSummary({
               Còn phải thu: <b className="text-foreground">{formatVnd(remaining)}</b>
             </p>
           )}
+          {roundCash(deposit) !== deposit && (
+            <p className="mt-1 text-right text-xs text-muted-foreground">
+              Thu trước bằng tiền mặt: <b className="text-foreground">{formatVnd(roundCash(deposit))}</b>
+            </p>
+          )}
+          {roundCash(remaining) !== remaining && (
+            <p className="mt-1 text-right text-xs text-muted-foreground">
+              Nếu thu tiền mặt: <b className="text-foreground">{formatVnd(roundCash(remaining))}</b>
+            </p>
+          )}
         </div>
 
         <div className="space-y-2 rounded-lg bg-primary/5 p-3.5 text-sm">
@@ -142,13 +157,13 @@ export function QuoteSummary({
           </p>
           <div className="grid grid-cols-2 gap-2">
             <select
-              aria-label="Ngày hẹn lấy"
+              aria-label="Hôm nay hoặc ngày khác"
               value={pickupSlot}
               onChange={(e) => onPickupSlotChange(e.target.value as DeliverySlot)}
               className="h-9 rounded-md bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {!todayClosed && <option value="today">Hôm nay</option>}
-              <option value="tomorrow">Ngày mai</option>
+              <option value="later">Ngày khác</option>
             </select>
             <select
               aria-label="Giờ hẹn lấy"
@@ -161,6 +176,18 @@ export function QuoteSummary({
               ))}
             </select>
           </div>
+          {pickupSlot === "later" && (
+            <input
+              type="date"
+              aria-label="Ngày hẹn lấy"
+              value={pickupDate}
+              min={minDate}
+              max={maxDate}
+              onChange={(e) => onPickupDateChange(e.target.value)}
+              onBlur={onPickupDateBlur}
+              className="h-9 w-full rounded-md bg-card px-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          )}
         </div>
 
         <div>

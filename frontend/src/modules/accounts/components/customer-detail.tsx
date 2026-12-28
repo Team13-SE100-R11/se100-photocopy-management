@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import type { AccountCustomer, CustomerOrderStatus } from "../dto";
 import { totalSpent } from "../services/customer-mapper";
+import { CustomerAccount } from "./customer-account";
 
 const statusMeta: Record<CustomerOrderStatus, { label: string; cls: string }> = {
   pending: { label: "Chờ duyệt", cls: "bg-red-100 text-red-700" },
@@ -11,7 +12,7 @@ const statusMeta: Record<CustomerOrderStatus, { label: string; cls: string }> = 
   cancelled: { label: "Đã hủy", cls: "bg-muted text-muted-foreground" },
 };
 
-export function CustomerDetail({ customer, orderQuery = "" }: { customer: AccountCustomer | null; orderQuery?: string }) {
+export function CustomerDetail({ customer, orderQuery = "", onAccountChange }: { customer: AccountCustomer | null; orderQuery?: string; onAccountChange: (id: string, account: AccountCustomer["account"]) => void }) {
   if (!customer) {
     return (
       <aside className="grid min-h-48 place-items-center rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground shadow-sm ring-1 ring-foreground/8">
@@ -45,6 +46,8 @@ export function CustomerDetail({ customer, orderQuery = "" }: { customer: Accoun
           <li className="flex items-center gap-2"><Building2 className="size-4 text-primary" />MST: <b className="font-mono text-foreground">{customer.taxCode}</b></li>
         )}
       </ul>
+
+      {customer.account && <CustomerAccount key={customer.id} customer={customer} onChange={(account) => onAccountChange(customer.id, account)} />}
 
       {customer.noShowCount >= 2 && (
         <p role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm font-medium text-red-800 ring-1 ring-red-200">

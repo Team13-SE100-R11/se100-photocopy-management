@@ -28,7 +28,7 @@ describe("printPrice khớp quy tắc #75", () => {
     expect(printPrice(DEFAULT_ORDER_PRICE_CONFIG, { ...spec, pages: 500, copies: 1 }).total).toBe(135_000);
   });
 
-  it("làm tròn tổng đơn lên 1.000đ giống cổng khách và quầy", () => {
+  it("không làm tròn tổng đơn", () => {
     const res = priceOrder(DEFAULT_ORDER_PRICE_CONFIG, [
       {
         paperSize: "A4",
@@ -41,7 +41,7 @@ describe("printPrice khớp quy tắc #75", () => {
       },
     ]);
     expect(res.subtotal).toBe(28_500);
-    expect(res.totalAmount).toBe(29_000);
+    expect(res.totalAmount).toBe(28_500);
     expect(res.depositRequired).toBe(0);
   });
 });
@@ -117,7 +117,7 @@ describe("ánh xạ loại giấy, màu, khổ và gia công", () => {
 });
 
 describe("tính tiền cọc và nhiều tệp", () => {
-  it("đơn trên 200.000đ cọc 50% làm tròn lên 1.000đ", () => {
+  it("đơn trên 200.000đ cọc 50%", () => {
     const res = priceOrder(DEFAULT_ORDER_PRICE_CONFIG, [
       {
         paperSize: "A4",

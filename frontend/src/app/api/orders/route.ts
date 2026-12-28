@@ -1,3 +1,4 @@
+import { roundCash } from "@/lib/format";
 import { NextResponse } from "next/server";
 import { dbErrorMessage } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
@@ -370,7 +371,8 @@ export async function POST(request: Request) {
   const rawCounterDeposit = Math.max(0, Math.round(Number(body?.depositAmount ?? 0) || 0));
   const depositRequired =
     channel === "counter" && isStaff
-      ? Math.min(rawCounterDeposit, totalAmount)
+      // Thu trước bằng tiền mặt nên làm tròn ở đây, để số ghi trên đơn khớp số ghi vào sổ thu
+      ? Math.min(roundCash(rawCounterDeposit), totalAmount)
       : priced.depositRequired;
 
   if (channel === "counter" && prepayRequired && depositRequired < totalAmount) {
@@ -416,7 +418,7 @@ export async function POST(request: Request) {
         }, 201);
       }
     }
-    return json({ order: created }, 201);
+    return json({ order: created, guest: !accountId }, 201);
   } catch (e) {
     console.error("[POST /api/orders]", e);
     return json({ error: dbErrorMessage(e, "Không tạo được đơn hàng. Vui lòng thử lại.") }, 400);

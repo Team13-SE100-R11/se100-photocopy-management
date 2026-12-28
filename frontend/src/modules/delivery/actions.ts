@@ -86,6 +86,7 @@ export async function listPickupFollowupsForStaff() {
         receive: "Nhận tại quầy",
         total: Number(order.total_amount),
         readyAt: order.completed_at ?? undefined,
+        dueAt: order.due_at ?? undefined,
         deliveredAt: order.delivered_at ?? undefined,
         abandonedAt: order.abandoned_at ?? undefined,
         customer: customer.customer_name,

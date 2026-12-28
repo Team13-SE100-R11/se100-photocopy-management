@@ -15,7 +15,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { VietQrBox } from "@/components/vietqr-box";
 import { cn } from "@/lib/utils";
-import { formatVnd } from "@/lib/format";
+import { formatVnd, roundCash } from "@/lib/format";
 import { VIETQR_BANK } from "@/lib/vietqr";
 import type { PayMethod, SettlementRow } from "../dto";
 
@@ -53,13 +53,15 @@ export function PaymentDialog({
   }, [row]);
 
   const detail = row?.detail;
-  const due = row ? row.total - row.paid : 0;
+  const due = row ? Math.max(0, row.total - row.paid) : 0;
+  const cashDue = roundCash(due);
+  const payable = method === "cash" ? cashDue : due;
   const items = detail?.items ?? (row ? [{ title: "Giá trị đơn hàng", detail: row.customer, amount: row.total }] : []);
   const subtotal = items.reduce((s, i) => s + i.amount, 0);
   const discount = detail ? subtotal - row!.total : 0;
 
   const canConfirm =
-    method === "cash" ? received >= due :
+    method === "cash" ? received >= cashDue :
     !qrExpired && txn.trim().length >= 5;
 
   const copy = async () => {
@@ -207,11 +209,11 @@ export function PaymentDialog({
                           inputMode="numeric"
                           value={received ? received.toLocaleString("vi-VN") : ""}
                           onChange={(e) => setReceived(Number(e.target.value.replace(/\D/g, "")) || 0)}
-                          placeholder={due.toLocaleString("vi-VN")}
+                          placeholder={cashDue.toLocaleString("vi-VN")}
                           className={field}
                         />
                         <div className="mt-2 flex flex-wrap gap-2">
-                          {[...new Set([due, ...[50_000, 100_000, 200_000, 500_000].filter((m) => m > due)])].slice(0, 4).map((v) => (
+                          {[...new Set([cashDue, ...[50_000, 100_000, 200_000, 500_000].filter((m) => m > cashDue)])].slice(0, 4).map((v) => (
                             <button
                               key={v}
                               type="button"
@@ -224,10 +226,10 @@ export function PaymentDialog({
                         </div>
                       </div>
                       <p className="rounded-lg bg-primary/5 p-3 text-sm">
-                        {received >= due ? (
-                          <>Tiền thối lại: <b className="text-emerald-700">{formatVnd(received - due)}</b></>
+                        {received >= cashDue ? (
+                          <>Tiền thối lại: <b className="text-emerald-700">{formatVnd(received - cashDue)}</b></>
                         ) : (
-                          <span className="text-muted-foreground">Cần nhận tối thiểu {formatVnd(due)}.</span>
+                          <span className="text-muted-foreground">Cần nhận tối thiểu {formatVnd(cashDue)}.</span>
                         )}
                       </p>
                     </div>
@@ -284,9 +286,12 @@ export function PaymentDialog({
                     {row.paid > 0 && (
                       <div className="flex justify-between"><dt>Đã thanh toán / cọc</dt><dd>-{formatVnd(row.paid)}</dd></div>
                     )}
+                    {payable !== due && (
+                      <div className="flex justify-between"><dt>Làm tròn khi thu tiền mặt</dt><dd>+{formatVnd(payable - due)}</dd></div>
+                    )}
                     <div className="flex items-end justify-between border-t border-border pt-3">
                       <dt className="font-semibold">Cần thanh toán</dt>
-                      <dd className="text-2xl font-bold text-primary">{formatVnd(due)}</dd>
+                      <dd className="text-2xl font-bold text-primary">{formatVnd(payable)}</dd>
                     </div>
                   </dl>
                 </section>

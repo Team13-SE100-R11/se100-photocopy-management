@@ -65,12 +65,6 @@ export function QuotePanel({
           {itemCount === 0 && <li className="text-muted-foreground">Chưa có tệp.</li>}
         </ul>
 
-        {quote.rounding > 0 && (
-          <p className={cn(row, "mt-2 text-sm text-muted-foreground")}>
-            <span>Làm tròn lên 1.000đ</span>
-            <span className="tabular-nums">{formatVnd(quote.rounding)}</span>
-          </p>
-        )}
 
         <div className={cn(row, "mt-4 border-t border-border pt-3")}>
           <span className="font-semibold">Tổng tiền</span>

@@ -166,7 +166,11 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
           </div>
         </section>
 
-        <CustomerDetail customer={selected} orderQuery={query} />
+        <CustomerDetail
+          customer={selected}
+          orderQuery={query}
+          onAccountChange={(id, account) => setCustomers((cs) => cs.map((c) => (c.id === id ? { ...c, account } : c)))}
+        />
       </div>
 
       <CustomerFormDialog live={live} open={dialog} onClose={() => setDialog(false)} onSubmit={add} />

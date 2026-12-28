@@ -13,14 +13,16 @@ function previewUser(role: Role): SessionUser {
   return findUserById(PREVIEW_IDS[role])!;
 }
 
+/** Bản local: khách vừa đăng ký thì dùng chính tài khoản đó, chưa thì dùng tài khoản mẫu. */
+async function localUser(): Promise<SessionUser> {
+  const session = await readSession();
+  const user = session ? findUserById(session.uid) : null;
+  return user && user.role === session?.role ? user : previewUser("customer");
+}
+
 /** Người dùng hiện tại, hoặc null nếu chưa đăng nhập / phiên không hợp lệ. Chỉ gọi bên trong <Suspense>. */
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  if (AUTH_ENABLED) return getSupabaseCurrentUser();
-  const session = await readSession();
-  if (!session) return null;
-  const user = findUserById(session.uid);
-  // Vai trò trong cookie phải khớp tài khoản hiện tại (tránh dùng lại phiên cũ sau khi đổi quyền)
-  return user && user.role === session.role ? user : null;
+  return AUTH_ENABLED ? getSupabaseCurrentUser() : localUser();
 }
 
 async function getSupabaseCurrentUser(): Promise<SessionUser | null> {
@@ -78,7 +80,7 @@ async function getSupabaseCurrentUser(): Promise<SessionUser | null> {
 
 /** Bắt buộc đã đăng nhập đúng vai trò; ngược lại chuyển hướng. Đây là lớp kiểm tra thật, proxy chỉ là lớp ngoài. */
 export async function requireRole(role: Role): Promise<SessionUser> {
-  if (!AUTH_ENABLED) return previewUser(role);
+  if (!AUTH_ENABLED) return role === "customer" ? localUser() : previewUser(role);
   const user = await getCurrentUser();
   if (!user) {
     // Có cookie nhưng tài khoản không còn khớp (bị xóa / đổi quyền): xin proxy xóa cookie để tránh vòng chuyển hướng
@@ -93,7 +95,7 @@ export async function requireRole(role: Role): Promise<SessionUser> {
  * Nhân viên/quản trị viên vào nhầm khu vực này thì chuyển về khu vực của họ.
  */
 export async function getCustomerOrGuest(): Promise<SessionUser | null> {
-  if (!AUTH_ENABLED) return previewUser("customer");
+  if (!AUTH_ENABLED) return localUser();
   const user = await getCurrentUser();
   if (!user) return null;
   if (user.role !== "customer") redirect(roleHome[user.role]);

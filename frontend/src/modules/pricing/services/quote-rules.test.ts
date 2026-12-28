@@ -27,8 +27,8 @@ describe("cọc", () => {
   it("đơn trên 200.000đ cọc 50%", () => {
     expect(computeDeposit({ total: 250_000, prepayRequired: false })).toBe(125_000);
   });
-  it("cọc làm tròn lên 1.000đ", () => {
-    expect(computeDeposit({ total: 201_000, prepayRequired: false })).toBe(101_000);
+  it("cọc không làm tròn lên 1.000đ", () => {
+    expect(computeDeposit({ total: 201_000, prepayRequired: false })).toBe(100_500);
   });
   it("khách bỏ đơn từ 2 lần trả trước 100%", () => {
     expect(computeDeposit({ total: 250_000, prepayRequired: true })).toBe(250_000);

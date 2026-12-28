@@ -7,6 +7,8 @@ export interface DbCustomerRow {
   phone: string;
   email: string | null;
   no_show_count: number;
+  account_id?: string | null;
+  phone_verified?: boolean;
 }
 
 export interface DbCustomerOrderRow {
@@ -53,6 +55,7 @@ export function toAccountCustomers(customers: DbCustomerRow[], orders: DbCustome
     email: c.email ?? "",
     points: 0,
     noShowCount: c.no_show_count,
+    ...(c.account_id !== undefined && { account: !c.account_id ? "none" : c.phone_verified ? "verified" : "unverified" }),
     orders: byCustomer.get(c.id) ?? [],
   }));
 }

@@ -20,7 +20,7 @@ export {
   finishPriceLabel,
   unitPricePerPage,
 } from "./portal-pricing";
-export { buildPickupDueAt, formatPickupEta, minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, trackedOrders, trackingSteps } from "./tracking-mock";
+export { buildPickupDueAt, formatPickupEta, minutesBetween, normalizeOrderCode, normalizePhone, nowStamp, PICKUP_MAX_DAYS, resolvePickupDate, trackedOrders, trackingSteps } from "./tracking-mock";
 export type { CopyrightState, DepositState, OrderItem, TrackedOrder } from "./tracking-mock";
 export {
   createReprintOrder,

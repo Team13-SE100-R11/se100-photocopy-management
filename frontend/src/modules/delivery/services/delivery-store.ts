@@ -129,13 +129,18 @@ export function markNotificationsRead(eventKeys: string[], ownerId: string) {
   }
 }
 
+/** Khách hẹn ngày lấy xa thì chỉ tính là chờ nhận từ ngày hẹn */
+export function pickupWaitingSince(readyAt: string, dueAt?: string) {
+  return dueAt && Date.parse(dueAt) > Date.parse(readyAt) ? dueAt : readyAt;
+}
+
 export function syncPickupReminders(
-  orders: Array<{ code: string; ownerId: string; phone?: string; title: string; step: number; readyAt?: string; abandonedAt?: string }>,
+  orders: Array<{ code: string; ownerId: string; phone?: string; title: string; step: number; readyAt?: string; dueAt?: string; abandonedAt?: string }>,
   now = Date.now(),
 ) {
   for (const order of orders) {
     if (order.step !== 4 || !order.readyAt || order.abandonedAt) continue;
-    const age = now - new Date(order.readyAt).getTime();
+    const age = now - new Date(pickupWaitingSince(order.readyAt, order.dueAt)).getTime();
     if (!Number.isFinite(age) || age < 0) continue;
 
     const reminders = [
