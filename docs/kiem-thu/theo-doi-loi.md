@@ -23,7 +23,7 @@
 
 - **Lint & Typecheck:** `npm run lint` (`0` lỗi), `npm run typecheck` đạt.
 - **Unit test (Vitest):** `19/19` tệp, `126/126` test đạt.
-- **Migration, seed & pgTAP (`npm run db:test`, chạy cục bộ 28/12/2026):** `29` tệp migration áp sạch, `12/12` tệp pgTAP (`71/71` test) đạt.
+- **Migration, seed & pgTAP (`npm run db:test`, chạy cục bộ 28/12/2026):** `29` tệp migration áp sạch, `12/12` tệp pgTAP (`73/73` test) đạt.
 - **Playwright E2E (`#131`, `#132`, `#222`, chế độ mock):** `8/8` kịch bản đạt trên Chromium (`remote-to-delivery`: `3/3`, `guest-and-tracking`: `5/5`).
 - **SQL smoke test `#212` (PR `#221`):** `5/5` đạt trên PostgreSQL cục bộ (`BEGIN ... ROLLBACK`).
 
