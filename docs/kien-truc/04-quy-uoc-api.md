@@ -44,6 +44,8 @@ Lỗi (mọi mã khác 2xx):
 
 Server Action trả cùng cấu trúc `{ ok: true, data } | { ok: false, error }` thay vì ném ngoại lệ ra giao diện.
 
+> **Hiện trạng (12/2026):** Route Handler đang trả lỗi dạng rút gọn `{ "error": "<câu tiếng Việt>" }`, chưa có `code` và `fields`; vi phạm quy tắc nghiệp vụ trả 400, xung đột phiên bản trả 409, tra cứu sai quá 10 lần trong 15 phút trả 429. Server Action dùng `ActionResult` trong `src/lib/action-result.ts`.
+
 ## 4. Xử lý lỗi theo tầng
 
 | Tầng | Việc |
@@ -52,7 +54,7 @@ Server Action trả cùng cấu trúc `{ ok: true, data } | { ok: false, error }
 | BUS | Kiểm quy tắc, ném `BusinessError(code, message)` cho lỗi nghiệp vụ đoán trước |
 | GUI / Route | Đổi `BusinessError` thành mã HTTP ở bảng trên; mọi lỗi khác ghi log phía server và trả `500 INTERNAL` với thông điệp chung |
 
-Không trả `error.message` của PostgreSQL cho người dùng. Ràng buộc DB (check, unique) là chốt cuối; service kiểm trước để có thông điệp tiếng Việt rõ ràng.
+Không trả `error.message` của PostgreSQL cho người dùng, trừ câu tiếng Việt do hàm và trigger của mình tự báo (`dbErrorMessage` lọc theo mã lỗi). Ràng buộc DB (check, unique) là chốt cuối; service kiểm trước để có thông điệp tiếng Việt rõ ràng.
 
 ## 5. Đặt tên
 

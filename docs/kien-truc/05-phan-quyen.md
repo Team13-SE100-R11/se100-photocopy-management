@@ -22,7 +22,7 @@ Ba vai trò hệ thống (`roles.code`): `admin`, `staff`, `customer`. Quyền c
 | Vai trò | Khu vực | Phạm vi |
 | --- | --- | --- |
 | `admin` | `/admin` | Toàn bộ quyền; trigger `prevent_revoke_admin_rbac` chặn thu hồi quyền của admin |
-| `staff` | `/staff` | Đơn, khách, thu tiền, hàng đợi, in, giao nhận, vật tư; không có `pricing.manage`, `payments.refund` |
+| `staff` | `/staff` | Đơn, khách, thu tiền, hàng đợi, in, giao nhận, vật tư; không có `pricing.manage`, `payments.refund` (chỉ duyệt hoàn tiền tới hạn mức `staffRefundLimit` của chính sách) |
 | `customer` | `/order` | Đơn, báo giá, thanh toán của chính mình; gửi khiếu nại |
 | Khách vãng lai | `/order` (chưa đăng nhập) | Không có tài khoản; đặt và tra cứu đơn qua Route Handler xác minh `order_code + số điện thoại` (OTP) |
 
@@ -35,6 +35,8 @@ Tài khoản khóa (`accounts.is_active = false`) mất quyền ở cả ba lớ
 | `current_account_id()` | `accounts.id` của phiên hiện tại (chỉ tài khoản đang hoạt động) |
 | `current_role_code()` | `admin`, `staff`, `customer` hoặc `null` |
 | `is_staff_or_admin()` | `boolean` |
+| `has_permission(code)` | Tài khoản hiện tại có quyền này trong `role_permissions` hay không |
+| `my_permissions()` | Danh sách quyền của tài khoản hiện tại, dùng để ẩn menu |
 | `is_own_order(order_id)` | Đơn thuộc khách đang đăng nhập (migration #14) |
 
 Các hàm là `security definer` với `search_path = ''` để tránh bị chèn schema, và `stable` để Postgres cache trong một câu lệnh.
@@ -46,10 +48,13 @@ Các hàm là `security definer` với `search_path = ''` để tránh bị chè
 | `roles`, `printers`, `price_*` | Đọc/ghi (`price_*`, `roles` chỉ admin ghi) | Đọc; `printers` ghi được | Đọc | Không |
 | `accounts` | Toàn quyền | Chỉ dòng của mình | Chỉ dòng của mình | Không |
 | `customers` | Toàn quyền | Toàn quyền | Chỉ hồ sơ của mình | Không |
-| `print_orders`, `quotes`, `payments`, `invoices`, `refund_requests` | Toàn quyền | Toàn quyền | Đọc của mình; tạo đơn `online` + `pending` | Không |
+| `print_orders`, `print_files`, `print_configs`, `payments`, `invoices`, `refund_requests`, `order_status_history` | Đọc; ghi qua RPC | Đọc; ghi qua RPC | Đọc của mình | Không |
+| Kho: `suppliers`, `supplies`, `stock_receipts`, `stock_alerts` | Đọc/ghi | Đọc; ghi khi có `inventory.manage` | Không | Không |
 | Hàng đợi, bảo trì, ca, hộp mực | Toàn quyền | Toàn quyền (ca: đọc) | Không | Không |
 
 Chi tiết từng bảng nằm ở mục "Row Level Security" của `docs/data/<phân-hệ>.md`.
+
+Quyền chi tiết Admin gán ở màn hình Tài khoản được kiểm ở ba nơi: menu (`nav-config.ts`), Server Action (`src/lib/action-auth.ts`) và RPC trong database.
 
 ## 5. Quy tắc viết RLS mới
 

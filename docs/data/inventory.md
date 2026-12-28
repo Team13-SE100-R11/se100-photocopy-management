@@ -330,7 +330,7 @@ Kho vật tư là dữ liệu vận hành nội bộ của cửa hàng; khách h
 
 | Bảng | `admin` | `staff` | `customer` | Khách vãng lai (`anon`) |
 | --- | --- | --- | --- | --- |
-| `suppliers`, `supplies` | Toàn quyền đọc, thêm, sửa, ngừng hoạt động | Đọc danh mục, thêm/sửa vật tư & nhà cung cấp theo phân quyền | Không truy cập | Không truy cập |
+| `suppliers`, `supplies` | Toàn quyền đọc, thêm, sửa, ngừng hoạt động | Đọc danh mục; thêm/sửa khi có quyền `inventory.manage` | Không truy cập | Không truy cập |
 | `stock_receipts`, `stock_receipt_items` | Toàn quyền (gồm duyệt/hủy phiếu) | Đọc, tạo phiếu nhập (`draft`), xác nhận nhập kho theo quyền | Không truy cập | Không truy cập |
 | `stock_movements` | Toàn quyền đọc; chỉ ghi qua giao dịch BUS / RPC chuẩn (không sửa/xóa lịch sử) | Đọc lịch sử xuất nhập; ghi biến động qua BUS (`print_out`, `waste_out`, `incident_out`) | Không truy cập | Không truy cập |
 | `stock_alerts` | Toàn quyền đọc, xác nhận cảnh báo | Đọc và xác nhận đã tiếp nhận cảnh báo (`acknowledged`) | Không truy cập | Không truy cập |
