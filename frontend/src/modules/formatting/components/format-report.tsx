@@ -9,6 +9,7 @@ import { IntakeSection } from "@/modules/orders/components/intake-section";
 import { AI_CONSENT } from "../services/consent";
 import { FIX_EXTRAS, type ExtraId } from "../services/fix-extras";
 import { FormatError } from "../services/docx-file";
+import { keep, recall } from "../services/kept";
 import { handOffToOrder, takeAssistantFile } from "../services/handoff";
 import { inspectDocx, type Inspection } from "../services/inspect";
 import { ALLOWED_FONTS } from "../services/plan-check";
@@ -32,6 +33,13 @@ const LEVELS: { level: ReportItem["level"]; title: string; tone: string }[] = [
   { level: "should", title: "Nên sửa", tone: "border-amber-500" },
   { level: "check", title: "Tự kiểm tra", tone: "border-slate-400" },
 ];
+
+type Kept = {
+  file: File;
+  fromDraft: boolean;
+  fixed: { file: File; name: string; summary: string; changes: TextChange[] } | null;
+  pdf: File | null;
+};
 
 export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
   const [file, setFile] = useState<File | null>(null);
@@ -92,17 +100,35 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
     }
   };
 
-  // Tệp gửi sang từ trang đặt in
-  const chooseRef = useRef(choose);
+  // Mở lại trang: hiện tiếp kết quả lần trước. Tệp khác gửi sang thì bắt đầu lại.
+  const restore = async (sent: File | null) => {
+    const same = (a: File, b: File | null | undefined) => !!b && a.name === b.name && a.size === b.size;
+    if (sent && (same(sent, file) || same(sent, fixed?.file))) return;
+    if (sent) return choose(sent);
+    if (file) return;
+    const last = await recall<Kept>("report");
+    if (!last) return;
+    await choose(last.file);
+    fromDraft.current = last.fromDraft;
+    if (last.fixed) setFixed({ ...last.fixed, url: URL.createObjectURL(last.fixed.file) });
+    if (last.pdf) setPdf({ file: last.pdf, url: URL.createObjectURL(last.pdf) });
+  };
+  const restoreRef = useRef(restore);
   useEffect(() => {
-    chooseRef.current = choose;
+    restoreRef.current = restore;
   });
+  useEffect(() => {
+    if (!file) return;
+    const saved = fixed && { file: fixed.file, name: fixed.name, summary: fixed.summary, changes: fixed.changes };
+    void keep("report", { file, fromDraft: fromDraft.current, fixed: saved, pdf: pdf?.file ?? null } satisfies Kept);
+  }, [file, fixed, pdf]);
+
+  // Tệp gửi sang từ trang đặt in
   useEffect(() => {
     const t = setTimeout(() => {
       const sent = takeAssistantFile();
-      if (!sent) return;
-      sentFile.current = sent;
-      void chooseRef.current(sent);
+      if (sent) sentFile.current = sent;
+      void restoreRef.current(sent);
     }, 0);
     return () => clearTimeout(t);
   }, []);

@@ -1,5 +1,7 @@
 // Chuyển tệp qua lại giữa trang đặt in và trang định dạng.
 // Giữ trong bộ nhớ trình duyệt, mất khi tải lại trang.
+import { forget, keep, recall } from "./kept";
+
 type Draft = { files: readonly unknown[]; id: string };
 
 let toAssistant: File | null = null;
@@ -24,7 +26,12 @@ export function takeAssistantFile(): File | null {
 export function handOffToOrder(file: File, fromDraft: boolean) {
   toOrder = file;
   replaces = fromDraft;
+  void keep("to-order", file);
 }
+
+/** Tệp đã bấm đưa vào đơn nhưng trang bị tải lại trước khi kịp nhận */
+export const recallOrderFile = () => recall<File>("to-order");
+export const orderFileReceived = () => forget("to-order");
 
 /** Tệp từ trợ lý gửi về và đơn đang làm dở (nếu có). Lấy ra một lần rồi xóa. */
 export function takeOrderHandOff<T>(): { file: File | null; replaces: boolean; draft: { files: T[]; id: string } | null } {
