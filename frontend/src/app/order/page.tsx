@@ -3,6 +3,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { SectionTitle } from "@/components/layout/section";
 import { getCustomerOrGuest } from "@/lib/auth";
 import { getCurrentDepositPolicy, getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
+import { assistantEnabled } from "@/modules/formatting/services/access";
 import { PortalOrder } from "@/modules/orders/components/portal";
 
 async function OrderForm() {
@@ -11,6 +12,7 @@ async function OrderForm() {
     <PortalOrder
       prices={prices}
       policy={policy}
+      assistant={assistantEnabled()}
       customer={
         user && {
         id: user.id,

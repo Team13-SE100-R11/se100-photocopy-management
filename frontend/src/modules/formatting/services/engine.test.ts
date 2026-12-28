@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { describeOp } from "./describe";
 import { applyOps, checkDocxFile, formattedName, MAX_DOCX_MB, readDocx, requestPlan } from "./engine";
-import { handOffToOrder, takeHandedOffFile } from "./handoff";
+import { handOffToOrder, takeOrderHandOff } from "./handoff";
 
 const zipOf = async (path: string) => {
   const zip = new JSZip();
@@ -45,8 +45,8 @@ describe("trợ lý định dạng", () => {
   it("đặt tên tệp mới và chỉ giao tệp sang đơn in một lần", () => {
     expect(formattedName("Bao cao.docx")).toBe("Bao cao-dinh-dang.docx");
     const file = new File(["x"], "a.docx");
-    handOffToOrder(file);
-    expect(takeHandedOffFile()).toBe(file);
-    expect(takeHandedOffFile()).toBeNull();
+    handOffToOrder(file, false);
+    expect(takeOrderHandOff().file).toBe(file);
+    expect(takeOrderHandOff().file).toBeNull();
   });
 });

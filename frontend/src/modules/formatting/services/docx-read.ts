@@ -1,5 +1,7 @@
 import type { DocOutline } from "../types";
 import { all, attr, child, openDocx, W } from "./docx-xml";
+import { documentParts } from "./docx-parts";
+import { layoutOf, readStyles, type Layout } from "./docx-layout";
 import { PLAN_LIMITS } from "./plan-request";
 
 const truncate = (value: string, limit: number) => value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
@@ -16,10 +18,12 @@ export function paragraphs(body: Element) {
   let fieldDepth = 0;
   return all(body, "p").filter(p => !inTextBox(p, body)).map((p, index) => {
     let inTable = false;
-    let protectedContent = fieldDepth > 0;
+    // Nằm trong mục lục, khung điều khiển hoặc phần đã xóa: không đụng vào cả định dạng
+    let locked = fieldDepth > 0;
+    let protectedContent = false;
     for (let el = p.parentElement; el && el !== body; el = el.parentElement) {
       if (el.localName === "tbl") inTable = true;
-      if (["sdt", "del"].includes(el.localName)) protectedContent = true;
+      if (["sdt", "del"].includes(el.localName)) locked = true;
     }
     const props = child(p, "pPr");
     const style = (props && attr(child(props, "pStyle"))) || "Normal";
@@ -38,8 +42,9 @@ export function paragraphs(body: Element) {
       if (el.localName === "tab") text += "\t";
       if (el.localName === "br" || el.localName === "cr") text += "\n";
     }
-    const editable = !inTable && !protectedContent && !/^TOC/i.test(style);
-    return { p, editable, id: index + 1, text: truncate(text, PLAN_LIMITS.textChars), style, inTable };
+    if (/^(TOC|TableofFigures|Mclc)/i.test(style)) locked = true;
+    const editable = !inTable && !protectedContent && !locked;
+    return { p, editable, locked, id: index + 1, text: truncate(text, PLAN_LIMITS.textChars), style, inTable };
   });
 }
 
@@ -51,6 +56,25 @@ function cm(el: Element | undefined, name: string, fallback: number) {
   const cm = (margin ? Math.abs(twips) : twips) * 2.54 / 1440;
   const valid = margin ? cm >= 0 && cm <= 100 : cm >= 1 && cm <= 200;
   return valid ? Math.round(cm * 100) / 100 : fallback;
+}
+
+export type DocLayout = {
+  paragraphs: Map<number, Layout>;
+  /** Đầu trang đã có số trang nên không đánh thêm */ numberedInHeader: boolean;
+  /** Trang đầu không in số trang */ coverUnnumbered: boolean;
+};
+
+/** Cách trình bày hiện có, chỉ dùng cho khung xem trước, không gửi đi đâu */
+export async function readLayout(file: Blob): Promise<DocLayout> {
+  const { zip, root, body, sections } = await openDocx(file);
+  const rows = paragraphs(body);
+  const layout = layoutOf(rows, await readStyles(zip));
+  const has = (tag: RegExp) => !!sections[0] && Array.from(sections[0].children).some(el => tag.test(el.localName));
+  return {
+    paragraphs: new Map(rows.map((r, i) => [r.id, layout[i]])),
+    numberedInHeader: sections.length > 0 && await (await documentParts(zip, root)).numberedInHeader(sections),
+    coverUnnumbered: has(/^titlePg$/) || (layout.some(l => l.front) && !has(/^(header|footer)Reference$/)),
+  };
 }
 
 export async function readDocx(file: Blob): Promise<DocOutline> {

@@ -93,7 +93,44 @@ export async function documentParts(zip: JSZip, root: Element) {
     save(zip, path, styles);
   }
 
-  async function numberPages(sections: Element[], position: string) {
+  /** Phông mặc định của tệp: mục lục, số thứ tự, số trang, chú thích cuối trang đều theo phông này */
+  async function setDefaultFont(font: string, caption: { id: string; sizePt: number }) {
+    const link = links.find(el => el.getAttribute("Type") === R + "/styles");
+    if (!link) return;
+    const path = pathOf(link);
+    const styles = await xml(zip, path, "styles");
+    const applyFont = (rPr: Element) => {
+      const el = prop(rPr, "rFonts", { ascii: font, hAnsi: font, eastAsia: font, cs: font });
+      for (const key of ["asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"]) el.removeAttributeNS(W, key);
+    };
+    const defaults = all(styles, "rPrDefault")[0];
+    if (defaults) applyFont(prop(defaults, "rPr"));
+    for (const style of all(styles, "style")) {
+      const id = attr(style, "styleId");
+      const normal = attr(style, "type") === "paragraph" && attr(style, "default") === "1";
+      if (normal || id === caption.id) applyFont(prop(style, "rPr"));
+      if (id !== caption.id) continue;
+      // Word dựng lại số "Hình 1" theo kiểu Caption nên phải đổi cả kiểu
+      const r = prop(style, "rPr");
+      for (const key of ["sz", "szCs"]) prop(r, key, { val: Math.round(2 * caption.sizePt) });
+      prop(r, "color", { val: "000000" }).removeAttributeNS(W, "themeColor");
+    }
+    save(zip, path, styles);
+  }
+
+  /** Đầu trang đã có số trang thì không đánh thêm ở chân trang */
+  async function numberedInHeader(sections: Element[]) {
+    for (const ref of sections.flatMap(s => Array.from(s.children)).filter(el => el.localName === "headerReference" && attr(el, "type") === "default")) {
+      const link = links.find(el => el.getAttribute("Id") === ref.getAttributeNS(R, "id"));
+      if (link && all(await xml(zip, pathOf(link), "hdr"), "p").some(hasPageField)) return true;
+    }
+    return false;
+  }
+
+  async function numberPages(sections: Element[], position: string, hasCover = false) {
+    if (await numberedInHeader(sections)) return;
+    // Trang bìa không in số trang. Tệp có sẵn đầu, chân trang thì giữ nguyên để không làm mất chữ trên bìa
+    if (hasCover && !Array.from(sections[0].children).some(el => /^(header|footer)Reference$/.test(el.localName))) prop(sections[0], "titlePg");
     // A missing reference inherits the previous section's footer.
     if (!Array.from(sections[0].children).some(el => el.localName === "footerReference" && attr(el, "type") === "default")) {
       const { id, path } = newPart("footer");
@@ -138,5 +175,5 @@ export async function documentParts(zip: JSZip, root: Element) {
       save(zip, destination, footer);
     }
   }
-  return { ensureStyles, numberPages };
+  return { ensureStyles, numberedInHeader, setDefaultFont, numberPages };
 }
