@@ -2,7 +2,7 @@
 
 Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in, hàng đợi và máy in, vật tư, khách hàng, thanh toán và giao nhận, báo cáo.
 
-**Bản web:** https://se100-photocopy-management.vercel.app (khách đặt in tại `/order`; nhân viên và Admin đăng nhập tại `/login`). Nhánh `main` được Vercel tự deploy.
+**Bản web:** https://se100-photocopy-management.vercel.app (trang giới thiệu tại `/`, khách đặt in tại `/order`; nhân viên và Admin đăng nhập tại `/login`). Nhánh `main` được Vercel tự deploy.
 
 ## Cấu trúc repo
 
@@ -26,7 +26,8 @@ Chưa có `frontend/.env.local` thì app chạy bằng dữ liệu mẫu, không
 
 | Khu vực | Đường dẫn |
 | ------- | --------- |
-| Khách hàng (trang chủ chuyển thẳng vào đây) | `/order` |
+| Trang giới thiệu | `/` |
+| Khách hàng | `/order` |
 | Nhân viên | `/staff` |
 | Admin | `/admin` |
 
@@ -67,11 +68,11 @@ Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 | ------- | -------------------- | --------------- |
 | `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký cần nhà cung cấp SMS |
 | `orders` | Tạo đơn, tải và mở tệp, xác nhận, tạm dừng, hủy, theo dõi | |
-| `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy | Báo giá, chính sách cọc (#76, #77) |
+| `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy, báo giá 30 phút, cọc, lưu chính sách theo phiên bản | Chính sách đã lưu chưa tự áp dụng vào cách tính cọc và hoàn tiền |
 | `printers` | Hàng đợi in, chọn máy, sản lượng, sự cố, máy in, lịch bảo trì, cập nhật tức thời. Bật cùng `orders` | Phân công theo ca |
 | `inventory` | Vật tư, nhập kho, cảnh báo tồn | |
-| `reports` | Tổng quan, báo cáo, duyệt bản quyền, chốt ca, đối chiếu và chốt kỳ | Chính sách kinh doanh |
-| `delivery` | Server action và hàm database | Màn hình xác nhận giao (#102) |
+| `reports` | Tổng quan, báo cáo, duyệt bản quyền, chốt ca, đối chiếu và chốt kỳ | |
+| `delivery` | Thu tiền còn lại, xác nhận giao, nhắc nhận hàng, ghi nhận bỏ đơn | |
 
 Tài khoản demo chỉ dùng khi mock mode:
 
