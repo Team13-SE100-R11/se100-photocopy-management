@@ -23,7 +23,7 @@ import {
 } from "../actions";
 import type { BillingOrder, InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
 import { billingRepository } from "../repositories";
-import { BILLING_DEMO_TIME, filterInvoices } from "../services";
+import { BILLING_DEMO_TIME, BILLING_ORDER_LIMIT, filterBillingOrders, filterInvoices } from "../services";
 import { DEFAULT_STAFF_REFUND_LIMIT } from "../services/quote-rules";
 
 type Role = "admin" | "staff";
@@ -73,6 +73,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
     newTotal: 440_000,
     defect: 4,
   }));
+  const [orderQuery, setOrderQuery] = useState("");
   const [approving, setApproving] = useState<string | null>(null);
   const [txn, setTxn] = useState("");
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -116,7 +117,23 @@ export function BillingWorkspace({ role }: { role: Role }) {
     };
   }, [livePricing]);
 
-  const o = billingOrders.find((x) => x.code === form.order) ?? billingOrders[0];
+  const matchedOrders = useMemo(() => filterBillingOrders(billingOrders, orderQuery), [billingOrders, orderQuery]);
+  // Không khớp đơn nào thì không có đơn được chọn, tránh gửi nhầm đơn đang bị ẩn
+  const o = matchedOrders.find((x) => x.code === form.order) ?? matchedOrders[0];
+
+  // Số bản, phí gia công và giá mới là của riêng từng đơn, không mang sang đơn khác
+  const selectOrder = (next: BillingOrder) => {
+    if (next.code === form.order) return;
+    setForm((prev) => ({ ...prev, order: next.code, printed: 0, finishing: 0, newTotal: next.total, defect: 1 }));
+  };
+
+  const searchOrder = (query: string) => {
+    setOrderQuery(query);
+    if (!query.trim() || query.trim() === orderQuery.trim()) return;
+    // Từ khóa đổi thì chọn lại kết quả khớp nhất, không giữ đơn cũ chỉ tình cờ còn trong danh sách
+    const best = filterBillingOrders(billingOrders, query)[0];
+    if (best) selectOrder(best);
+  };
 
   const calc = useMemo(() => {
     if (!o) return { amount: 0, basis: "", raw: 0 };
@@ -466,9 +483,27 @@ export function BillingWorkspace({ role }: { role: Role }) {
           <Panel icon={Undo2} title="Tính tiền hoàn" description="Tiền hoàn không âm và không vượt số tiền đã thanh toán.">
             <div className="space-y-4">
               <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
-                <Field label="Đơn" htmlFor="rf-order">
-                  <select id="rf-order" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
-                    {billingOrders.map((x) => (
+                <Field label="Tìm đơn cần hoàn" htmlFor="rf-order-search">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      id="rf-order-search"
+                      type="search"
+                      value={orderQuery}
+                      onChange={(e) => searchOrder(e.target.value)}
+                      placeholder="Mã đơn, tên khách, SĐT..."
+                      className={cn(inputCls, "pl-9")}
+                    />
+                  </div>
+                </Field>
+                <Field
+                  label={orderQuery.trim() ? `Đơn (${matchedOrders.length} kết quả)` : "Đơn"}
+                  htmlFor="rf-order"
+                  hint={!o ? (livePricing && orderQuery.trim() ? `Chỉ tìm trong ${BILLING_ORDER_LIMIT} đơn mới nhất.` : undefined) : `${o.phone ? `SĐT ${o.phone} • ` : ""}Đã trả ${formatVnd(o.paid)} • Còn hoàn được ${formatVnd(o.refundable ?? o.paid)}`}
+                >
+                  <select id="rf-order" value={o?.code ?? ""} disabled={!o} onChange={(e) => { const next = matchedOrders.find((x) => x.code === e.target.value); if (next) selectOrder(next); }} className={inputCls}>
+                    {!o && <option value="">{orderQuery.trim() ? "Không tìm thấy đơn phù hợp" : "Chưa có đơn"}</option>}
+                    {matchedOrders.map((x) => (
                       <option key={x.code} value={x.code}>
                         {x.code} – {x.customer} ({x.cancelled ? "đã hủy, " : ""}còn hoàn được {formatVnd(x.refundable ?? x.paid)})
                       </option>

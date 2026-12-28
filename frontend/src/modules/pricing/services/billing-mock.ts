@@ -5,12 +5,12 @@ export const BILLING_DEMO_TIME = "24/05 14:20";
 
 /** Đơn mẫu đồng bộ số liệu với settlement-mock.ts (cọc, đã thu đủ) */
 export const initialBillingOrders: BillingOrder[] = [
-  { code: "DH-250524-012", customer: "Lớp KHMT2023", total: 300_000, paid: 150_000, unitPrice: 300, pages: 1_000 },
-  { code: "DH-250524-081", customer: "Lê Quốc Bảo", total: 92_000, paid: 92_000, unitPrice: 400, pages: 230 },
-  { code: "DH-250524-006", customer: "Trần Minh Khoa", total: 186_000, paid: 186_000, unitPrice: 300, pages: 620 },
-  { code: "DH-250524-005", customer: "Lê Minh Châu", total: 64_000, paid: 64_000, unitPrice: 2_000, pages: 32 },
-  { code: "DH-250524-002", customer: "Nguyễn Thị Mai", total: 45_000, paid: 45_000, unitPrice: 300, pages: 150 },
-  { code: "DH-250524-079", customer: "Võ Minh Thư", total: 18_000, paid: 18_000, unitPrice: 300, pages: 60 },
+  { code: "DH-250524-012", customer: "Lớp KHMT2023", phone: "0900 000 012", total: 300_000, paid: 150_000, unitPrice: 300, pages: 1_000 },
+  { code: "DH-250524-081", customer: "Lê Quốc Bảo", phone: "0900 000 081", total: 92_000, paid: 92_000, unitPrice: 400, pages: 230 },
+  { code: "DH-250524-006", customer: "Trần Minh Khoa", phone: "0900 000 006", total: 186_000, paid: 186_000, unitPrice: 300, pages: 620 },
+  { code: "DH-250524-005", customer: "Lê Minh Châu", phone: "0900 000 005", total: 64_000, paid: 64_000, unitPrice: 2_000, pages: 32 },
+  { code: "DH-250524-002", customer: "Nguyễn Thị Mai", phone: "0900 000 002", total: 45_000, paid: 45_000, unitPrice: 300, pages: 150 },
+  { code: "DH-250524-079", customer: "Võ Minh Thư", phone: "0900 000 079", total: 18_000, paid: 18_000, unitPrice: 300, pages: 60 },
 ];
 
 /** Yêu cầu hoàn tiền mẫu (gồm cả mốc biên 50.000đ và 50.001đ cho Staff/Admin) */

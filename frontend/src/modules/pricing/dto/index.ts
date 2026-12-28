@@ -41,6 +41,7 @@ export interface BillingOrder {
   id?: string;
   code: string;
   customer: string;
+  phone?: string;
   total: number;
   paid: number;
   /** Đã trả trừ các khoản hoàn đã duyệt hoặc đang chờ */
