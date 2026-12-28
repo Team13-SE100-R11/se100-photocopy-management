@@ -4,6 +4,40 @@ import { add, all, attr, attrs, CT, invalid, prop, R, REL, save, W, xml } from "
 const relPath = "word/_rels/document.xml.rels";
 const typesPath = "[Content_Types].xml";
 
+const appPath = "docProps/app.xml";
+const APP = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties";
+
+/**
+ * Số trang lưu sẵn là của tệp gốc. Đặt 0 để phần đặt in bắt khách xác nhận lại, không tính tiền theo số cũ.
+ * Tệp xuất từ Google Docs thường không có phần này nên phải thêm vào.
+ */
+export async function forgetPageCount(zip: JSZip) {
+  const app = await zip.file(appPath)?.async("string");
+  if (app !== undefined) {
+    // Sửa trên chữ: phần phụ này viết khác chuẩn cũng không được chặn việc định dạng
+    const rest = app.replace(/<((?:\w+:)?)Pages\s*(?:\/>|>[^<]*<\/\1Pages>)/gi, "");
+    zip.file(appPath, rest.replace(/<((?:\w+:)?)Properties\b([^>]*?)(?:\/>|>)/i, (tag, prefix: string, attributes: string) =>
+      `<${prefix}Properties${attributes}><${prefix}Pages>0</${prefix}Pages>${tag.endsWith("/>") ? `</${prefix}Properties>` : ""}`));
+    return;
+  }
+  zip.file(appPath, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="${APP}"><Pages>0</Pages></Properties>`);
+  const types = await xml(zip, typesPath, "Types", CT);
+  const override = types.ownerDocument.createElementNS(CT, "Override");
+  override.setAttribute("PartName", "/" + appPath);
+  override.setAttribute("ContentType", "application/vnd.openxmlformats-officedocument.extended-properties+xml");
+  types.append(override);
+  save(zip, typesPath, types);
+  if (!zip.file("_rels/.rels")) return;
+  const rels = await xml(zip, "_rels/.rels", "Relationships", REL);
+  if (Array.from(rels.children).some(el => el.getAttribute("Type") === R + "/extended-properties")) return;
+  const link = rels.ownerDocument.createElementNS(REL, "Relationship");
+  link.setAttribute("Id", "rIdPrintoraApp");
+  link.setAttribute("Type", R + "/extended-properties");
+  link.setAttribute("Target", appPath);
+  rels.append(link);
+  save(zip, "_rels/.rels", rels);
+}
+
 const pageField = /^\s*PAGE\b/i;
 
 function hasPageField(p: Element) {

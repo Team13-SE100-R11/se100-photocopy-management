@@ -1,5 +1,5 @@
 import type { FormatOp } from "../types";
-import { documentParts } from "./docx-parts";
+import { documentParts, forgetPageCount } from "./docx-parts";
 import { breaksPage, layoutOf, ownRuns, readStyles, type Layout } from "./docx-layout";
 import { paragraphs } from "./docx-read";
 import { attr, attrs, child, invalid, openDocx, prop, save, W } from "./docx-xml";
@@ -163,9 +163,7 @@ export async function applyOps(file: Blob, ops: FormatOp[]): Promise<Blob> {
     if (number) await parts.numberPages(sections, number.position, layout.some(l => l.front));
   }
   save(zip, "word/document.xml", root);
-  // Số trang Word lưu sẵn là của tệp gốc. Đặt 0 để phần đặt in không tính tiền theo số cũ
-  const app = zip.file("docProps/app.xml");
-  if (app) zip.file("docProps/app.xml", (await app.async("string")).replace(/(<(?:\w+:)?Pages>)\s*\d+\s*(<\/)/i, "$10$2"));
+  await forgetPageCount(zip);
   return zip.generateAsync({
     type: "blob", compression: "DEFLATE",
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

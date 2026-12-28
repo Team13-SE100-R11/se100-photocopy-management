@@ -160,7 +160,8 @@ describe("DOCX", () => {
     expect(await output.file("word/footer 9.xml")!.async("string")).toBe(original);
     expect(all(await xml(output, "word/footer1.xml", "ftr"), "fldSimple")).toHaveLength(1);
     expect(output.file("word/_rels/footer1.xml.rels")).toBeTruthy();
-    expect((await xml(output, "[Content_Types].xml", "Types", CT)).childElementCount).toBe(1);
+    const parts = Array.from((await xml(output, "[Content_Types].xml", "Types", CT)).children, (el) => el.getAttribute("PartName"));
+    expect(parts.filter((name) => name?.startsWith("/word/footer"))).toHaveLength(1);
     const refs = all(await xml(output, "word/document.xml", "document"), "footerReference");
     expect(refs.map(ref => ref.getAttributeNS(R, "id"))).toEqual(["rId1", "f"]);
   });
@@ -269,11 +270,18 @@ describe("DOCX", () => {
   });
 
   it("tệp đã định dạng không giữ số trang cũ để tính tiền", async () => {
-    const zip = await unpack(await fixture());
-    zip.file("docProps/app.xml", "<Properties><Pages>10</Pages></Properties>");
-    const input = await zip.generateAsync({ type: "blob" });
-    expect((await countFilePages(new File([input], "a.docx"))).pages).toBe(10);
-    expect((await countFilePages(new File([await applyOps(input, [body])], "a.docx"))).pages).toBeNull();
+    const app = (inner: string) => `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">${inner}</Properties>`;
+    // Có số trang, có app.xml nhưng thiếu số trang, không có app.xml (Google Docs)
+    for (const [stored, before] of [[app("<Pages>10</Pages>"), 10], [app(""), 2], [app("").replace("></Properties>", "/>"), 2], ["<Properties><Pages>10</Pages></Properties>", 10], [null, 2]] as const) {
+      const zip = await unpack(await fixture());
+      if (stored) zip.file("docProps/app.xml", stored);
+      else zip.remove("docProps/app.xml");
+      const doc = await zip.file("word/document.xml")!.async("string");
+      zip.file("word/document.xml", doc.replace(/(<w:body>)/, '$1<w:p><w:r><w:br w:type="page"/></w:r></w:p>'));
+      const input = await zip.generateAsync({ type: "blob" });
+      expect((await countFilePages(new File([input], "a.docx"))).pages).toBe(before);
+      expect((await countFilePages(new File([await applyOps(input, [body])], "a.docx"))).pages).toBeNull();
+    }
   });
 
   it("từ chối XML lỗi, tệp mã hóa và tệp lớn ở cả hai đầu vào", async () => {
