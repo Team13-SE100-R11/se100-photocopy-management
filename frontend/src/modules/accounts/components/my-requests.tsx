@@ -87,7 +87,7 @@ export function MyRequests({ accountId, phone }: { accountId?: string; phone?: s
                 <li key={m.id} className={cn("max-w-[85%] rounded-xl px-3 py-2", m.direction === "out" ? "bg-card ring-1 ring-foreground/8" : "ml-auto bg-primary text-primary-foreground")}>
                   <p>{m.content}</p>
                   <p className={cn("mt-0.5 text-[11px]", m.direction === "out" ? "text-muted-foreground" : "text-primary-foreground/80")}>
-                    {m.direction === "out" ? "PrintFlow" : "Bạn"} • {m.time}
+                    {m.direction === "out" ? "Printora" : "Bạn"} • {m.time}
                   </p>
                 </li>
               ))}

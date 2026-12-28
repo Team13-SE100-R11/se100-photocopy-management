@@ -1,6 +1,7 @@
 "use client";
 
-import { Printer, ShieldCheck, Store, UserRound } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { ShieldCheck, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
@@ -64,11 +65,8 @@ export function AdminNav({ role, permissions, newCare: liveCare, onNavigate }: N
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <Printer className="size-5" />
-      </span>
-      <span className={cn("bg-primary bg-clip-text text-xl font-extrabold tracking-tight text-transparent", compact && "sr-only")}>PrintFlow</span>
+    <div className="flex items-center">
+      <BrandLogo compact={compact} />
     </div>
   );
 }

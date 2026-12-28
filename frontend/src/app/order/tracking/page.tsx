@@ -4,7 +4,7 @@ import { getCustomerOrGuest } from "@/lib/auth";
 import { OrderTracking } from "@/modules/orders/components/portal/order-tracking";
 
 export const metadata: Metadata = {
-  title: "Theo dõi đơn hàng – PrintFlow",
+  title: "Theo dõi đơn hàng – Printora",
 };
 
 async function Tracking() {

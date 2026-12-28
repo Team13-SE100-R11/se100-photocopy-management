@@ -9,7 +9,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-inter-tight), var(--font-be-vietnam), ui-sans-serif, sans-serif;
+  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -40,6 +41,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-brand-accent: var(--brand-accent);
+  --color-tile: var(--tile);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,14 +52,14 @@
 }
 
 :root {
-  /* Bảng màu PrintFlow: xanh mực (chính) + cam (nhấn), nền trung tính hơi ấm; tỷ lệ 60-30-10 */
-  --background: oklch(0.965 0.012 240);
+  /* Bảng màu Printora: xanh coban (chính) + vàng (nhấn) trên nền trắng ngà */
+  --background: oklch(0.968 0.002 250);
   --foreground: oklch(0.22 0.012 85);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.012 85);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.012 85);
-  --primary: oklch(0.37 0.09 255);
+  --primary: oklch(0.45 0.155 260);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.96 0.004 85);
   --secondary-foreground: oklch(0.3 0.04 255);
@@ -65,20 +67,22 @@
   --muted-foreground: oklch(0.46 0.012 85);
   --accent: oklch(0.95 0.02 255);
   --accent-foreground: oklch(0.32 0.08 255);
-  --brand-accent: oklch(0.64 0.17 45);
+  --brand-accent: oklch(0.85 0.165 88);
+  /* Nền ô phẳng (xám xanh) cho ô số liệu và biểu tượng tròn */
+  --tile: oklch(0.965 0.008 255);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.915 0.006 85);
   --input: oklch(0.9 0.008 85);
-  --ring: oklch(0.5 0.1 255);
-  --chart-1: oklch(0.37 0.09 255);
-  --chart-2: oklch(0.64 0.17 45);
+  --ring: oklch(0.55 0.15 260);
+  --chart-1: oklch(0.45 0.155 260);
+  --chart-2: oklch(0.75 0.15 80);
   --chart-3: oklch(0.6 0.03 255);
   --chart-4: oklch(0.62 0.13 150);
   --chart-5: oklch(0.75 0.14 85);
   --radius: 1rem;
   --sidebar: oklch(0.99 0.002 85);
   --sidebar-foreground: oklch(0.22 0.012 85);
-  --sidebar-primary: oklch(0.37 0.09 255);
+  --sidebar-primary: oklch(0.45 0.155 260);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.95 0.02 255);
   --sidebar-accent-foreground: oklch(0.32 0.08 255);
@@ -101,6 +105,7 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
+  --tile: oklch(0.24 0.01 255);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -126,18 +131,13 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Nền trời nhạt, cùng tông với trang giới thiệu */
-    background-image:
-      radial-gradient(60rem 30rem at 10% -5%, oklch(0.91 0.05 240 / 0.7), transparent),
-      radial-gradient(50rem 28rem at 100% 0%, oklch(0.94 0.045 60 / 0.55), transparent);
-    background-attachment: fixed;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
-    letter-spacing: -0.015em;
+    letter-spacing: -0.03em;
   }
   ::selection {
-    background: oklch(0.37 0.09 255 / 0.18);
+    background: oklch(0.45 0.155 260 / 0.18);
   }
   html {
     @apply font-sans;
@@ -180,3 +180,7 @@ button, a, input, textarea, select {
     min-width: 0;
   }
 }
+
+/* Nền trang phẳng; thẻ trắng có viền mảnh để tách khỏi nền */
+.sheet { background-color: var(--background); }
+.sheet .bg-card { outline: 1px solid oklch(0.25 0.03 260 / 0.08); outline-offset: -1px; }

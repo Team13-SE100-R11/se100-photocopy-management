@@ -155,7 +155,7 @@ export function CareWorkspace() {
         ownerId: selected.phone,
         phone: selected.phone,
         type: "care_reply",
-        title: "PrintFlow đã phản hồi yêu cầu hỗ trợ",
+        title: "Printora đã phản hồi yêu cầu hỗ trợ",
         content: `Yêu cầu ${selected.id}: ${reply.content.trim()}`,
       });
     }

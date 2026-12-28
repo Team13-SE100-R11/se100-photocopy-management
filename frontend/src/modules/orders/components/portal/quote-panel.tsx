@@ -74,7 +74,7 @@ export function QuotePanel({
 
         <div className={cn(row, "mt-4 border-t border-border pt-3")}>
           <span className="font-semibold">Tổng tiền</span>
-          <span className="text-xl font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</span>
+          <span className="text-xl font-bold text-primary tabular-nums">{formatVnd(quote.total)}</span>
         </div>
 
         {quote.deposit > 0 ? (
@@ -121,7 +121,7 @@ export function QuotePanel({
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs text-muted-foreground">{quote.deposit > 0 ? `Tổng tiền • cọc ${formatVnd(quote.deposit)}` : "Tổng tiền"}</p>
-            <p className="text-lg leading-tight font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</p>
+            <p className="text-lg leading-tight font-bold text-primary tabular-nums">{formatVnd(quote.total)}</p>
             {blocker && <p className="truncate text-[11px] font-medium text-red-600">{blocker}</p>}
           </div>
           {expired ? (

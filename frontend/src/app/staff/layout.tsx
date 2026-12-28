@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { FrameSkeleton, RoleFrame } from "@/components/layout/role-frame";
 
 export const metadata: Metadata = {
-  title: "Nhân viên – PrintFlow",
+  title: "Nhân viên – Printora",
 };
 
 export default function StaffLayout({ children }: LayoutProps<"/staff">) {

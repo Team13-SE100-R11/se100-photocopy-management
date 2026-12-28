@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { CustomersView } from "../../_workspaces/customers-view";
 
 export const metadata: Metadata = {
-  title: "Khách hàng – PrintFlow",
+  title: "Khách hàng – Printora",
 };
 
 export default function StaffCustomersPage({ searchParams }: PageProps<"/staff/customers">) {

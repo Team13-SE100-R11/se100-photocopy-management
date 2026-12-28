@@ -3,10 +3,12 @@
 import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { takeHandedOffFile } from "@/modules/formatting/services";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig, isAllowedDocumentLink } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
 import { mergeImagesToPdf } from "../../services/pdf-merge";
+import type { StepState } from "@/components/layout/timeline";
 import { IntakeSection } from "../intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -38,7 +40,9 @@ export function UploadSection({
   files,
   onChange,
   onAdded,
+  state,
 }: {
+  state: StepState;
   files: PortalFile[];
   onChange: (files: PortalFile[]) => void;
   onAdded: (id: string) => void;
@@ -83,7 +87,7 @@ export function UploadSection({
     };
   };
 
-  const accept = async (list: FileList | null) => {
+  const accept = async (list: FileList | File[] | null) => {
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
@@ -129,6 +133,19 @@ export function UploadSection({
       setBusy(null);
     }
   };
+
+  // Tệp do trang trợ lý định dạng gửi sang (#256)
+  const acceptRef = useRef(accept);
+  useEffect(() => {
+    acceptRef.current = accept;
+  });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const file = takeHandedOffFile();
+      if (file) void acceptRef.current([file]);
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const addLink = () => {
     const url = link.trim();
@@ -197,7 +214,7 @@ export function UploadSection({
 
   return (
     <IntakeSection
-      step="2"
+      step="2" state={state}
       title="Tải tệp"
       subtitle="PDF, DOCX, PPTX, JPG, PNG • tối đa 50 MB/tệp, 10 tệp/đơn"
       aside={

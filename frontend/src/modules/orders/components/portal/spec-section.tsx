@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { PortalConfig, PortalFile, PortalFinishId } from "../../dto/portal";
 import type { PriceConfig } from "@/modules/pricing/services/price-engine";
 import { finishPriceLabel, portalFinishings, portalPapers, portalSizes } from "../../services";
+import type { StepState } from "@/components/layout/timeline";
 import { IntakeSection, Segment } from "../intake-section";
 import { ProductPreview } from "./product-preview";
 
@@ -31,7 +32,9 @@ export function SpecSection({
   onPatch,
   onCopyToAll,
   amountOf,
+  state,
 }: {
+  state: StepState;
   prices: PriceConfig;
   files: PortalFile[];
   activeId: string | null;
@@ -43,7 +46,7 @@ export function SpecSection({
   amountOf: (id: string) => number;
 }) {
   return (
-    <IntakeSection step="3" title="Cách in từng tài liệu" subtitle="">
+    <IntakeSection step="3" state={state} title="Cách in từng tài liệu" subtitle="">
       {files.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
           Tải tệp lên để chọn cách in.

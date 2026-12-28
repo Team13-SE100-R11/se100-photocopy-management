@@ -29,13 +29,17 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-3xl bg-card p-5 shadow-sm ring-1 ring-foreground/8 sm:p-6", className)}>
+    <section className={cn("rounded-3xl bg-card p-5 ring-1 ring-foreground/8 sm:p-6", className)}>
       {(title || actions) && (
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
             {title && (
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                {Icon && <Icon className="size-5 text-primary" />}
+                {Icon && (
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-tile text-primary">
+                    <Icon className="size-4" />
+                  </span>
+                )}
                 {title}
               </h2>
             )}

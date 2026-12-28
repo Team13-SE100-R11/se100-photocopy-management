@@ -1,4 +1,4 @@
-# SE100 – Quản lý tiệm photocopy (PrintFlow)
+# SE100 – Quản lý tiệm photocopy (Printora)
 
 Hệ thống quản lý tiệm photocopy và in ấn một chi nhánh: đơn in, hàng đợi và máy in, vật tư, khách hàng, thanh toán và giao nhận, báo cáo.
 

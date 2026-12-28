@@ -70,7 +70,7 @@ export function LoginForm({ next }: { next: string }) {
         <button
           type="submit"
           disabled={pending}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand-accent text-sm font-bold text-slate-950 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
           Đăng nhập

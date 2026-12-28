@@ -1,16 +1,17 @@
 import type { LucideIcon } from "lucide-react";
-import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { HeroArt } from "./hero-art";
 
 /**
- * Tiêu đề trang dùng chung: một dòng tiêu đề và nút thao tác.
- * `icon`, `eyebrow`, `description`, `children` vẫn nhận để không phải sửa nơi gọi,
- * nhưng không hiển thị: người dùng mở trang để làm việc, không cần đọc giới thiệu.
+ * Tiêu đề trang dùng chung: tiêu đề lớn trên một dòng, nút thao tác, nhãn phụ và sticker.
+ * `eyebrow`, `description` vẫn nhận để không phải sửa nơi gọi, nhưng không hiển thị.
  */
 export function PageHero({
   title,
   actions,
+  children,
+  card,
   className,
 }: {
   icon?: LucideIcon;
@@ -19,19 +20,23 @@ export function PageHero({
   description?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  /** Nội dung trên thẻ xanh của hình trang trí */
+  card?: { value: string; text: string };
   className?: string;
 }) {
   return (
-    <header className={cn("relative isolate flex min-h-28 flex-wrap items-end justify-between gap-3 overflow-hidden rounded-[2rem] bg-primary p-5 text-white shadow-lg sm:min-h-32 sm:p-6", className)}>
-      <Image src="/landing/paper-stack.jpg" alt="" fill sizes="(min-width: 1280px) 1280px, 100vw" className="-z-20 object-cover" />
-      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-primary via-primary/80 to-primary/10" />
-      <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
-      {actions && <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white/90 p-1.5 text-foreground backdrop-blur">{actions}</div>}
+    <header data-hero className={cn("flex items-center justify-between gap-6 overflow-hidden px-2 py-6 sm:px-6 sm:py-8", className)}>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-4xl leading-[1.15] font-extrabold tracking-[-0.045em] text-balance text-primary sm:text-6xl">{title}</h1>
+        {actions && <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div>}
+        {children && <div className="mt-5 flex flex-wrap gap-2 border-t border-foreground/10 pt-4">{children}</div>}
+      </div>
+      <HeroArt card={card} />
     </header>
   );
 }
 
-/** Giữ để tương thích nơi gọi; không còn hiển thị trong PageHero. */
+/** Nhãn nhỏ dưới tiêu đề trang */
 export function HeroChip({ icon: Icon, children, tone = "default" }: { icon?: LucideIcon; children: ReactNode; tone?: "default" | "success" | "warn" }) {
   return (
     <span

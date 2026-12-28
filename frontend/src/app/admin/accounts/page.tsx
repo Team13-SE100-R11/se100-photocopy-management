@@ -6,7 +6,7 @@ import { getRolePermissionMatrix, listManagedEmployeeAccounts } from "@/modules/
 import { unwrap } from "@/lib/action-result";
 
 export const metadata: Metadata = {
-  title: "Tài khoản & Phân quyền – PrintFlow",
+  title: "Tài khoản & Phân quyền – Printora",
 };
 
 export default async function AdminAccountsPage() {

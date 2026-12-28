@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, MailCheck, Printer } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -45,8 +46,7 @@ export default function ForgotPasswordPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/8">
         <Link href="/" className="mb-5 flex items-center justify-center gap-2 text-primary">
-          <Printer className="size-7" />
-          <span className="text-xl font-bold tracking-tight">PrintFlow</span>
+          <BrandLogo />
         </Link>
         <h1 className="text-xl font-bold">Quên mật khẩu</h1>
         {sent ? (
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
           </div>
         ) : (
           <form className="mt-4 space-y-4" onSubmit={submit}>
-            <p className="text-sm text-muted-foreground">Nhập email đã dùng khi đăng ký. PrintFlow sẽ gửi link đặt lại mật khẩu.</p>
+            <p className="text-sm text-muted-foreground">Nhập email đã dùng khi đăng ký. Printora sẽ gửi link đặt lại mật khẩu.</p>
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium">Email</label>
               <input
