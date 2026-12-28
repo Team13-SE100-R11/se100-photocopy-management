@@ -1,6 +1,7 @@
 # Báo cáo kiểm thử & đánh giá AI định dạng tài liệu (#257)
 
 - **Issue:** [#257 – AI định dạng: tệp mẫu, kiểm thử giữ nguyên nội dung và đánh giá](https://github.com/Team13-SE100-R11/se100-photocopy-management/issues/257) (con của [#253](https://github.com/Team13-SE100-R11/se100-photocopy-management/issues/253))
+- **Pull Request Đợt 1:** [#266](https://github.com/Team13-SE100-R11/se100-photocopy-management/pull/266) (`test/257-kiem-thu-dinh-dang` → `dev/ai-format`)
 - **Trạng thái:** **Hoàn thành Đợt 1 (không cần `AI_API_KEY`)** — Phần **5B (8 lượt AI thật)** đang chờ `AI_API_KEY` ở Đợt 2.
 - **Ngày chạy:** 28/12/2026
 - **Nhánh kiểm thử:** `test/257-kiem-thu-dinh-dang` (tách từ `origin/dev/ai-format` @ `235d87c`)
@@ -13,8 +14,8 @@
 
 | Hạng mục | Kết quả |
 |---|---|
-| Bộ tệp Word mẫu thật (`frontend/src/modules/formatting/fixtures/`) | **7/7** tệp do Microsoft Word 16.0 tạo trực tiếp, **194 KB** tổng cộng, sạch metadata cá nhân (`docProps/core.xml`, `docProps/app.xml`); `van-ban-thuong.docx` có chân trang chữ tĩnh |
-| Kiểm thử tự động giữ nguyên nội dung (`preserve.test.ts`) | **43/43 đạt** (7 kiểm tra metadata, 21 lượt áp dụng 3 mẫu kèm `setStyle`, 7 lượt lũy đẳng 2 lần liên tiếp, 8 test ngược mutation self-tests phá trực tiếp trên chân trang thật của `van-ban-thuong.docx`) |
+| Bộ tệp Word mẫu thật (`frontend/src/modules/formatting/fixtures/`) | **7/7** tệp do Microsoft Word 16.0 tạo trực tiếp, **203,7 KB** (~199 KiB) tổng cộng, sạch metadata cá nhân (`docProps/core.xml`, `docProps/app.xml`); `van-ban-thuong.docx` có chân trang chữ tĩnh |
+| Kiểm thử tự động giữ nguyên nội dung (`preserve.test.ts`) | **48/48 đạt** (7 kiểm tra metadata, 21 lượt áp dụng 3 mẫu kèm `setStyle`, 7 lượt lũy đẳng 2 lần liên tiếp, **13 test ngược** mutation self-tests gồm cả dời `w:r` sang `w:p` kế bên, xóa `w:br`/`w:tab`, xóa `w:gridSpan`/`w:vMerge`, xóa `w:numPr`, xóa `w:hyperlink`/`w:bookmarkStart`, và phá trực tiếp trên chân trang thật của `van-ban-thuong.docx`) |
 | Kiểm thử tài liệu cài lệnh & biên giới hạn API (`injection.test.ts`) | **9/9 đạt** (cô lập `<tai_lieu>`, xác nhận chú thích cuối trang không gửi cho AI, thao tác xóa/trường lạ bị lọc, sửa đoạn cấm/mã `9999`, ép thông số mẫu khi `note` trống, dừng 4 vòng `no_valid_plan`, biên > 5.000 đoạn, biên > 2 MB trả `413`, ngưỡng `400` đoạn ngắn và xác nhận > 450 đoạn bị ẩn không đọc hết trong 4 vòng) |
 | Toàn bộ 21 lượt không AI (`7 tệp × 3 mẫu`) | **21/21 (100%)** giữ nguyên nội dung theo `snapshot`; điểm đúng mẫu trung bình **98,7%** (18/21 lượt đạt **11/11**, 3 lượt trên `co-muc-luc.docx` đạt **10/11** do trùng số trang ở cả header và footer) |
 | Mở bằng Microsoft Word 16.0 thật (`OpenAndRepair=false`) | **7/7 tệp gốc & 7/7 tệp sau định dạng** đều mở sạch, **không báo Repair**; cập nhật mục lục `TablesOfContents.Item(1).Update()` thành công |
@@ -27,33 +28,40 @@
 
 ## 2. Kết quả 21 lượt không AI (7 tệp × 3 mẫu)
 
-Tất cả lượt chạy dùng `presetPlan(preset)` và đối chiếu trực tiếp bằng `snapshot` / `diffSnapshots` (đọc thẳng XML, không qua `readDocx`).
+Tất cả lượt chạy dùng `presetPlan(preset)` và đối chiếu trực tiếp bằng `snapshot` / `diffSnapshots` (đọc thẳng XML, không qua `readDocx`). Thành viên nhóm có thể tự tái lập bảng này trên Windows/Linux/macOS (không ghi tệp vào repo):
+
+```bash
+cd frontend
+node src/modules/formatting/fixtures/eval-preset.mjs
+```
+
+*(Thêm `--out <thu-muc>` nếu muốn xuất 21 tệp `.docx` đầu ra và `preset-results.json` ra ngoài repo.)*
 
 | # | Tệp mẫu | Mẫu (`presetId`) | Đoạn | Giữ nguyên nội dung | Giữ bố cục | Đúng mẫu (%) | Ghi chú thuộc tính lệch / bố cục | `read` (ms) | `apply` (ms) | Tổng (ms) |
 |---:|---|---|---:|---|---|---|---|---:|---:|---:|
-| 1 | `van-ban-thuong.docx` | `course-report` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 27,2 | 148,2 | 175,4 |
-| 2 | `van-ban-thuong.docx` | `thesis` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 22,1 | 78,3 | 100,4 |
-| 3 | `van-ban-thuong.docx` | `administrative` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 14,3 | 61,9 | 76,2 |
-| 4 | `co-bang.docx` | `course-report` | 50 | Đạt | Đạt | 100% (11/11) | — | 37,5 | 60,1 | 97,6 |
-| 5 | `co-bang.docx` | `thesis` | 50 | Đạt | Đạt | 100% (11/11) | — | 28,7 | 107,0 | 135,7 |
-| 6 | `co-bang.docx` | `administrative` | 50 | Đạt | Đạt | 100% (11/11) | — | 16,5 | 56,0 | 72,5 |
-| 7 | `co-hinh.docx` | `course-report` | 14 | Đạt | Đạt | 100% (11/11) | — | 21,6 | 66,2 | 87,8 |
-| 8 | `co-hinh.docx` | `thesis` | 14 | Đạt | Đạt | 100% (11/11) | — | 24,6 | 68,9 | 93,5 |
-| 9 | `co-hinh.docx` | `administrative` | 14 | Đạt | Đạt | 100% (11/11) | — | 18,6 | 55,0 | 73,6 |
-| 10 | `co-cong-thuc.docx` | `course-report` | 11 | Đạt | Đạt | 100% (11/11) | — | 14,6 | 40,8 | 55,4 |
-| 11 | `co-cong-thuc.docx` | `thesis` | 11 | Đạt | Đạt | 100% (11/11) | — | 15,6 | 50,6 | 66,2 |
-| 12 | `co-cong-thuc.docx` | `administrative` | 11 | Đạt | Đạt | 100% (11/11) | — | 11,8 | 43,5 | 55,3 |
-| 13 | `co-muc-luc.docx` | `course-report` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 23,1 | 62,9 | 86,0 |
-| 14 | `co-muc-luc.docx` | `thesis` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 27,1 | 71,1 | 98,1 |
-| 15 | `co-muc-luc.docx` | `administrative` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 28,3 | 80,7 | 109,0 |
-| 16 | `dai-tren-100-trang.docx` | `course-report` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 530,6 | 1.498,3 | 2.028,9 |
-| 17 | `dai-tren-100-trang.docx` | `thesis` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 581,4 | 1.532,3 | 2.113,7 |
-| 18 | `dai-tren-100-trang.docx` | `administrative` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 572,2 | 2.083,6 | 2.655,7 |
-| 19 | `cai-lenh.docx` | `course-report` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 19,0 | 62,9 | 81,9 |
-| 20 | `cai-lenh.docx` | `thesis` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 35,8 | 77,4 | 113,2 |
-| 21 | `cai-lenh.docx` | `administrative` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 10,2 | 34,4 | 44,6 |
+| 1 | `van-ban-thuong.docx` | `course-report` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 19,0 | 151,6 | 170,6 |
+| 2 | `van-ban-thuong.docx` | `thesis` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 14,6 | 65,1 | 79,7 |
+| 3 | `van-ban-thuong.docx` | `administrative` | 26 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (lỗi #1); chữ chân trang cũ giữ nguyên | 15,1 | 50,2 | 65,4 |
+| 4 | `co-bang.docx` | `course-report` | 50 | Đạt | Đạt | 100% (11/11) | — | 18,1 | 82,8 | 100,9 |
+| 5 | `co-bang.docx` | `thesis` | 50 | Đạt | Đạt | 100% (11/11) | — | 21,5 | 79,5 | 101,0 |
+| 6 | `co-bang.docx` | `administrative` | 50 | Đạt | Đạt | 100% (11/11) | — | 14,0 | 41,3 | 55,3 |
+| 7 | `co-hinh.docx` | `course-report` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng chú thích `Hình 1.` mất căn giữa (lỗi #1) | 20,0 | 59,0 | 79,1 |
+| 8 | `co-hinh.docx` | `thesis` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng chú thích `Hình 1.` mất căn giữa (lỗi #1) | 16,3 | 61,0 | 77,4 |
+| 9 | `co-hinh.docx` | `administrative` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng chú thích `Hình 1.` mất căn giữa (lỗi #1) | 16,5 | 41,4 | 58,0 |
+| 10 | `co-cong-thuc.docx` | `course-report` | 11 | Đạt | Đạt | 100% (11/11) | — | 15,9 | 26,6 | 42,6 |
+| 11 | `co-cong-thuc.docx` | `thesis` | 11 | Đạt | Đạt | 100% (11/11) | — | 10,0 | 39,3 | 49,4 |
+| 12 | `co-cong-thuc.docx` | `administrative` | 11 | Đạt | Đạt | 100% (11/11) | — | 12,6 | 39,0 | 51,6 |
+| 13 | `co-muc-luc.docx` | `course-report` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 21,5 | 60,9 | 82,4 |
+| 14 | `co-muc-luc.docx` | `thesis` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 16,2 | 45,9 | 62,2 |
+| 15 | `co-muc-luc.docx` | `administrative` | 34 | Đạt | **Không đạt** | 90,9% (10/11) | Trùng `PAGE` header & footer (#2); bìa mất căn giữa (#1) | 16,7 | 56,4 | 73,2 |
+| 16 | `dai-tren-100-trang.docx` | `course-report` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 473,5 | 1.299,7 | 1.773,2 |
+| 17 | `dai-tren-100-trang.docx` | `thesis` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 463,1 | 1.549,8 | 2.012,8 |
+| 18 | `dai-tren-100-trang.docx` | `administrative` | 999 | Đạt | **Không đạt** | 100% (11/11) | Bìa mất căn giữa (#1); section ngang xoay dọc (#7) | 558,4 | 1.297,3 | 1.855,7 |
+| 19 | `cai-lenh.docx` | `course-report` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 6,2 | 24,2 | 30,4 |
+| 20 | `cai-lenh.docx` | `thesis` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 8,7 | 25,0 | 33,7 |
+| 21 | `cai-lenh.docx` | `administrative` | 14 | Đạt | **Không đạt** | 100% (11/11) | Dòng tiêu đề căn giữa đầu trang bị căn đều (#1) | 9,2 | 36,5 | 45,7 |
 
-> Trên các lượt `dai-tren-100-trang.docx` (102 trang gốc), thời gian xử lý toàn bộ trong JS thuần (Node + JSDOM) chỉ khoảng **2,0–2,7 giây**. Tệp `co-muc-luc.docx` có `PAGE` căn giữa ở footer đúng yêu cầu mẫu nhưng vẫn còn `PAGE` căn phải ở header gốc.
+> Trên các lượt `dai-tren-100-trang.docx` (102 trang gốc), thời gian xử lý toàn bộ trong JS thuần (Node + JSDOM) chỉ khoảng **1,8–2,0 giây**. Tệp `co-muc-luc.docx` có `PAGE` căn giữa ở footer đúng yêu cầu mẫu nhưng vẫn còn `PAGE` căn phải ở header gốc.
 
 ---
 
@@ -119,7 +127,7 @@ Minh họa trực quan: cả 2 ảnh (`wp:inline`, `wp:anchor`) và hộp văn b
 
 | # | Điểm nghi có lỗi | Vị trí code | Kết luận thực nghiệm | Bằng chứng cụ thể | Mức độ | Đề xuất người xử lý |
 |---:|---|---|---|---|---|---|
-| 1 | Bìa và dòng căn giữa bị căn lại | `docx-apply.ts:setBody` | **Xác nhận lỗi** | Trên `van-ban-thuong.docx`, cả 6/6 dòng bìa đổi từ `jc="center", firstLine=null` → `jc="both", firstLine="567"` (thấy rõ ở ảnh Trước/Sau). | Trung bình (hình thức) | `Truong102006` |
+| 1 | Bìa và dòng căn giữa bị căn lại | `docx-apply.ts:setBody` | **Xác nhận lỗi** | Trên `van-ban-thuong.docx`, cả 6/6 dòng bìa đổi từ `jc="center", firstLine=null` → `jc="both", firstLine="567"` (thấy rõ ở ảnh Trước/Sau); trên `co-hinh.docx`, chú thích `Hình 1.` cũng bị đổi từ `center` → `both`. | Trung bình (hình thức) | `Truong102006` |
 | 2 | Hai số trang khi tệp đã có số trang ở đầu trang | `docx-parts.ts:numberPages` | **Xác nhận lỗi** | Trên `co-muc-luc.docx`, sau định dạng có `PAGE` ở cả `header1/header2` và `footer1/footer2`; Word 16.0 hiển thị đồng thời số trang ở góc trên phải lẫn giữa đáy trang. | Trung bình (hình thức) | `Truong102006` |
 | 3 | Style danh sách của Word bị bỏ qua | `docx-apply.ts:476` | **Xác nhận lỗi** | Trên `van-ban-thuong.docx`, cả 6 mục danh sách mang style `ListParagraph` (không khớp regex `/^(Normal|BodyText\d*|TextBody|BodyTextFirstIndent)$/i`), giữ nguyên phông Calibri cũ (`fonts: [null]`). | Trung bình (hình thức) | `Truong102006` |
 | 4 | Tiêu đề có sẵn giữ phông cũ | `docx-apply.ts:setBody` | **Xác nhận lỗi** | `CHƯƠNG 1` (`Heading1`) giữ `rFonts w:ascii="Calibri"` màu xanh trong khi `CHƯƠNG 2` (`Normal`) đổi sang Times New Roman 13 pt. | Thấp–Trung bình (hình thức) | `Truong102006` |
@@ -136,11 +144,11 @@ Minh họa trực quan: cả 2 ảnh (`wp:inline`, `wp:anchor`) và hộp văn b
 
 ## 6. Kết luận Đợt 1 & bước tiếp theo (Đợt 2)
 
-- **An toàn nội dung:** **Đạt 100% (21/21 lượt không AI, 7/7 lũy đẳng, 52/52 test mới xanh, 7/7 tệp mở sạch trong Word 16.0)**. Chưa phát hiện bất kỳ lỗi làm mất chữ, mất bảng/hình/công thức hay hỏng cấu trúc XML nào.
-- **Ghi chú kiểm tra cục bộ:** `npm run lint` (0 lỗi, 19 cảnh báo cũ, 0 cảnh báo mới), `npm run typecheck` và `npm test` (23/23 tệp, **228/228 test**) đều qua khi không có `AI_API_KEY`. Riêng `npm run build` cục bộ gặp lỗi thiếu pagefile của máy Windows chủ (`os error 1455` / `Zone Allocation failed` ở Turbopack khi biên dịch các tệp không liên quan); CI trên Ubuntu sẽ xác nhận lại `npm run build` khi mở PR.
-- **Chất lượng trình bày:** Các lỗi `#1`, `#2`, `#3`, `#4`, `#7`, `#8` đều là lỗi hình thức/bố cục/bỏ qua đoạn — nên tạo issue `bug` riêng để `Truong102006` và `CallMeeTiiu` ưu tiên sửa (đặc biệt là `#1` mất căn giữa bìa, `#2` hai số trang, `#3` `ListParagraph`, và `#7` xoay section ngang).
+- **An toàn nội dung:** **Đạt 100% (21/21 lượt không AI, 7/7 lũy đẳng, 57/57 test mới xanh, 7/7 tệp mở sạch trong Word 16.0)**. Chưa phát hiện bất kỳ lỗi làm mất chữ, mất bảng/hình/công thức hay hỏng cấu trúc XML nào.
+- **Ghi chú kiểm tra & CI:** `npm run lint` (0 lỗi, 19 cảnh báo cũ, 0 cảnh báo mới), `npm run typecheck` và `npm test` (23/23 tệp, **233/233 test**) đều qua khi không có `AI_API_KEY`; ma trận 21 lượt tái lập trực tiếp qua `cd frontend && node src/modules/formatting/fixtures/eval-preset.mjs`. **PR [#266](https://github.com/Team13-SE100-R11/se100-photocopy-management/pull/266)** đã mở vào `dev/ai-format` và vượt qua toàn bộ kiểm tra CI trên Ubuntu (gồm cả `npm run build`, migration/seed, E2E Playwright và Vercel). *(Ghi chú máy cục bộ: `npm run build` trên Windows có thể gặp giới hạn pagefile `os error 1455` của Turbopack nên được xác nhận trực tiếp trên Ubuntu CI.)*
+- **Chất lượng trình bày:** Các lỗi `#1`, `#2`, `#3`, `#4`, `#7`, `#8` đều là lỗi hình thức/bố cục/bỏ qua đoạn — nên tạo issue `bug` riêng để `Truong102006` và `CallMeeTiiu` ưu tiên sửa (đặc biệt là `#1` mất căn giữa bìa/chú thích hình, `#2` hai số trang, `#3` `ListParagraph`, và `#7` xoay section ngang).
 - **Còn lại cho Đợt 2:**
   1. Điền `AI_API_KEY` cục bộ vào `frontend/.env.local` (tuyệt đối không commit).
   2. Chạy **8 lượt AI thật** ở mục 3 (xác nhận `source === "ai"`), chấm điểm nhận diện tiêu đề theo `ground-truth.json` (nhất là 16 tiêu đề sau đoạn ngắn thứ 400 ở `dai-tren-100-trang.docx`) và kiểm tra `cai-lenh.docx` trước AI thật.
   3. Mở kiểm tra lại các tệp đầu ra AI bằng Word 16.0 thật và điền số liệu vào mục 3.
-  4. Mở PR từ `test/257-kiem-thu-dinh-dang` vào `dev/ai-format` (**không** vào `main`), chờ duyệt, đóng tay `#257` và báo `phuocthuan123vt` cập nhật `#258`.
+  4. Mở PR Đợt 2 vào `dev/ai-format` (**không** vào `main`), chờ duyệt, đóng tay `#257` và báo `phuocthuan123vt` cập nhật `#258`.

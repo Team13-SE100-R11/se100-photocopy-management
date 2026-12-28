@@ -7,7 +7,7 @@ import type { FormatOp } from "../types";
 import { applyOps } from "./docx-apply";
 import { readDocx } from "./docx-read";
 import { diffSnapshots, M, snapshot } from "./docx-snapshot";
-import { all, attr, save, xml } from "./docx-xml";
+import { all, attr, child, save, xml } from "./docx-xml";
 import { parsePlanRequest } from "./plan-request";
 import { FORMAT_PRESETS, presetPlan, type PresetId } from "./presets";
 
@@ -237,6 +237,108 @@ describe("kiểm thử giữ nguyên nội dung trên bộ tệp Word thật (#2
         save(zip, "word/document.xml", root);
       });
       expect(diffSnapshots(base, await snapshot(mutated)).some((d) => d.includes("tocFields"))).toBe(true);
+    });
+
+    it("phát hiện dời một w:r sang đoạn w:p kế bên (dù tổng chuỗi w:t không đổi)", async () => {
+      const input = await loadFixture("van-ban-thuong.docx");
+      const base = await snapshot(input);
+      const mutated = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        const body = child(root, "body")!;
+        const directParas = Array.from(body.children).filter((el) => el.localName === "p");
+        let moved = false;
+        for (let i = 0; i < directParas.length - 1; i++) {
+          const cur = directParas[i];
+          const next = directParas[i + 1];
+          const directRuns = Array.from(cur.children).filter((el) => el.localName === "r");
+          const lastRun = directRuns.at(-1);
+          if (!lastRun) continue;
+          const runText = all(lastRun, "t").map((t) => t.textContent ?? "").join("");
+          if (!runText.length) continue;
+          const nextPPr = child(next, "pPr");
+          if (nextPPr) next.insertBefore(lastRun, nextPPr.nextSibling);
+          else next.insertBefore(lastRun, next.firstChild);
+          moved = true;
+          break;
+        }
+        expect(moved).toBe(true);
+        save(zip, "word/document.xml", root);
+      });
+      const after = await snapshot(mutated);
+      expect(after.documentTexts).toEqual(base.documentTexts);
+      expect(diffSnapshots(base, after).some((d) => d.includes("w:p"))).toBe(true);
+    });
+
+    it("phát hiện xóa ngắt dòng/trang w:br hoặc ký tự tab w:tab", async () => {
+      const normalInput = await loadFixture("van-ban-thuong.docx");
+      const normalBase = await snapshot(normalInput);
+      expect(normalBase.counts.breaks).toBeGreaterThan(0);
+      const dropBreak = await mutateZip(normalInput, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "br")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      expect(diffSnapshots(normalBase, await snapshot(dropBreak)).some((d) => d.includes("breaks"))).toBe(true);
+
+      const tocInput = await loadFixture("co-muc-luc.docx");
+      const tocBase = await snapshot(tocInput);
+      expect(tocBase.counts.tabs).toBeGreaterThan(0);
+      const dropTab = await mutateZip(tocInput, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "tab")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      expect(diffSnapshots(tocBase, await snapshot(dropTab)).some((d) => d.includes("tabs"))).toBe(true);
+    });
+
+    it("phát hiện xóa ô gộp ngang w:gridSpan hoặc gộp dọc w:vMerge", async () => {
+      const input = await loadFixture("co-bang.docx");
+      const base = await snapshot(input);
+      expect(base.counts.gridSpans).toBeGreaterThan(0);
+      expect(base.counts.vMerges).toBeGreaterThan(0);
+      const dropGridSpan = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "gridSpan")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      const dropVMerge = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "vMerge")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      expect(diffSnapshots(base, await snapshot(dropGridSpan)).some((d) => d.includes("gridSpans"))).toBe(true);
+      expect(diffSnapshots(base, await snapshot(dropVMerge)).some((d) => d.includes("vMerges"))).toBe(true);
+    });
+
+    it("phát hiện xóa cấu trúc danh sách w:numPr", async () => {
+      const input = await loadFixture("van-ban-thuong.docx");
+      const base = await snapshot(input);
+      expect(base.counts.numPrs).toBeGreaterThan(0);
+      const dropNumPr = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "numPr")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      expect(diffSnapshots(base, await snapshot(dropNumPr)).some((d) => d.includes("numPrs"))).toBe(true);
+    });
+
+    it("phát hiện xóa liên kết w:hyperlink hoặc đánh dấu w:bookmarkStart trong mục lục", async () => {
+      const input = await loadFixture("co-muc-luc.docx");
+      const base = await snapshot(input);
+      expect(base.counts.hyperlinks).toBeGreaterThan(0);
+      expect(base.counts.bookmarks).toBeGreaterThan(0);
+      const dropHyperlink = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "hyperlink")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      const dropBookmark = await mutateZip(input, async (zip) => {
+        const root = await xml(zip, "word/document.xml", "document");
+        all(child(root, "body")!, "bookmarkStart")[0].remove();
+        save(zip, "word/document.xml", root);
+      });
+      expect(diffSnapshots(base, await snapshot(dropHyperlink)).some((d) => d.includes("hyperlinks"))).toBe(true);
+      expect(diffSnapshots(base, await snapshot(dropBookmark)).some((d) => d.includes("bookmarks"))).toBe(true);
     });
   });
 });

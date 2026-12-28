@@ -29,10 +29,18 @@ export type DocxCounts = {
   tocFields: number;
   footnoteRefs: number;
   sections: number;
+  breaks: number;
+  tabs: number;
+  gridSpans: number;
+  vMerges: number;
+  numPrs: number;
+  hyperlinks: number;
+  bookmarks: number;
 };
 
 export type DocxSnapshot = {
   documentTexts: string[];
+  paragraphTexts: string[];
   mathTexts: string[];
   counts: DocxCounts;
   media: Record<string, string>;
@@ -56,6 +64,35 @@ function walkWordElements(root: Element): Element[] {
     for (let i = el.children.length - 1; i >= 0; i--) stack.push(el.children[i]);
   }
   return result;
+}
+
+function collectParagraphText(p: Element): string {
+  const parts: string[] = [];
+  const stack: Element[] = [];
+  for (let i = p.children.length - 1; i >= 0; i--) stack.push(p.children[i]);
+  while (stack.length) {
+    const el = stack.pop()!;
+    if (el.namespaceURI === W) {
+      if (el.localName === "p") continue;
+      if (el.localName === "t") {
+        parts.push(el.textContent ?? "");
+        continue;
+      }
+      if (el.localName === "tab") {
+        parts.push("\t");
+        continue;
+      }
+      if (el.localName === "br" || el.localName === "cr") {
+        parts.push("\n");
+        continue;
+      }
+    } else if (el.namespaceURI === M && el.localName === "t") {
+      parts.push(el.textContent ?? "");
+      continue;
+    }
+    for (let i = el.children.length - 1; i >= 0; i--) stack.push(el.children[i]);
+  }
+  return parts.join("");
 }
 
 function countFieldMatches(root: Element, pattern: RegExp): number {
@@ -151,13 +188,15 @@ export async function snapshot(file: Blob): Promise<DocxSnapshot> {
   if (!body) throw new Error("Thiếu word:body trong word/document.xml");
 
   const documentTexts = all(root, "t").map((el) => el.textContent ?? "");
+  const bodyParagraphs = all(body, "p");
+  const paragraphTexts = bodyParagraphs.map(collectParagraphText);
   const mathTexts = Array.from(root.getElementsByTagNameNS(M, "t")).map((el) => el.textContent ?? "");
 
   const sections = all(body, "sectPr").filter((s) => ["body", "pPr"].includes(s.parentElement?.localName ?? ""));
   const tocSdts = all(body, "sdt").filter((sdt) => countFieldMatches(sdt, TOC_INSTR) > 0).length;
 
   const counts: DocxCounts = {
-    paragraphs: all(body, "p").length,
+    paragraphs: bodyParagraphs.length,
     tables: all(body, "tbl").length,
     rows: all(body, "tr").length,
     cells: all(body, "tc").length,
@@ -170,6 +209,13 @@ export async function snapshot(file: Blob): Promise<DocxSnapshot> {
     tocFields: countFieldMatches(body, TOC_INSTR),
     footnoteRefs: all(body, "footnoteReference").length,
     sections: sections.length,
+    breaks: all(body, "br").length + all(body, "cr").length,
+    tabs: all(body, "tab").length,
+    gridSpans: all(body, "gridSpan").length,
+    vMerges: all(body, "vMerge").length,
+    numPrs: all(body, "numPr").length,
+    hyperlinks: all(body, "hyperlink").length,
+    bookmarks: all(body, "bookmarkStart").length,
   };
 
   const media: Record<string, string> = {};
@@ -240,7 +286,7 @@ export async function snapshot(file: Blob): Promise<DocxSnapshot> {
     }
   }
 
-  return { documentTexts, mathTexts, counts, media, extraParts, headers, footers, headerFiles, footerFiles, integrityErrors };
+  return { documentTexts, paragraphTexts, mathTexts, counts, media, extraParts, headers, footers, headerFiles, footerFiles, integrityErrors };
 }
 
 /** So sánh hai bản chụp, trả về mảng mô tả sai lệch (rỗng nếu giữ nguyên đầy đủ). */
@@ -254,6 +300,14 @@ export function diffSnapshots(before: DocxSnapshot, after: DocxSnapshot): string
     diffs.push(
       `Lệch chữ w:t tại vị trí ${textIdx} (trước=${before.documentTexts.length}, sau=${after.documentTexts.length}): ` +
       `${JSON.stringify(before.documentTexts[textIdx] ?? "<hết>")} -> ${JSON.stringify(after.documentTexts[textIdx] ?? "<hết>")}`,
+    );
+  }
+
+  const paraIdx = firstDiffIndex(before.paragraphTexts, after.paragraphTexts);
+  if (paraIdx >= 0) {
+    diffs.push(
+      `Lệch nội dung đoạn w:p tại vị trí ${paraIdx} (trước=${before.paragraphTexts.length}, sau=${after.paragraphTexts.length}): ` +
+      `${JSON.stringify(before.paragraphTexts[paraIdx] ?? "<hết>")} -> ${JSON.stringify(after.paragraphTexts[paraIdx] ?? "<hết>")}`,
     );
   }
 
