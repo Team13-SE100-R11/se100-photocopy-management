@@ -6,7 +6,7 @@ const typesPath = "[Content_Types].xml";
 
 const pageField = /^\s*PAGE\b/i;
 
-function hasPageField(p: Element) {
+export function hasPageField(p: Element) {
   // Each complex field has its own instruction, possibly split across runs.
   const fields: (string | null)[] = [];
   for (const el of all(p, "*")) {
