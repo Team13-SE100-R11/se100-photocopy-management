@@ -6,6 +6,7 @@ import { isLive } from "@/lib/mock-config";
 import { createPublicCareRequest } from "../care-actions";
 import { addWebRequest } from "../services/care-store";
 import { rememberRequest } from "./my-requests";
+import { unwrap } from "@/lib/action-result";
 
 const field =
   "h-10 w-full rounded-lg bg-muted px-3 text-sm ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -26,7 +27,7 @@ export function SupportRequestForm({ defaultName = "", defaultPhone = "" }: { de
     startTransition(async () => {
       try {
         const r = isLive("accounts")
-          ? await createPublicCareRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() })
+          ? await unwrap(createPublicCareRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() }))
           : addWebRequest({ customer: v.customer.trim(), phone: v.phone.trim(), order: v.order.trim(), content: v.content.trim() });
         rememberRequest(r.id);
         setSent(r.id);

@@ -40,6 +40,7 @@ export default defineConfig({
     env: {
       ...process.env,
       NEXT_PUBLIC_USE_MOCK: "true",
+      NEXT_PUBLIC_LIVE_MODULES: "",
       AUTH_ENABLED: mode === "guest" ? "true" : "false",
       NEXT_PUBLIC_SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",

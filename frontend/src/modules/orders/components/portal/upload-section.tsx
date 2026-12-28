@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { PortalFile } from "../../dto/portal";
-import { defaultPortalConfig } from "../../services";
+import { defaultPortalConfig, isAllowedDocumentLink } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
 import { mergeImagesToPdf } from "../../services/pdf-merge";
 import { IntakeSection } from "../intake-section";
@@ -14,7 +14,6 @@ const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
 const EXT = /\.(pdf|docx|pptx|jpe?g|png)$/i;
 const MAX_MB = 50;
 const MAX_FILES = 10;
-const LINK_HOSTS = /(drive\.google\.com|docs\.google\.com|onedrive\.live\.com|1drv\.ms|sharepoint\.com)/i;
 
 const kindOf = (name: string): PortalFile["kind"] => (/\.pdf$/i.test(name) ? "pdf" : "doc");
 
@@ -88,13 +87,15 @@ export function UploadSection({
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
-    const okSize = okType.filter((f) => f.size <= MAX_MB * 1024 * 1024);
+    const notEmpty = okType.filter((f) => f.size > 0);
+    const okSize = notEmpty.filter((f) => f.size <= MAX_MB * 1024 * 1024);
     const current = filesRef.current;
     const room = Math.max(0, MAX_FILES - current.length);
     const ok = okSize.slice(0, room);
     const problems: string[] = [];
     if (okType.length < all.length) problems.push("Có tệp sai định dạng (chỉ nhận PDF, DOCX, PPTX, JPG, PNG)");
-    if (okSize.length < okType.length) problems.push(`có tệp lớn hơn ${MAX_MB}MB, hãy gửi bằng link Google Drive/OneDrive`);
+    if (notEmpty.length < okType.length) problems.push("có tệp rỗng (0 byte)");
+    if (okSize.length < notEmpty.length) problems.push(`có tệp lớn hơn ${MAX_MB}MB, hãy gửi bằng link Google Drive/OneDrive`);
     if (ok.length < okSize.length) problems.push(`mỗi đơn tối đa ${MAX_FILES} tệp`);
     setError(problems.length ? `${problems.join("; ")}. Các tệp đó đã bị bỏ qua.` : null);
     if (!ok.length) return;
@@ -135,13 +136,7 @@ export function UploadSection({
       setError(`Mỗi đơn tối đa ${MAX_FILES} tệp.`);
       return;
     }
-    let ok = false;
-    try {
-      ok = ["http:", "https:"].includes(new URL(url).protocol) && LINK_HOSTS.test(new URL(url).hostname);
-    } catch {
-      ok = false;
-    }
-    if (!ok) {
+    if (!isAllowedDocumentLink(url)) {
       setError("Chỉ nhận đường link Google Drive hoặc OneDrive. Hãy mở quyền chia sẻ để nhân viên xem được.");
       return;
     }
@@ -168,8 +163,8 @@ export function UploadSection({
   const replace = async (list: FileList | null) => {
     const f = list?.[0];
     if (!f || !replacing) return;
-    if (!EXT.test(f.name) || f.size > MAX_MB * 1024 * 1024) {
-      setError(`Tệp thay thế phải đúng định dạng và tối đa ${MAX_MB}MB.`);
+    if (!EXT.test(f.name) || f.size === 0 || f.size > MAX_MB * 1024 * 1024) {
+      setError(`Tệp thay thế phải đúng định dạng, không rỗng và tối đa ${MAX_MB}MB.`);
       setReplacing(null);
       return;
     }
@@ -362,13 +357,13 @@ export function UploadSection({
                   </div>
                 ) : (
                   <label className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                    Số trang (ước tính)
+                    {f.rawFile && !f.pagesEntered ? "Nhập số trang" : "Số trang (ước tính)"}
                     <input
                       type="number"
                       min={1}
                       value={f.pages}
                       onChange={(e) =>
-                        onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Number(e.target.value) || 1) } : x)))
+                        onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Math.trunc(Number(e.target.value)) || 1), pagesEntered: true } : x)))
                       }
                       className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />

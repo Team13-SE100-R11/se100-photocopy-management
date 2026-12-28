@@ -22,7 +22,7 @@ export function useOrderControls(onMessage: (text: string, ok: boolean) => void)
   const reload = useCallback(async () => {
     if (!isLive("orders")) return;
     try {
-      const res = await fetch("/api/orders?limit=100");
+      const res = await fetch("/api/orders?limit=200&active=1");
       if (!res.ok) return;
       const body = (await res.json().catch(() => null)) as { orders?: TrackedOrder[] } | null;
       if (Array.isArray(body?.orders)) setOrders(body.orders);
@@ -61,7 +61,8 @@ export function useOrderControls(onMessage: (text: string, ok: boolean) => void)
             : o,
         ),
       );
-      onMessage(doneText[action](code), true);
+      const paid = action === "cancel" ? target.amountPaid ?? 0 : 0;
+      onMessage(doneText[action](code) + (paid > 0 ? " Khoản tiền cần hoàn nằm ở mục Hoàn tiền & Hóa đơn, chờ duyệt." : ""), true);
       return true;
     } finally {
       setBusy(false);

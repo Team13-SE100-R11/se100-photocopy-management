@@ -11,16 +11,22 @@ const handoverMeta: Record<HandoverStatus, { label: string; cls: string }> = {
   done: { label: "Đã nhận đủ", cls: "bg-emerald-100 text-emerald-800" },
 };
 
+/** Đơn thật chưa in xong (hoặc đã xác nhận bỏ) thì chưa thể bàn giao */
+const handoverOf = (r: SettlementRow) =>
+  r.handover !== "done" && r.readyForPickup === false ? { label: "Chưa sẵn sàng giao", cls: "bg-muted text-muted-foreground" } : handoverMeta[r.handover];
+
 const due = (r: SettlementRow) => r.total - r.paid;
 
 export function SettlementTable({
   rows,
   onCollect,
   onHandover,
+  loading = false,
 }: {
   rows: SettlementRow[];
   onCollect: (code: string) => void;
   onHandover: (code: string) => void;
+  loading?: boolean;
 }) {
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
@@ -31,8 +37,8 @@ export function SettlementTable({
           rowKey={(r) => r.code}
           minWidth={860}
           empty={
-            <EmptyBlock icon={Banknote} title="Chưa có đơn chờ thanh toán">
-              Các đơn hoàn tất in hoặc chờ thu tiền sẽ hiển thị tại đây.
+            <EmptyBlock icon={Banknote} title={loading ? "Đang tải danh sách đơn…" : "Chưa có đơn chờ thanh toán"}>
+              {loading ? "Vui lòng chờ trong giây lát." : "Các đơn hoàn tất in hoặc chờ thu tiền sẽ hiển thị tại đây."}
             </EmptyBlock>
           }
           columns={[
@@ -63,8 +69,8 @@ export function SettlementTable({
               key: "handover",
               header: "Bàn giao",
               cell: (r) => (
-                <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap", handoverMeta[r.handover].cls)}>
-                  {handoverMeta[r.handover].label}
+                <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap", handoverOf(r).cls)}>
+                  {handoverOf(r).label}
                 </span>
               ),
             },

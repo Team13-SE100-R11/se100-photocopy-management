@@ -4,64 +4,20 @@ import {
   CalendarCheck,
   Clock,
   Download,
-  FileText,
-  Lightbulb,
-  Coins,
-  Receipt,
-  Scissors,
-  ShieldCheck,
-  Sparkles,
-  Wrench,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { formatVnd } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { PortalQuote, PortalQuoteLine } from "../../dto/portal";
-import { DEPOSIT_PCT, DEPOSIT_THRESHOLD } from "../../services";
+import type { PortalQuote } from "../../dto/portal";
+import type { DepositPolicy } from "@/modules/pricing/services/quote-rules";
 
 const noop = () => () => {};
 
-type Tone = "print" | "finish" | "free";
-
-const tones: Record<Tone, { chip: string; icon: React.ReactNode }> = {
-  print: { chip: "bg-primary", icon: <FileText className="size-4" /> },
-  finish: { chip: "bg-primary", icon: <Wrench className="size-4" /> },
-  free: { chip: "bg-primary", icon: <Scissors className="size-4" /> },
-};
-
-function Line({ l, tone }: { l: PortalQuoteLine; tone: Tone }) {
-  const t = tones[tone];
-  return (
-    <li className="group flex gap-3 rounded-xl p-2.5 transition-colors hover:bg-primary/5">
-      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-white shadow-sm transition-transform", t.chip)}>
-        {t.icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <p className="min-w-0 text-sm leading-snug font-semibold break-all">{l.title}</p>
-          {l.free ? (
-            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">MIỄN PHÍ</span>
-          ) : (
-            <span className="shrink-0 text-sm font-bold whitespace-nowrap tabular-nums">{formatVnd(l.amount)}</span>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs leading-snug break-words text-muted-foreground">{l.detail}</p>
-        {l.unit && (
-          <span className="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">{l.unit}</span>
-        )}
-      </div>
-    </li>
-  );
-}
-
 export function QuotePanel({
   quote,
+  policy,
   orderCode,
-  points,
-  isGuest,
-  usePoints,
-  onUsePoints,
   canSubmit,
   blocker,
   onSubmit,
@@ -71,13 +27,8 @@ export function QuotePanel({
   onRequote,
 }: {
   quote: PortalQuote;
+  policy: DepositPolicy;
   orderCode: string;
-  /** Điểm tích lũy hiện có của khách */
-  points: number;
-  /** Khách vãng lai không tích và không dùng điểm */
-  isGuest: boolean;
-  usePoints: boolean;
-  onUsePoints: (v: boolean) => void;
   canSubmit: boolean;
   /** Lý do chưa bấm Đặt in được */
   blocker?: string | null;
@@ -114,6 +65,13 @@ export function QuotePanel({
           {itemCount === 0 && <li className="text-muted-foreground">Chưa có tệp.</li>}
         </ul>
 
+        {quote.rounding > 0 && (
+          <p className={cn(row, "mt-2 text-sm text-muted-foreground")}>
+            <span>Làm tròn lên 1.000đ</span>
+            <span className="tabular-nums">{formatVnd(quote.rounding)}</span>
+          </p>
+        )}
+
         <div className={cn(row, "mt-4 border-t border-border pt-3")}>
           <span className="font-semibold">Tổng tiền</span>
           <span className="text-xl font-bold text-brand-accent tabular-nums">{formatVnd(quote.total)}</span>
@@ -122,7 +80,7 @@ export function QuotePanel({
         {quote.deposit > 0 ? (
           <div className="mt-3 space-y-1 rounded-lg bg-primary/5 p-3 text-sm">
             <p className="font-medium">
-              {quote.prepayAll ? "Cần trả trước toàn bộ (số điện thoại đã bỏ đơn từ 2 lần)" : `Đơn trên ${formatVnd(DEPOSIT_THRESHOLD)}: đặt cọc ${DEPOSIT_PCT}%`}
+              {quote.prepayAll ? `Cần trả trước toàn bộ (số điện thoại đã bỏ đơn từ ${policy.noShowPrepay} lần)` : `Đơn trên ${formatVnd(policy.threshold)}: đặt cọc ${policy.pct}%`}
             </p>
             <div className={row}><span className="text-muted-foreground">Cọc ngay</span><span className="font-semibold tabular-nums">{formatVnd(quote.deposit)}</span></div>
             <div className={row}><span className="text-muted-foreground">Trả khi nhận</span><span className="tabular-nums">{formatVnd(remaining)}</span></div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { AdminNav, BrandMark } from "./admin-sidebar";
+import { AdminNav, BrandMark, type NavData } from "./admin-sidebar";
 import { navFor, type StaffRole } from "./nav-config";
 
 const barCls =
@@ -48,11 +48,15 @@ const primary: Record<StaffRole, { href: string; label: string }[]> = {
 const isActive = (pathname: string, href: string) => (href.split("/").length === 2 ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
 
 /** Thanh điều hướng dưới cho nhân viên/quản trị viên trên mobile (dưới mốc lg); mục còn lại mở trong tờ "Thêm". */
-export function StaffBottomNav({ role }: { role: StaffRole }) {
+export function StaffBottomNav(nav: NavData) {
+  const { role, permissions } = nav;
   const pathname = usePathname();
   const [more, setMore] = useState(false);
-  const all = navFor(role);
-  const tabs = primary[role].map((p) => ({ ...p, icon: all.find((n) => n.href === p.href)!.icon }));
+  const all = navFor(role, permissions);
+  const tabs = primary[role].flatMap((p) => {
+    const item = all.find((n) => n.href === p.href);
+    return item ? [{ ...p, icon: item.icon }] : [];
+  });
   const moreActive = !tabs.some((t) => isActive(pathname, t.href));
 
   useEffect(() => {
@@ -94,7 +98,7 @@ export function StaffBottomNav({ role }: { role: StaffRole }) {
                 <X className="size-5" />
               </button>
             </div>
-            <AdminNav role={role} onNavigate={() => setMore(false)} />
+            <AdminNav {...nav} onNavigate={() => setMore(false)} />
           </div>
         </div>
       )}

@@ -50,14 +50,18 @@ export function FileSection({
     if (!list?.length) return;
     const all = Array.from(list);
     const okType = all.filter((f) => EXT.test(f.name));
-    const okSize = okType.filter((f) => f.size <= MAX_BYTES);
+    const notEmpty = okType.filter((f) => f.size > 0);
+    const okSize = notEmpty.filter((f) => f.size <= MAX_BYTES);
     const { overflowCount } = okSize.length ? onAddFiles(okSize) : { overflowCount: 0 };
 
     const problems: string[] = [];
     if (okType.length < all.length) {
       problems.push("Có tệp sai định dạng (chỉ hỗ trợ PDF, DOCX, PPTX, JPG, PNG)");
     }
-    if (okSize.length < okType.length) {
+    if (notEmpty.length < okType.length) {
+      problems.push("Có tệp rỗng (0 byte), hãy chọn lại tệp");
+    }
+    if (okSize.length < notEmpty.length) {
       problems.push("Có tệp vượt quá 50MB");
     }
     if (overflowCount > 0) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { paidOf } from "./order-rules";
 import type { TrackedOrder } from "./tracking-mock";
 
 type OrderRecord = {
@@ -13,6 +14,8 @@ type OrderRecord = {
   delivered_at?: string | null;
   created_at: string;
   updated_at: string;
+  payments?: { amount: number | string; status: string }[];
+  refund_requests?: { amount: number | string; status: string }[];
 };
 
 const stepByStatus: Record<string, number> = {
@@ -47,6 +50,7 @@ function toTrackedOrder(row: OrderRecord, phone?: string): TrackedOrder {
     eta: row.due_at ? new Date(row.due_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Chưa có thời gian hẹn",
     receive: "Nhận tại quầy Chi nhánh Trung tâm",
     total: Number(row.total_amount),
+    amountPaid: paidOf(row),
     times,
     readyAt: completedAt ?? undefined,
     deliveredAt: deliveredAt ?? undefined,
@@ -65,7 +69,7 @@ export async function fetchCustomerOrders(accountId: string, phone?: string): Pr
   if (!customer) return { customerId: "", orders: [] };
   const { data, error } = await supabase
     .from("print_orders")
-    .select("id, order_code, status, total_amount, due_at, created_at, updated_at, completed_at, delivered_at")
+    .select("id, order_code, status, total_amount, due_at, created_at, updated_at, completed_at, delivered_at, payments ( amount, status ), refund_requests ( amount, status )")
     .eq("customer_id", customer.id)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Không tải được lịch sử đơn hàng.");

@@ -21,6 +21,7 @@ import { isLive } from "@/lib/mock-config";
 import { ReorderButton } from "@/modules/orders/components/reorder-button";
 import { fetchCustomerOrders, subscribeCustomerOrders } from "@/modules/orders/services/live-orders";
 import { getSavedOrders, getServerSavedOrders, normalizeOrderCode, normalizePhone, subscribeOrders, trackedOrders, trackingSteps, type TrackedOrder } from "@/modules/orders/services";
+import { unwrap } from "@/lib/action-result";
 
 const CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000;
 
@@ -92,7 +93,7 @@ export function CustomerProfile({ user }: { user: SessionUser }) {
   useEffect(() => {
     if (!liveClaimsEnabled) return;
     let active = true;
-    void listOwnQualityClaims(user.id).then((next) => {
+    void unwrap(listOwnQualityClaims(user.id)).then((next) => {
       if (active) { setLiveClaims(next); setClaimsError(false); }
     }).catch(() => { if (active) setClaimsError(true); });
     return () => { active = false; };
@@ -141,7 +142,7 @@ export function CustomerProfile({ user }: { user: SessionUser }) {
             {orders.map((order) => {
               const abandoned = Boolean(order.abandonedAt || delivery.abandoned[order.code]);
               const state = abandoned ? "Đã xác nhận bỏ đơn" : trackingSteps[order.step] ?? "Đang xử lý";
-              const paid = Math.max(order.amountPaid ?? 0, order.depositState === "confirmed" ? order.deposit ?? 0 : 0);
+              const paid = (order.amountPaid ?? (order.depositState === "confirmed" ? order.deposit ?? 0 : 0));
               return (
                 <li key={order.code} className="flex flex-wrap items-center gap-3 py-4 first:pt-0 last:pb-0">
                   <div className="min-w-52 flex-1">
@@ -215,8 +216,8 @@ function QualityClaimForm({ user, orders, claims, live, onSubmitted, claimsError
 
     if (live) {
       setPending(true);
-      void submitQualityClaim({ configId: documentChoice.id, accountId: user.id, orderCode: matched.code, description: description.trim(), defectQty })
-        .then(() => listOwnQualityClaims(user.id))
+      void unwrap(submitQualityClaim({ configId: documentChoice.id, accountId: user.id, orderCode: matched.code, description: description.trim(), defectQty }))
+        .then(() => unwrap(listOwnQualityClaims(user.id)))
         .then((nextClaims) => {
           onSubmitted(nextClaims);
           setOrderCode("");

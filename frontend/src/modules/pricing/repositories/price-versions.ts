@@ -1,9 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { connection } from "next/server";
 import { isLive } from "@/lib/mock-config";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { PriceVersion, PriceVersionStatus } from "../services/price-config";
 import { DEFAULT_PRICE_CONFIG, type PriceConfig } from "../services/price-engine";
+import { DEFAULT_DEPOSIT_POLICY, type DepositPolicy } from "../services/quote-rules";
+import { loadDepositPolicy } from "./policy-repository";
 import { configToRules, rulesToConfig, type PriceRuleRow } from "../services/price-rules";
 
 /** Bảng giá đang áp dụng, dùng cho trang đặt in, trang bảng giá và quầy. Khách vãng lai cũng đọc được. */
@@ -13,6 +17,13 @@ export async function getCurrentPrices(): Promise<PriceConfig> {
   const { data, error } = await db.rpc("current_price_rules");
   if (error) throw error;
   return rulesToConfig(data as PriceRuleRow[]);
+}
+
+/** Quy tắc cọc đang hiệu lực để báo giá cho khách, kể cả khách vãng lai. */
+export async function getCurrentDepositPolicy(): Promise<DepositPolicy> {
+  if (!isLive("pricing")) return DEFAULT_DEPOSIT_POLICY;
+  await connection();
+  return loadDepositPolicy(createAdminClient());
 }
 
 interface VersionRow {

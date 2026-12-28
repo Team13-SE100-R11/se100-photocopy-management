@@ -8,7 +8,6 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
-import { Coins } from "lucide-react";
 import { createCustomerAction, listCustomersAction } from "../customer-actions";
 import type { AccountCustomer, NewCustomerInput } from "../dto";
 import { initialCustomers } from "../services";
@@ -46,17 +45,18 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
     };
   }, [live]);
 
-  const q = normalize(query.trim());
+  const q = normalize(query.trim().replace(/^#/, ""));
   const rows = customers.filter(
     (c) =>
       (!prepayOnly || c.noShowCount >= 2) &&
       (!q ||
         normalize(c.name).includes(q) ||
-        c.phone.replace(/\s/g, "").includes(q.replace(/\s/g, "")) ||
+        c.phone.replace(/\s/g, "").includes(q.replace(/[\s#]/g, "")) ||
         (c.taxCode ?? "").includes(q) ||
         c.orders.some((o) => normalize(o.code).includes(q) || normalize(o.title).includes(q))),
   );
-  const selected = customers.find((c) => c.id === selectedId) ?? null;
+  // Khách đang chọn bị lọc mất thì chuyển sang kết quả đầu tiên
+  const selected = rows.find((c) => c.id === selectedId) ?? rows[0] ?? null;
 
   const add = async (v: NewCustomerInput) => {
     setError(null);
@@ -138,8 +138,8 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
             <ResponsiveTable
               rows={rows}
               rowKey={(c) => c.id}
-              minWidth={640}
-              rowClassName={(c) => (c.id === selectedId ? "bg-primary/5" : undefined)}
+              minWidth={560}
+              rowClassName={(c) => (c.id === selected?.id ? "bg-primary/5" : undefined)}
               empty={<p className="px-4 py-10 text-center text-muted-foreground">{loading ? "Đang tải danh sách khách hàng…" : "Không tìm thấy khách hàng phù hợp."}</p>}
               columns={[
                 {
@@ -147,7 +147,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
                   header: "Khách hàng",
                   primary: true,
                   cell: (c) => (
-                    <button type="button" onClick={() => setSelectedId(c.id)} aria-pressed={c.id === selectedId} className="text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                    <button type="button" onClick={() => setSelectedId(c.id)} aria-pressed={c.id === selected?.id} className="text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                       <span className="block font-medium">{c.name}</span>
                       <span className="block text-xs font-normal text-muted-foreground">{c.phone}</span>
                     </button>
@@ -166,7 +166,7 @@ export function CustomerDirectory({ initialQuery = "" }: { initialQuery?: string
           </div>
         </section>
 
-        <CustomerDetail customer={selected} />
+        <CustomerDetail customer={selected} orderQuery={query} />
       </div>
 
       <CustomerFormDialog live={live} open={dialog} onClose={() => setDialog(false)} onSubmit={add} />

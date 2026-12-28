@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAttachStoragePath, confirmBlocker, isGuestStoragePath, mapDbOrderToTracked, needsConfirm, sanitizeStorageFileName, type DbOrderRow } from "./order-rules";
+import { canAttachStoragePath, confirmBlocker, isGuestStoragePath, mapDbOrderToTracked, needsConfirm, sanitizeStorageFileName, isAllowedDocumentLink, isUnsafeFileName, paidOf, type DbOrderRow } from "./order-rules";
 
 const row = (patch: Partial<DbOrderRow> = {}): DbOrderRow => ({
   id: "1",
@@ -69,5 +69,23 @@ describe("đường dẫn tệp in", () => {
     expect(canAttachStoragePath(`customers/ABC/${name}`, "ABC")).toBe(true);
     for (const p of [...bad, `customers/ABC/${name}`, `customers/ABC/../XYZ/${name}`]) expect(canAttachStoragePath(p, "XYZ"), p).toBe(false);
     expect(canAttachStoragePath(`customers/null/${name}`, null)).toBe(false);
+  });
+});
+
+describe("link tài liệu và số đã trả", () => {
+  it("chỉ nhận link https của Google Drive, OneDrive, SharePoint", () => {
+    for (const ok of ["https://drive.google.com/file/d/1/view", "https://1drv.ms/x", "https://truong.sharepoint.com/a"]) expect(isAllowedDocumentLink(ok)).toBe(true);
+    for (const bad of ["http://drive.google.com/a", "https://drive.google.com.evil.test/a", "https://evil.test/drive.google.com", "https://drive.google.com@evil.test", "javascript:alert(1)", ""]) expect(isAllowedDocumentLink(bad)).toBe(false);
+  });
+  it("chặn tên tệp chạy được", () => {
+    expect(isUnsafeFileName("virus.exe")).toBe(true);
+    expect(isUnsafeFileName("bai-tap.pdf")).toBe(false);
+  });
+  it("cộng khoản đã xác nhận, trừ khoản đã hoàn", () => {
+    expect(paidOf({
+      payments: [{ amount: "100000", status: "confirmed" }, { amount: 50000, status: "pending" }],
+      refund_requests: [{ amount: 20000, status: "paid" }, { amount: 5000, status: "pending" }],
+    })).toBe(80000);
+    expect(paidOf({})).toBe(0);
   });
 });

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Tabs, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
+import { useCurrentUserName } from "@/lib/current-user";
 import { isLive } from "@/lib/mock-config";
 import { createStaffCareRequest, listCareRequestsForStaff, replyToCareRequest, updateStaffCareRequest } from "../care-actions";
 import {
@@ -19,6 +20,7 @@ import {
   type CareStatus,
 } from "../services/care-store";
 import { createNotificationOnce } from "@/modules/delivery/services";
+import { unwrap } from "@/lib/action-result";
 
 export const careSeed: CareRequest[] = [
   {
@@ -55,9 +57,9 @@ const nowStamp = () => {
 };
 
 /** Nhân viên ghi nhận, xử lý và đóng yêu cầu hỗ trợ của khách (4.9.2); yêu cầu từ web tự chuyển về đây (4.9.3). */
-export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
+export function CareWorkspace() {
   const live = isLive("accounts");
-  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
+  const actor = useCurrentUserName();
   const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
   const [local, setLocal] = useState<CareRequest[]>(() => loadStaffRequests(careSeed));
   const [remote, setRemote] = useState<CareRequest[]>([]);
@@ -75,7 +77,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
   useEffect(() => {
     if (!live) return;
     let active = true;
-    void listCareRequestsForStaff().then((requests) => {
+    void unwrap(listCareRequestsForStaff()).then((requests) => {
       if (!active) return;
       setRemote(requests);
       setSelectedId((current) => current ?? requests[0]?.id ?? null);
@@ -89,7 +91,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
   }, [live]);
 
   const refreshLive = async () => {
-    const requests = await listCareRequestsForStaff();
+    const requests = await unwrap(listCareRequestsForStaff());
     setRemote(requests);
   };
 
@@ -110,7 +112,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
     }
     if (live) {
       try {
-        const created = await createStaffCareRequest(form);
+        const created = await unwrap(createStaffCareRequest(form));
         setRemote((requests) => [created, ...requests]);
         setSelectedId(created.id);
         setCreating(false);
@@ -138,7 +140,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
     if (!selected || reply.content.trim().length < 2) return;
     if (live) {
       try {
-        await replyToCareRequest({ careCode: selected.id, content: reply.content, direction: reply.direction });
+        await unwrap(replyToCareRequest({ careCode: selected.id, content: reply.content, direction: reply.direction }));
         await refreshLive();
         setReply({ ...reply, content: "" });
       } catch (cause) {
@@ -168,7 +170,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
     }
     if (live) {
       try {
-        await updateStaffCareRequest({ careCode: selected.id, resolution: resolution.trim() });
+        await unwrap(updateStaffCareRequest({ careCode: selected.id, resolution: resolution.trim() }));
         await refreshLive();
       } catch (cause) {
         setMessage({ text: cause instanceof Error ? cause.message : "Không đóng được yêu cầu.", tone: "error" });
@@ -266,7 +268,7 @@ export function CareWorkspace({ role }: { role: "admin" | "staff" }) {
               selected.status === "new" ? (
                 <button type="button" onClick={() => {
                   if (live) {
-                    void updateStaffCareRequest({ careCode: selected.id, status: "processing" }).then(refreshLive).then(() => setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" })).catch((cause: unknown) => setMessage({ text: cause instanceof Error ? cause.message : "Không cập nhật được yêu cầu.", tone: "error" }));
+                    void unwrap(updateStaffCareRequest({ careCode: selected.id, status: "processing" })).then(refreshLive).then(() => setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" })).catch((cause: unknown) => setMessage({ text: cause instanceof Error ? cause.message : "Không cập nhật được yêu cầu.", tone: "error" }));
                   } else {
                     update(selected.id, (r) => ({ ...r, status: "processing", assignedTo: actor }));
                     setMessage({ text: `Bạn đã nhận xử lý ${selected.id}.`, tone: "success" });

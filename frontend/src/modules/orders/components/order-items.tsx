@@ -23,6 +23,7 @@ export function OrderItems({ items, showAmount = false }: { items: OrderItem[]; 
           <p className="mt-0.5 text-xs text-muted-foreground">
             {it.range ? `Trang ${it.range} (${it.pages} trang)` : `${it.pages} trang`} × {it.copies} bản
           </p>
+          {it.pagesDeclared && <p className="text-xs font-medium text-amber-800">Số trang do khách khai, cần kiểm tra</p>}
           <p className="text-xs text-muted-foreground">{it.spec}</p>
           {it.finishing.length > 0 && <p className="text-xs text-muted-foreground">{it.finishing.join(", ")}</p>}
         </li>

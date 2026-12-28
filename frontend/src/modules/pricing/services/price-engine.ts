@@ -4,6 +4,9 @@
  */
 export type SizeKey = "A4" | "A3";
 export type PaperKey = "ford80" | "couche150" | "couche300";
+
+/** Định lượng (gsm) đúng với tên giấy khách chọn; dùng khi lưu cấu hình in */
+export const PAPER_GSM: Record<PaperKey, number> = { ford80: 70, couche150: 100, couche300: 160 };
 export type FinishKey = "spiral" | "glue" | "plastic" | "trim";
 export type ColorKey = "color" | "bw";
 

@@ -1,5 +1,33 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_DEPOSIT_POLICY, DEFAULT_STAFF_REFUND_LIMIT, type DepositPolicy } from "../services/quote-rules";
 import { policyRuleList, type PolicyValues, dayOf } from "../services/policy-rules";
+
+/** Hàm tra số của chính sách đang hiệu lực, kèm mức mặc định khi chưa ban hành. */
+async function activeRules(db: SupabaseClient): Promise<(key: string, fallback: number) => number> {
+  const { data, error } = await db
+    .from("business_policies")
+    .select("policy_rules(rule_key, value)")
+    .eq("status", "active")
+    .maybeSingle();
+  if (error) throw error;
+  const rules = (data?.policy_rules ?? []) as { rule_key: string; value: number | string }[];
+  return (key, fallback) => {
+    const found = Number(rules.find((r) => r.rule_key === key)?.value ?? NaN);
+    return Number.isFinite(found) ? found : fallback;
+  };
+}
+
+export const loadStaffRefundLimit = async (db: SupabaseClient) =>
+  (await activeRules(db))("staffRefundLimit", DEFAULT_STAFF_REFUND_LIMIT);
+
+export async function loadDepositPolicy(db: SupabaseClient): Promise<DepositPolicy> {
+  const value = await activeRules(db);
+  return {
+    threshold: value("depositThreshold", DEFAULT_DEPOSIT_POLICY.threshold),
+    pct: value("depositPct", DEFAULT_DEPOSIT_POLICY.pct),
+    noShowPrepay: value("noShowPrepay", DEFAULT_DEPOSIT_POLICY.noShowPrepay),
+  };
+}
 
 export interface PolicyVersionRecord {
   id: string;

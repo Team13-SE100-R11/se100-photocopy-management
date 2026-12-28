@@ -1,4 +1,4 @@
-import { computeDeposit } from "./quote-rules";
+import { computeDeposit, type DepositPolicy } from "./quote-rules";
 
 /**
  * Lõi tính giá đơn phía server (#212, #213), đồng bộ công thức với #75 (PR #214)
@@ -358,7 +358,7 @@ export function priceOrderFile(
 export function priceOrder(
   prices: OrderPriceConfig,
   files: OrderFilePricingInput[],
-  opts: { prepayRequired?: boolean } = {},
+  opts: { prepayRequired?: boolean; policy?: DepositPolicy } = {},
 ) {
   const pricedFiles = files.map((f) => priceOrderFile(prices, f));
   const subtotal = pricedFiles.reduce((sum, f) => sum + f.lineTotal, 0);
@@ -366,6 +366,7 @@ export function priceOrder(
   const depositRequired = computeDeposit({
     total: totalAmount,
     prepayRequired: opts.prepayRequired === true,
+    policy: opts.policy,
   });
   return {
     files: pricedFiles,

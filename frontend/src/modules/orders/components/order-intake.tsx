@@ -10,6 +10,7 @@ import { formatVnd } from "@/lib/format";
 import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import type { PriceConfig } from "@/modules/pricing/services/price-engine";
+import { PAPER_GSM } from "@/modules/pricing/services/price-engine";
 import { orderRepository } from "../repositories";
 import {
   buildPickupDueAt,
@@ -286,8 +287,9 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
   };
 
   const handlePatchFile = (id: string, p: Partial<OrderFile>) => {
-    if (p.pages !== undefined) manualPageIdsRef.current.add(id);
-    commitFiles(latestFilesRef.current.map((f) => (f.id === id ? { ...f, ...p } : f)));
+    const typed = p.pages !== undefined && p.range === undefined;
+    if (typed) manualPageIdsRef.current.add(id);
+    commitFiles(latestFilesRef.current.map((f) => (f.id === id ? { ...f, ...p, ...(typed ? { pagesEntered: true } : {}) } : f)));
   };
 
   const handleRemoveFile = (id: string) => {
@@ -311,7 +313,10 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
   const matches = files.map((f, i) => ({ file: f, material: found[i] }));
   const forbidden = matches.find((m) => m.material?.restriction === "forbidden");
   const needReview = matches.some((m) => m.material && m.material.restriction !== "forbidden");
-  const canSubmit = !!customer && files.length > 0 && agreed && !checking && !forbidden && !submitting;
+  // Tệp không đọc được số trang thì nhân viên phải tự nhập, không mặc định 1 trang
+  const uncounted = files.find((f) => f.rawFile && !f.counting && !f.filePages && !f.pagesEntered);
+  const counting = files.some((f) => f.counting);
+  const canSubmit = !uncounted && !counting && !!customer && files.length > 0 && agreed && !checking && !forbidden && !submitting;
   // Dùng cùng một số tiền thu trước (giới hạn từ 0 đến tổng đơn) cho tóm tắt, báo giá và lưu đơn
   const paidDeposit = Math.max(0, Math.min(deposit, quote.total));
 
@@ -383,6 +388,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
           />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
             {forbidden && <p role="alert" className="text-sm font-medium text-red-700">“{forbidden.file.name}” thuộc danh mục cấm sao chép. Xóa tệp này để tiếp tục.</p>}
+            {uncounted && <p role="alert" className="text-sm font-medium text-amber-800">Không tự đếm được số trang của “{uncounted.name}”. Hãy nhập số trang ở bước 02.</p>}
             {needReview && <p className="text-sm font-medium text-amber-800">Đơn có tài liệu cần kiểm tra bản quyền, tạo xong sẽ chuyển sang mục Bản quyền.</p>}
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <input type="checkbox" checked={agreed} onChange={(e) => patch({ agreed: e.target.checked })} className="size-4 accent-[var(--primary)]" />
@@ -415,6 +421,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
               ]),
               summary: [
                 ["Tạm tính", formatVnd(quote.subtotal)],
+                ...(quote.rounding > 0 ? [["Làm tròn lên 1.000đ", formatVnd(quote.rounding)] as [string, string]] : []),
                 ["Đã thu trước", formatVnd(paidDeposit)],
               ],
               total: { label: "Tổng tiền", value: formatVnd(quote.total) },
@@ -476,11 +483,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
                       paperGsm:
                         f.config.size === "Decal"
                           ? 70
-                          : f.config.paperId === "couche150"
-                            ? 300
-                            : f.config.paperId === "plain80"
-                              ? 150
-                              : 80,
+                          : PAPER_GSM[orderRepository.listPapers().find((p) => p.id === f.config.paperId)?.priceKey ?? "ford80"],
                       pageRange: validRange,
                       selectedPageCount: f.pages,
                       copies: f.config.copies,
@@ -515,6 +518,7 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
                 });
                 const body = (await res.json().catch(() => null)) as {
                   order?: { order_code: string };
+                  warning?: string;
                   error?: string;
                 } | null;
                 if (!res.ok || !body?.order?.order_code) {
@@ -522,8 +526,9 @@ export function OrderIntake({ prices }: { prices: PriceConfig }) {
                 }
                 const serverCode = body.order.order_code;
                 resetOrder(true);
+                if (body.warning) setErrorMsg(`${serverCode}: ${body.warning}`);
                 setMessage(
-                  paidDeposit > 0
+                  paidDeposit > 0 && !body.warning
                     ? `Đã tạo đơn ${serverCode} cho ${customer.name} (đã thu trước ${formatVnd(paidDeposit)}), đơn đã vào hàng đợi in.`
                     : `Đã tạo đơn ${serverCode} cho ${customer.name}, đơn đã vào hàng đợi in.`,
                 );

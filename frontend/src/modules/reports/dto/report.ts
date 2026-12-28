@@ -30,4 +30,4 @@ export interface ReportRepository {
 }
 
 /** Kết quả server action: lỗi trả về dạng chữ vì Next.js ẩn nội dung lỗi ném ra ở bản production */
-export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; error: string };
+export type { ActionResult } from "@/lib/action-result";

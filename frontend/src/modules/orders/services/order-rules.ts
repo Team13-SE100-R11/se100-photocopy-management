@@ -75,6 +75,32 @@ export function inferFileFormat(fileName: string): "pdf" | "docx" | "pptx" | "im
   return "other";
 }
 
+const LINK_HOSTS = ["drive.google.com", "docs.google.com", "onedrive.live.com", "1drv.ms"];
+const UNSAFE_NAME = /\.(exe|msi|bat|cmd|scr|jse?|vbs?|ps1|jar|apk|sh|lnk|dll|hta)$/i;
+
+/** Chỉ nhận link https của Google Drive, OneDrive và SharePoint */
+export function isAllowedDocumentLink(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && !url.username && (LINK_HOSTS.includes(host) || host.endsWith(".sharepoint.com"));
+  } catch {
+    return false;
+  }
+}
+
+export const isUnsafeFileName = (name: string) => UNSAFE_NAME.test(name.trim());
+
+/** Số tiền khách đã trả: các khoản thu đã xác nhận trừ phần đã hoàn */
+export function paidOf(row: {
+  payments?: { amount: number | string; status: string }[] | null;
+  refund_requests?: { amount: number | string; status: string }[] | null;
+}): number {
+  const sum = (list: { amount: number | string; status: string }[] | null | undefined, status: string) =>
+    (list ?? []).filter((x) => x.status === status).reduce((s, x) => s + Number(x.amount), 0);
+  return Math.max(0, sum(row.payments, "confirmed") - sum(row.refund_requests, "paid"));
+}
+
 export function sanitizeStorageFileName(fileName: string): string {
   const base = fileName
     .normalize("NFD")
@@ -170,6 +196,7 @@ export interface DbOrderRow {
     id: string;
     original_name: string;
     page_count: number | null;
+    page_count_source?: "auto" | "manual_staff" | "customer_declared" | null;
     print_configs?: {
       id: string;
       paper_size: string;
@@ -186,6 +213,8 @@ export interface DbOrderRow {
       line_total: number | string;
     }[];
   }[];
+  payments?: { amount: number | string; status: string }[];
+  refund_requests?: { amount: number | string; status: string }[];
   order_status_history?: {
     to_status: string;
     created_at: string;
@@ -223,6 +252,7 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
       fileId: f.id,
       name: f.original_name,
       pages: cfg?.selected_page_count ?? f.page_count ?? 1,
+      ...(f.page_count_source === "customer_declared" ? { pagesDeclared: true } : {}),
       range: cfg?.page_range && cfg.page_range !== "all" ? cfg.page_range : undefined,
       copies: cfg?.copies ?? 1,
       size: paperSize,
@@ -280,6 +310,7 @@ export function mapDbOrderToTracked(row: DbOrderRow): TrackedOrder {
     dueAt: row.due_at ?? undefined,
     receive: "Nhận tại quầy Chi nhánh Trung tâm",
     total: Number(row.total_amount ?? 0),
+    amountPaid: paidOf(row),
     copyrightAgreedAt: row.copyright_pledged_at ? formatShortStamp(row.copyright_pledged_at) : undefined,
     ...(reviews.length ? { copyright, copyrightNote: rejected?.note ?? undefined } : {}),
     ...(deposit > 0 && row.deposit_state !== "none"

@@ -28,6 +28,7 @@ for (const job of jobs) {
         ...process.env,
         E2E_MODE: job.mode,
         NEXT_PUBLIC_USE_MOCK: "true",
+        NEXT_PUBLIC_LIVE_MODULES: "",
         NEXT_PUBLIC_SUPABASE_URL: "",
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "",
       },

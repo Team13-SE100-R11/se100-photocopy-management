@@ -9,14 +9,22 @@ import { careSeed } from "@/modules/accounts/components/care-workspace";
 import { cn } from "@/lib/utils";
 import { navGroupsFor, roleTitle, type StaffRole } from "./nav-config";
 
-export function AdminNav({ role, onNavigate }: { role: StaffRole; onNavigate?: () => void }) {
+export interface NavData {
+  role: StaffRole;
+  /** null: tắt đăng nhập nên hiện hết */
+  permissions: string[] | null;
+  /** Số yêu cầu hỗ trợ mới trong database; null khi dùng dữ liệu mẫu */
+  newCare: number | null;
+}
+
+export function AdminNav({ role, permissions, newCare: liveCare, onNavigate }: NavData & { onNavigate?: () => void }) {
   const pathname = usePathname();
   // Số yêu cầu hỗ trợ mới, hiện cạnh mục Hỗ trợ khách hàng
   const web = useSyncExternalStore(subscribeRequests, getWebRequests, getServerRequests);
-  const newCare = [...web, ...careSeed].filter((r) => r.status === "new").length;
+  const newCare = liveCare ?? [...web, ...careSeed].filter((r) => r.status === "new").length;
   return (
     <nav aria-label="Điều hướng" className="space-y-4">
-      {navGroupsFor(role).map((group) => (
+      {navGroupsFor(role, permissions).map((group) => (
         <div key={group.title}>
           <p className="mb-1 px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">{group.title}</p>
           <div className="space-y-1">
@@ -65,7 +73,8 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function AdminSidebar({ role }: { role: StaffRole }) {
+export function AdminSidebar(nav: NavData) {
+  const { role } = nav;
   const RoleIcon = role === "admin" ? ShieldCheck : UserRound;
   return (
     <aside className="hidden w-64 shrink-0 flex-col gap-4 self-start overflow-y-auto rounded-[2rem] bg-card/85 p-5 shadow-lg ring-1 shadow-slate-900/5 ring-white backdrop-blur lg:sticky lg:top-3 lg:m-3 lg:flex lg:h-[calc(100vh-1.5rem)]">
@@ -81,7 +90,7 @@ export function AdminSidebar({ role }: { role: StaffRole }) {
         </span>
       </div>
       <div className="mt-2">
-        <AdminNav role={role} />
+        <AdminNav {...nav} />
       </div>
     </aside>
   );

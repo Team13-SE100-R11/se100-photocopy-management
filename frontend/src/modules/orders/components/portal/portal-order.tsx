@@ -10,14 +10,13 @@ import { openPrintableQuote } from "@/lib/print-quote";
 import { initialCustomers } from "@/modules/accounts/services";
 import { getDeliveryState, getServerDeliveryState, subscribeDelivery } from "@/modules/delivery/services";
 import { useMaterialMatches } from "@/modules/reports/components/use-materials";
-import type { PriceConfig } from "@/modules/pricing/services/price-engine";
+import { PAPER_GSM, type PriceConfig } from "@/modules/pricing/services/price-engine";
+import type { DepositPolicy } from "@/modules/pricing/services/quote-rules";
 import type { DeliverySlot, PortalConfig, PortalFile } from "../../dto/portal";
 import { orderRepository } from "../../repositories";
 import {
   buildPickupDueAt,
   computePortalQuote,
-  DEPOSIT_PCT,
-  DEPOSIT_THRESHOLD,
   formatPickupEta,
   nowStamp,
 } from "../../services";
@@ -55,7 +54,7 @@ function newOrderCode(now = new Date()) {
   return `DH-${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}-${seq}`;
 }
 
-export function PortalOrder({ customer, prices }: { customer: PortalCustomer | null; prices: PriceConfig }) {
+export function PortalOrder({ customer, prices, policy }: { customer: PortalCustomer | null; prices: PriceConfig; policy: DepositPolicy }) {
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -80,7 +79,6 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
   const pastTimes = effectiveSlot === "today" ? PICKUP_TIMES.filter((t) => timeValue(t) < nowHour + 1) : [];
   const effectiveTime = pastTimes.includes(pickupTime) ? (PICKUP_TIMES.find((t) => !pastTimes.includes(t)) ?? pickupTime) : pickupTime;
   const [note, setNote] = useState("");
-  const [usePoints, setUsePoints] = useState(false);
   // Tính lại theo tài khoản mỗi lần render, để sau khi đăng nhập/đăng xuất không phải tải lại trang
   const asGuest = !customer;
   const [guestName, setGuestName] = useState("");
@@ -111,8 +109,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
     ? { id: "guest", name: guestName.trim(), company: undefined, phone: guestPhone.trim(), points: 0, noShowCount: guestNoShow }
     : customer;
   const quote = useMemo(
-    () => computePortalQuote(files, { points: buyer.points, usePoints: usePoints && buyer.points > 0, noShowCount: buyer.noShowCount }, prices),
-    [prices, files, usePoints, buyer.points, buyer.noShowCount],
+    () => computePortalQuote(files, { points: buyer.points, usePoints: false, noShowCount: buyer.noShowCount }, prices, policy),
+    [prices, policy, files, buyer.points, buyer.noShowCount],
   );
   // Tiền in và gia công của từng tài liệu (khóa dòng báo giá bắt đầu bằng mã tệp)
   const amountOf = (id: string) =>
@@ -142,7 +140,9 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
     });
 
   const buyerOk = !asGuest || (guestName.trim().length > 1 && guestDigits.length >= 9);
-  const canSubmit = files.length > 0 && buyerOk && agreed && !checking && !forbidden && !submitting && !hold.expired;
+  // Tệp không đọc được số trang thì khách phải tự nhập, không mặc định 1 trang
+  const uncounted = files.find((f) => f.rawFile && !f.filePages && !f.pagesEntered);
+  const canSubmit = files.length > 0 && !uncounted && buyerOk && agreed && !checking && !forbidden && !submitting && !hold.expired;
   // Lý do chưa đặt được, hiện ngay dưới nút Đặt in
   const blocker = submitting ? "Đang gửi đơn hàng…" : !buyerOk ? "Vui lòng nhập họ tên và số điện thoại" : files.length === 0
       ? "Vui lòng tải lên ít nhất 1 tệp"
@@ -150,6 +150,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
         ? "Báo giá đã quá 30 phút, vui lòng xem lại giá"
         : forbidden
         ? `Tiệm không nhận in "${forbidden.file.name}"`
+        : uncounted
+        ? `Vui lòng nhập số trang của "${uncounted.name}"`
         : !agreed
           ? "Vui lòng xác nhận cam kết bản quyền"
           : checking
@@ -210,11 +212,8 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
         </div>
         <QuotePanel
           quote={quote}
+          policy={policy}
           orderCode="Cấp mã khi gửi đơn"
-          points={buyer.points}
-          isGuest={asGuest || !customer}
-          usePoints={usePoints}
-          onUsePoints={setUsePoints}
           canSubmit={canSubmit}
           blocker={blocker}
           minutesLeft={hold.minutesLeft}
@@ -237,11 +236,12 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
               })),
               summary: [
                 ["Tạm tính", formatVnd(quote.subtotal)],
+                ...(quote.rounding > 0 ? [["Làm tròn lên 1.000đ", formatVnd(quote.rounding)] as [string, string]] : []),
               ],
               total: { label: "Tổng tiền", value: formatVnd(quote.total) },
               footer: quote.deposit
-                ? `Đặt cọc ${quote.prepayAll ? 100 : DEPOSIT_PCT}%: ${formatVnd(quote.deposit)} để cửa hàng lập lệnh in. Báo giá có hiệu lực 30 phút.`
-                : `Đơn không quá ${formatVnd(DEPOSIT_THRESHOLD)}: không cần đặt cọc. Báo giá có hiệu lực 30 phút.`,
+                ? `Đặt cọc ${quote.prepayAll ? 100 : policy.pct}%: ${formatVnd(quote.deposit)} để cửa hàng lập lệnh in. Báo giá có hiệu lực 30 phút.`
+                : `Đơn không quá ${formatVnd(policy.threshold)}: không cần đặt cọc. Báo giá có hiệu lực 30 phút.`,
             });
             setMessage(
               ok
@@ -280,7 +280,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
                         printSide: f.config.sides === 1 ? "single" : "double",
                         colorMode: f.config.color,
                         paperType: f.config.paper === "ford80" ? "normal" : "thick",
-                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        paperGsm: PAPER_GSM[f.config.paper],
                         pageRange: validRange,
                         selectedPageCount: f.pages,
                         copies: f.config.copies,
@@ -307,7 +307,7 @@ export function PortalOrder({ customer, prices }: { customer: PortalCustomer | n
                         printSide: f.config.sides === 1 ? "single" : "double",
                         colorMode: f.config.color,
                         paperType: f.config.paper === "ford80" ? "normal" : "thick",
-                        paperGsm: f.config.paper === "couche300" ? 300 : f.config.paper === "couche150" ? 150 : 80,
+                        paperGsm: PAPER_GSM[f.config.paper],
                         pageRange: validRange,
                         selectedPageCount: f.pages,
                         copies: f.config.copies,

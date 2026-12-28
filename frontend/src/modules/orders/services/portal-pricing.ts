@@ -8,7 +8,7 @@ import {
   type PriceConfig,
   type SizeKey,
 } from "@/modules/pricing/services/price-engine";
-import { computeDeposit } from "@/modules/pricing/services/quote-rules";
+import { computeDeposit, DEFAULT_DEPOSIT_POLICY, needsPrepay, type DepositPolicy } from "@/modules/pricing/services/quote-rules";
 import { maxRedeemable, pointsEarned, pointsToVnd } from "@/modules/accounts/loyalty";
 import type {
   PortalConfig,
@@ -19,7 +19,6 @@ import type {
 } from "../dto/portal";
 
 export const PORTAL_VAT_PCT = 0;
-export { DEPOSIT_PCT, DEPOSIT_THRESHOLD } from "@/modules/pricing/services/quote-rules";
 
 export const portalSizes: { id: SizeKey; label: string; sub: string; tag?: boolean }[] = [
   { id: "A4", label: "A4", sub: "" },
@@ -104,6 +103,7 @@ export function computePortalQuote(
   /** points: điểm hiện có; usePoints: dùng điểm để giảm giá; noShowCount: số lần bỏ đơn của khách */
   opts: { points: number; usePoints: boolean; noShowCount: number },
   prices: PriceConfig = DEFAULT_PRICE_CONFIG,
+  policy: DepositPolicy = DEFAULT_DEPOSIT_POLICY,
 ): PortalQuote {
   const printLines: PortalQuoteLine[] = [];
   const finishLines: PortalQuoteLine[] = [];
@@ -146,13 +146,14 @@ export function computePortalQuote(
   const vat = Math.round((taxable * PORTAL_VAT_PCT) / 100);
   // Làm tròn lên 1.000đ để thu tiền mặt không phải thối tiền lẻ
   const total = Math.ceil((taxable + vat) / 1000) * 1000;
-  const prepayAll = opts.noShowCount >= 2;
-  const deposit = computeDeposit({ total, prepayRequired: prepayAll });
+  const prepayAll = needsPrepay({ no_show_count: opts.noShowCount }, policy);
+  const deposit = computeDeposit({ total, prepayRequired: prepayAll, policy });
 
   return {
     printLines,
     finishLines,
     subtotal,
+    rounding: total - (taxable + vat),
     redeemablePoints,
     pointsUsed,
     pointsDiscount,

@@ -36,7 +36,11 @@ interface OrderJoinRow {
   deposit_reported_at: string | null;
   customers?: { customer_name?: string; phone?: string } | null;
   payments?: { amount: number | string; status: string }[] | null;
+  refund_requests?: { amount: number | string; status: string }[] | null;
 }
+
+const confirmedPaid = (o: { payments?: { amount: number | string; status: string }[] | null }) =>
+  (o.payments ?? []).filter((p) => p.status === "confirmed").reduce((s, p) => s + Number(p.amount ?? 0), 0);
 
 export async function listSettlementsFromDb(db: SupabaseClient): Promise<{
   settlements: SettlementRow[];
@@ -54,9 +58,7 @@ export async function listSettlementsFromDb(db: SupabaseClient): Promise<{
 
   const rows = (data ?? []) as unknown as OrderJoinRow[];
   const settlements: SettlementRow[] = rows.map((o) => {
-    const paid = (o.payments ?? [])
-      .filter((p) => p.status === "confirmed")
-      .reduce((s, p) => s + Number(p.amount ?? 0), 0);
+    const paid = confirmedPaid(o);
     return {
       id: o.id,
       code: o.order_code,
@@ -74,15 +76,16 @@ export async function listSettlementsFromDb(db: SupabaseClient): Promise<{
   });
 
   const pendingDeposits: PendingDepositRow[] = rows
-    .filter((o) => Number(o.deposit_required ?? 0) > 0 && (o.deposit_state === "unpaid" || o.deposit_state === "reported"))
+    .filter((o) => Number(o.deposit_required ?? 0) > confirmedPaid(o) && (o.deposit_state === "unpaid" || o.deposit_state === "reported"))
     .map((o) => ({
       orderId: o.id,
       code: o.order_code,
       customer: o.customers?.customer_name ?? "Khách hàng",
       phone: o.customers?.phone ?? "",
-      deposit: Number(o.deposit_required ?? 0),
+      // Đã thu một phần thì chỉ xác nhận phần cọc còn thiếu
+      deposit: Math.max(0, Number(o.deposit_required ?? 0) - confirmedPaid(o)),
       depositState: o.deposit_state as "unpaid" | "reported",
-      depositAt: o.deposit_reported_at ?? undefined,
+      depositAt: o.deposit_reported_at ? new Date(o.deposit_reported_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : undefined,
     }));
 
   return { settlements, pendingDeposits };
@@ -117,17 +120,15 @@ export async function listBillingOrdersFromDb(db: SupabaseClient): Promise<Billi
   const { data, error } = await db
     .from("print_orders")
     .select(
-      "id, order_code, total_amount, customers ( customer_name ), payments ( amount, status )",
+      "id, order_code, status, total_amount, customers ( customer_name ), payments ( amount, status ), refund_requests ( amount, status )",
     )
-    .neq("status", "cancelled")
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(300);
   if (error) throw error;
 
   return ((data ?? []) as unknown as OrderJoinRow[]).map((o) => {
-    const paid = (o.payments ?? [])
-      .filter((p) => p.status === "confirmed")
-      .reduce((s, p) => s + Number(p.amount ?? 0), 0);
+    const refunds = (o.refund_requests ?? []).filter((r) => r.status !== "rejected").reduce((s, r) => s + Number(r.amount), 0);
+    const paid = confirmedPaid(o);
     const total = Number(o.total_amount ?? 0);
     return {
       id: o.id,
@@ -135,18 +136,22 @@ export async function listBillingOrdersFromDb(db: SupabaseClient): Promise<Billi
       customer: o.customers?.customer_name ?? "Khách hàng",
       total,
       paid,
+      refundable: Math.max(0, paid - refunds),
+      cancelled: o.status === "cancelled",
       unitPrice: total > 0 ? Math.round(total / 100) : 1000,
       pages: 100,
     };
-  });
+    // Đơn đã hủy chỉ còn cần thấy khi vẫn còn tiền chưa hoàn
+  }).filter((o) => !o.cancelled || o.refundable > 0);
 }
+
+const REFUND_SELECT =
+  "id, refund_code, order_id, amount, reason, status, refund_txn_id, decision_note, created_at, print_orders ( order_code, customers ( customer_name ) )";
 
 export async function listRefundsFromDb(db: SupabaseClient): Promise<RefundRecord[]> {
   const { data, error } = await db
     .from("refund_requests")
-    .select(
-      "id, refund_code, order_id, amount, reason, status, refund_txn_id, decision_note, created_at, print_orders ( order_code, customers ( customer_name ) )",
-    )
+    .select(REFUND_SELECT)
     .order("created_at", { ascending: false })
     .limit(200);
   if (error) throw error;
@@ -155,28 +160,15 @@ export async function listRefundsFromDb(db: SupabaseClient): Promise<RefundRecor
 
 export async function createRefundRequestInDb(
   db: SupabaseClient,
-  input: {
-    orderId: string;
-    amount: number;
-    reason: string;
-    actorId: string;
-  },
+  input: { orderId: string; amount: number; reason: string },
 ): Promise<RefundRecord> {
-  const code = `HT-${new Date().toISOString().slice(2, 7).replace("-", "")}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-  const { data, error } = await db
-    .from("refund_requests")
-    .insert({
-      refund_code: code,
-      order_id: input.orderId,
-      amount: Math.round(input.amount),
-      reason: input.reason.trim(),
-      status: "pending",
-      requested_by: input.actorId,
-    })
-    .select(
-      "id, refund_code, order_id, amount, reason, status, refund_txn_id, decision_note, created_at, print_orders ( order_code, customers ( customer_name ) )",
-    )
-    .single();
+  const { data: created, error: createError } = await db.rpc("create_refund_request", {
+    p_order_id: input.orderId,
+    p_amount: Math.round(input.amount),
+    p_reason: input.reason.trim(),
+  });
+  if (createError) throw createError;
+  const { data, error } = await db.from("refund_requests").select(REFUND_SELECT).eq("id", created.id).single();
   if (error) throw error;
   return mapDbRefundToRecord(data as unknown as DbRefundRow);
 }

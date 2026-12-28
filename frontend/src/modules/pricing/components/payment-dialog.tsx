@@ -60,7 +60,7 @@ export function PaymentDialog({
 
   const canConfirm =
     method === "cash" ? received >= due :
-    !qrExpired && txn.trim().length >= 6;
+    !qrExpired && txn.trim().length >= 5;
 
   const copy = async () => {
     try {

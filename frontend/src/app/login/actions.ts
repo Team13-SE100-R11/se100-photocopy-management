@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth";
 import { clearSession, createSession } from "@/lib/session";
 import { authenticate, registerCustomer } from "@/modules/accounts/services/auth-users";
+import { staffAuthEmail } from "@/modules/accounts/services/staff-auth";
 import { normalizeVietnamesePhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -43,14 +44,19 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
         }
       }
       const accountQuery = accountId
-        ? admin.from("accounts").select("auth_user_id").eq("id", accountId).maybeSingle()
-        : admin.from("accounts").select("auth_user_id").eq("username", loginId.toLowerCase()).maybeSingle();
+        ? admin.from("accounts").select("auth_user_id, username").eq("id", accountId).maybeSingle()
+        : admin.from("accounts").select("auth_user_id, username").eq("username", loginId.toLowerCase()).maybeSingle();
       const { data: account } = await accountQuery;
       if (account?.auth_user_id) {
         const { data: authRecord } = await admin.auth.admin.getUserById(account.auth_user_id);
         const authUser = authRecord.user;
         if (authUser?.email) authTarget = { email: authUser.email };
-        else if (authUser?.phone) authTarget = { phone: authUser.phone };
+        else if (authUser?.phone && (account.username as string | null)) {
+          // Nhân viên tạo từ bản cũ chỉ có số điện thoại, trong khi đăng nhập bằng số điện thoại đang tắt
+          const email = staffAuthEmail(account.username);
+          const { error } = await admin.auth.admin.updateUserById(account.auth_user_id, { email, email_confirm: true });
+          authTarget = error ? { phone: authUser.phone } : { email };
+        }
       }
       if (!authTarget && normalizedPhone) authTarget = { phone: `+84${normalizedPhone.slice(1)}` };
     }

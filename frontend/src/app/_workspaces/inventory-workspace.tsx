@@ -39,6 +39,7 @@ import { confirmAbandonedOrderForAdmin, listPickupFollowupsForStaff, recordPicku
 import type { SettlementRow } from "@/modules/pricing/dto";
 import { settlementRepository } from "@/modules/pricing/repositories";
 import type { PendingDepositRow } from "@/modules/pricing/repositories/supabase";
+import { unwrap } from "@/lib/action-result";
 
 type Tab = "stock" | "settlement";
 
@@ -64,7 +65,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
   const savedOrders = useSyncExternalStore(subscribeOrders, getSavedOrders, getServerSavedOrders);
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const refreshDelivery = async () => {
-    const result = await listPickupFollowupsForStaff();
+    const result = await unwrap(listPickupFollowupsForStaff());
     setLiveOrders(result.orders);
     setLiveContacts(result.contacts);
     setDeliveryLoading(false);
@@ -72,7 +73,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
   useEffect(() => {
     if (!deliveryLive) return;
     let active = true;
-    void listPickupFollowupsForStaff().then((result) => {
+    void unwrap(listPickupFollowupsForStaff()).then((result) => {
       if (!active) return;
       setLiveOrders(result.orders);
       setLiveContacts(result.contacts);
@@ -121,6 +122,9 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
     n: 0,
   });
   const [receiptSeq, setReceiptSeq] = useState(7);
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null);
+  const [stockLoading, setStockLoading] = useState(liveInventory);
+  const [settlementsLoading, setSettlementsLoading] = useState(livePricing);
   const [pay, setPay] = useState<{ code: string | null; n: number }>({ code: null, n: 0 });
 
   useEffect(() => {
@@ -145,6 +149,14 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
     }
     setStock(res.data.supplies);
     setLiveSuppliers(res.data.suppliers);
+    setLoadedAt(new Date());
+  }, [liveInventory]);
+
+  useEffect(() => {
+    if (liveInventory) return;
+    // Dữ liệu mẫu: chỉ đọc giờ ở trình duyệt để không lệch với server
+    const t = setTimeout(() => setLoadedAt(new Date()), 0);
+    return () => clearTimeout(t);
   }, [liveInventory]);
 
   useEffect(() => {
@@ -153,12 +165,14 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
     void (async () => {
       const res = await listInventoryStateAction();
       if (cancelled) return;
+      setStockLoading(false);
       if (!res.ok) {
         setErrorMsg(res.error);
         return;
       }
       setStock(res.data.supplies);
       setLiveSuppliers(res.data.suppliers);
+      setLoadedAt(new Date());
     })();
     return () => {
       cancelled = true;
@@ -182,6 +196,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
     void (async () => {
       const res = await listSettlementsAction();
       if (cancelled) return;
+      setSettlementsLoading(false);
       if (!res.ok) {
         setErrorMsg(res.error);
         return;
@@ -338,17 +353,24 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
               Thêm vật tư
             </button>
           </div>
+          {stockLoading ? (
+            <p role="status" className="rounded-xl bg-muted p-4 text-sm text-muted-foreground">Đang tải kho vật tư…</p>
+          ) : (
+          <>
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <StockAlerts
               items={stock}
               onReceive={openReceive}
+              updatedAt={loadedAt}
               onAcknowledge={liveInventory ? (it) => void handleAcknowledge(it) : undefined}
             />
             <div className="xl:pt-10">
-              <StockOverview items={stock} onReceive={() => openReceive()} />
+              <StockOverview items={stock} updatedAt={loadedAt} onReceive={() => openReceive()} />
             </div>
           </div>
           <StockTable items={stock} onReceive={openReceive} />
+          </>
+          )}
         </>
       ) : (
         <>
@@ -393,6 +415,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
         ) : (
           <SettlementTable
             rows={settlements}
+            loading={settlementsLoading}
             onCollect={(code) => setPay((p) => ({ code, n: p.n + 1 }))}
             onHandover={(code) => {
               if (livePricing) {
@@ -478,7 +501,7 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
         items={stock}
         suppliers={liveInventory ? liveSuppliers.map((s) => s.name) : undefined}
         initialCodes={dialog.codes}
-        receiptCode={nextReceiptCode(receiptSeq)}
+        receiptCode={liveInventory ? "Cấp mã khi lưu" : nextReceiptCode(receiptSeq)}
         onClose={() => setDialog((d) => ({ ...d, open: false }))}
         onSubmit={async (r) => {
           setErrorMsg(null);
@@ -497,7 +520,6 @@ export function InventoryWorkspace({ view = "full", role = "admin" }: { view?: "
               setErrorMsg(res.error);
               return;
             }
-            setReceiptSeq((n) => n + 1);
             setDialog((d) => ({ ...d, open: false }));
             setMessage(`Đã lưu phiếu nhập ${res.data.receiptCode} (${formatVnd(res.data.totalAmount)}) từ ${r.supplier}.`);
             await reloadInventory();
@@ -602,7 +624,7 @@ function DepositQueue({
               />
               <button
                 type="button"
-                disabled={v.trim().length < 6}
+                disabled={v.trim().length < 5}
                 onClick={() => {
                   if (o.raw && onConfirmLive) {
                     void onConfirmLive(o.raw, v.trim());
@@ -695,13 +717,13 @@ function PickupFollowupPanel({
       if (busy[order.code]) return;
       setBusy((current) => ({ ...current, [order.code]: true }));
       try {
-        await recordPickupContactForOrder({
+        await unwrap(recordPickupContactForOrder({
           orderCode: order.code,
           result: entry.result,
           note: entry.note.trim() || "Đã liên hệ khách nhắc nhận đơn.",
           rescheduledAt: entry.rescheduledAt ? new Date(`${entry.rescheduledAt}+07:00`).toISOString() : undefined,
           idempotencyKey: crypto.randomUUID(),
-        });
+        }));
         await onRefresh();
         onMessage(`${order.code}: đã lưu lần liên hệ với khách.`);
         setEntries((current) => ({ ...current, [order.code]: { ...entry, note: "" } }));
@@ -734,7 +756,7 @@ function PickupFollowupPanel({
       if (busy[order.code]) return;
       setBusy((current) => ({ ...current, [order.code]: true }));
       try {
-        await confirmAbandonedOrderForAdmin({ orderCode: order.code, reason });
+        await unwrap(confirmAbandonedOrderForAdmin({ orderCode: order.code, reason }));
         await onRefresh();
         onMessage(`${order.code}: đã xác nhận bỏ đơn theo mốc quá hạn 7 ngày.`);
       } catch (cause) {

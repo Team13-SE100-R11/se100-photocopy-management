@@ -1,10 +1,10 @@
 "use server";
 
+import { actionDb } from "@/lib/action-auth";
+import { dbErrorMessage, UserError } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
-import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
-import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
+import { deductPaperForPrintAction } from "@/modules/inventory/actions";
 import type { IncidentReport } from "@/modules/production/dto";
 import type { ActionResult } from "@/modules/reports/dto/report";
 import type { EmployeeOption, MaintenanceDraft, MaintenanceItem } from "./dto/maintenance";
@@ -16,7 +16,6 @@ import { changePrinterStatusInDb, listPrinterHistoryFromDb, listPrintersFromDb, 
 import { maintenanceTimeError, toVnLocal } from "./services/maintenance";
 import type { ManualStatus } from "./services/printer-status";
 
-class UserError extends Error {}
 
 async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -24,26 +23,16 @@ async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<
     return { ok: true, data: await fn() };
   } catch (e) {
     if (e instanceof UserError) return { ok: false, error: e.message };
-    const { code, message } = e as { code?: string; message?: string };
-    // P0001: lỗi nghiệp vụ do hàm trong database báo, viết sẵn cho người dùng
-    if (code === "P0001" && message) return { ok: false, error: message };
+    const { code } = e as { code?: string };
     if (code === "40001") return { ok: false, error: "Dữ liệu vừa được người khác cập nhật, vui lòng thử lại." };
     if (code === "23505") return { ok: false, error: "Mã máy hoặc mã tài sản đã được dùng." };
     if (code === "23P01") return { ok: false, error: "Trùng với lịch bảo trì khác của máy này." };
     console.error(`[printers] ${name}`, e);
-    return { ok: false, error: "Không kết nối được dữ liệu máy in. Vui lòng thử lại." };
+    return { ok: false, error: dbErrorMessage(e, "Không kết nối được dữ liệu máy in. Vui lòng thử lại.") };
   }
 }
 
-async function dbFor(roles: ("admin" | "staff")[]) {
-  const db = await createClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) throw new UserError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-  const { data: role, error } = await db.rpc("current_role_code");
-  if (error) throw error;
-  if (!roles.includes(role)) throw new UserError("Bạn không có quyền thực hiện thao tác này.");
-  return { db, role: role as "admin" | "staff" };
-}
+const dbFor = actionDb;
 
 export async function listPrintersAction(): Promise<ActionResult<ManagedPrinter[]>> {
   return run("listPrinters", async () => listPrintersFromDb((await dbFor(["admin", "staff"])).db));
@@ -51,14 +40,14 @@ export async function listPrintersAction(): Promise<ActionResult<ManagedPrinter[
 
 export async function changePrinterStatusAction(id: string, to: ManualStatus, reason?: string): Promise<ActionResult> {
   return run("changePrinterStatus", async () => {
-    await changePrinterStatusInDb((await dbFor(["admin", "staff"])).db, id, to, reason);
+    await changePrinterStatusInDb((await dbFor(["admin", "staff"], "production.manage")).db, id, to, reason);
     return null;
   });
 }
 
 export async function savePrinterAction(input: PrinterInput, id?: string): Promise<ActionResult> {
   return run("savePrinter", async () => {
-    const { db } = await dbFor(["admin"]);
+    const { db } = await dbFor(["admin"], "production.manage");
     const clean = { ...input, code: input.code.trim().toUpperCase(), name: input.name.trim(), assetCode: input.assetCode.trim(), location: input.location.trim() };
     if (!clean.code || !clean.name) throw new UserError("Vui lòng nhập mã máy và tên máy.");
     await savePrinterInDb(db, clean, id);
@@ -81,7 +70,7 @@ const checkTime = (startAt: string, endAt: string) => {
 
 export async function createMaintenanceAction(draft: MaintenanceDraft): Promise<ActionResult> {
   return run("createMaintenance", async () => {
-    const { db } = await dbFor(["admin"]);
+    const { db } = await dbFor(["admin"], "production.manage");
     checkTime(draft.startAt, draft.endAt);
     const { data: accountId, error } = await db.rpc("current_account_id");
     if (error) throw error;
@@ -92,7 +81,7 @@ export async function createMaintenanceAction(draft: MaintenanceDraft): Promise<
 
 export async function updateMaintenanceAction(id: string, patch: { startAt: string; endAt: string } | "cancel"): Promise<ActionResult> {
   return run("updateMaintenance", async () => {
-    const { db } = await dbFor(["admin"]);
+    const { db } = await dbFor(["admin"], "production.manage");
     if (patch !== "cancel") checkTime(patch.startAt, patch.endAt);
     if (!(await updateScheduledInDb(db, id, patch))) throw new UserError("Lịch này đã bắt đầu hoặc đã kết thúc.");
     return null;
@@ -101,14 +90,14 @@ export async function updateMaintenanceAction(id: string, patch: { startAt: stri
 
 export async function startMaintenanceAction(id: string): Promise<ActionResult> {
   return run("startMaintenance", async () => {
-    await startMaintenanceInDb((await dbFor(["admin"])).db, id);
+    await startMaintenanceInDb((await dbFor(["admin"], "production.manage")).db, id);
     return null;
   });
 }
 
 export async function finishMaintenanceAction(id: string, result: string): Promise<ActionResult> {
   return run("finishMaintenance", async () => {
-    await finishMaintenanceInDb((await dbFor(["admin"])).db, id, result);
+    await finishMaintenanceInDb((await dbFor(["admin"], "production.manage")).db, id, result);
     return null;
   });
 }
@@ -137,7 +126,7 @@ export async function loadQueueAction(): Promise<ActionResult<LiveQueue & { me: 
 
 export async function startEntryAction(entryId: string, printerId: string, reason?: string): Promise<ActionResult> {
   return run("startEntry", async () => {
-    await startEntryInDb((await dbFor(["admin", "staff"])).db, entryId, printerId, reason);
+    await startEntryInDb((await dbFor(["admin", "staff"], "production.manage")).db, entryId, printerId, reason);
     return null;
   });
 }
@@ -146,7 +135,7 @@ export async function recordOutputAction(entryId: string, completed: number, was
   return run("recordOutput", async () => {
     if (!Number.isSafeInteger(completed) || !Number.isSafeInteger(wasted)) throw new UserError("Số bản không hợp lệ.");
     if (!progress) throw new UserError("Phiên in đã thay đổi. Hãy tải lại hàng đợi.");
-    await recordOutputInDb((await dbFor(["admin", "staff"])).db, entryId, completed, wasted, progress);
+    await recordOutputInDb((await dbFor(["admin", "staff"], "production.manage")).db, entryId, completed, wasted, progress);
     return null;
   });
 }
@@ -154,20 +143,21 @@ export async function recordOutputAction(entryId: string, completed: number, was
 /** In xong hoặc gia công xong một lệnh; khi in xong thì trừ giấy trong kho (#109) */
 export async function advanceEntryAction(entryId: string): Promise<ActionResult<{ next: "finishing" | "done"; stockWarning?: string }>> {
   return run("advanceEntry", async () => {
-    const { db } = await dbFor(["admin", "staff"]);
+    const { db } = await dbFor(["admin", "staff"], "production.manage");
     const before = await getEntryDetail(db, entryId);
     const next = await advanceEntryInDb(db, entryId);
     if (before.status !== "printing" || !before.document || !isLive("inventory")) return { next };
     const d = before.document;
-    const supplyCode = d.size === "A3" ? "VT-A3-IK70" : "VT-A4-DA80";
     const warnings: string[] = [];
-    for (const [step, copies, movementType] of [["finish", before.completed, "print_out"], ["waste", before.wasted, "waste_out"]] as const) {
+    for (const [step, copies] of [["finish", before.completed], ["waste", before.wasted]] as const) {
       if (!copies) continue;
-      const r = await deductSupplyForPrintAction({
-        supplyCode,
-        quantity: pagesToReams(d.pages * copies, d.sides),
-        movementType,
-        idempotencyKey: buildPrintDeductionKey(entryId, supplyCode, step),
+      const r = await deductPaperForPrintAction({
+        jobId: entryId,
+        step,
+        size: d.size,
+        gsm: d.gsm,
+        pages: d.pages * copies,
+        sides: d.sides,
         orderId: before.orderId,
         note: `Trừ giấy tự động cho đơn ${before.orderCode}`,
       });
@@ -187,7 +177,7 @@ const incidentError = (e: unknown) => {
 /** Lập phiếu sự cố: máy dừng, các lệnh đang in về hàng đợi; failover thì chuyển ngay sang máy phù hợp đang rảnh */
 export async function reportIncidentAction(v: IncidentReport): Promise<ActionResult<{ interrupted: number; moved: string[] }>> {
   return run("reportIncident", async () => {
-    const { db } = await dbFor(["admin", "staff"]);
+    const { db } = await dbFor(["admin", "staff"], "production.manage");
     const { data, error } = await db.rpc("report_queue_incident", {
       p_incident_code: v.ticketCode,
       p_printer_id: v.printerId,
@@ -203,7 +193,7 @@ export async function reportIncidentAction(v: IncidentReport): Promise<ActionRes
 
 export async function resolveIncidentAction(incidentId: string, version: number, resolution: string): Promise<ActionResult> {
   return run("resolveIncident", async () => {
-    const { db } = await dbFor(["admin", "staff"]);
+    const { db } = await dbFor(["admin", "staff"], "production.manage");
     const { data: actor, error: actorError } = await db.rpc("current_account_id");
     if (actorError) throw actorError;
     if (resolution.trim().length < 5) throw new UserError("Kết quả xử lý cần tối thiểu 5 ký tự.");

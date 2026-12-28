@@ -6,6 +6,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { ResponsiveTable } from "@/components/responsive/responsive-table";
 import { Field, Notice, Panel, Pill, Tabs, btnDanger, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
+import { useCurrentUserName } from "@/lib/current-user";
 import { isLive } from "@/lib/mock-config";
 import { openPrintableQuote } from "@/lib/print-quote";
 import { cn } from "@/lib/utils";
@@ -23,9 +24,9 @@ import {
 import type { BillingOrder, InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
 import { billingRepository } from "../repositories";
 import { BILLING_DEMO_TIME, filterInvoices } from "../services";
+import { DEFAULT_STAFF_REFUND_LIMIT } from "../services/quote-rules";
 
 type Role = "admin" | "staff";
-const STAFF_LIMIT = 50_000;
 
 const situationLabel: Record<RefundSituation, string> = {
   cancelUnprinted: "Hủy đơn chưa in",
@@ -51,13 +52,14 @@ function nextRefundCode(refunds: RefundRecord[]) {
 export function BillingWorkspace({ role }: { role: Role }) {
   const livePricing = isLive("pricing");
   const mockOrders = useMemo(() => (livePricing ? [] : billingRepository.listOrders()), [livePricing]);
+  const [staffLimit, setStaffLimit] = useState(DEFAULT_STAFF_REFUND_LIMIT);
   const [liveOrders, setLiveOrders] = useState<BillingOrder[]>([]);
   const billingOrders = livePricing ? liveOrders : mockOrders;
-  const paidOrders = useMemo(() => billingOrders.filter((x) => x.paid >= x.total), [billingOrders]);
+  const paidOrders = useMemo(() => billingOrders.filter((x) => !x.cancelled && x.paid >= x.total), [billingOrders]);
 
   const [tab, setTab] = useState<"refund" | "invoice">("refund");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
-  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
+  const actor = useCurrentUserName();
 
   // --- hoàn tiền ---
   const [refunds, setRefunds] = useState<RefundRecord[]>(() => (livePricing ? [] : billingRepository.listRefunds()));
@@ -89,6 +91,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
     setLiveOrders(res.data.orders);
     setRefunds(res.data.refunds);
     setInvoices(res.data.invoices);
+    setStaffLimit(res.data.staffRefundLimit);
     setForm((prev) => (prev.order ? prev : { ...prev, order: res.data.orders[0]?.code ?? "" }));
   }, [livePricing]);
 
@@ -105,6 +108,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
       setLiveOrders(res.data.orders);
       setRefunds(res.data.refunds);
       setInvoices(res.data.invoices);
+      setStaffLimit(res.data.staffRefundLimit);
       setForm((prev) => (prev.order ? prev : { ...prev, order: res.data.orders[0]?.code ?? "" }));
     })();
     return () => {
@@ -132,7 +136,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
       amount = form.defect * o.unitPrice;
       basis = `${form.defect} bản lỗi × ${formatVnd(o.unitPrice)}.`;
     }
-    const clamped = Math.max(0, Math.min(o.paid, Math.round(amount)));
+    const clamped = Math.max(0, Math.min(o.refundable ?? o.paid, Math.round(amount)));
     return { amount: clamped, basis, raw: amount };
   }, [form, o]);
 
@@ -151,8 +155,8 @@ export function BillingWorkspace({ role }: { role: Role }) {
       }
       setMessage({
         text:
-          calc.amount > STAFF_LIMIT
-            ? `Đã tạo yêu cầu ${res.data.id} (${formatVnd(calc.amount)}). Số tiền trên ${formatVnd(STAFF_LIMIT)} nên chờ Admin duyệt.`
+          calc.amount > staffLimit
+            ? `Đã tạo yêu cầu ${res.data.id} (${formatVnd(calc.amount)}). Số tiền trên ${formatVnd(staffLimit)} cần Admin duyệt.`
             : `Đã tạo yêu cầu ${res.data.id} (${formatVnd(calc.amount)}), nhân viên duyệt được.`,
         tone: "success",
       });
@@ -177,14 +181,14 @@ export function BillingWorkspace({ role }: { role: Role }) {
     ]);
     setMessage({
       text:
-        calc.amount > STAFF_LIMIT
-          ? `Đã tạo yêu cầu ${id} (${formatVnd(calc.amount)}). Số tiền trên ${formatVnd(STAFF_LIMIT)} nên chờ Admin duyệt.`
+        calc.amount > staffLimit
+          ? `Đã tạo yêu cầu ${id} (${formatVnd(calc.amount)}). Số tiền trên ${formatVnd(staffLimit)} cần Admin duyệt.`
           : `Đã tạo yêu cầu ${id} (${formatVnd(calc.amount)}), nhân viên duyệt được.`,
       tone: "success",
     });
   };
 
-  const canApprove = (r: RefundRecord) => role === "admin" || r.amount <= STAFF_LIMIT;
+  const canApprove = (r: RefundRecord) => role === "admin" || r.amount <= staffLimit;
 
   const startApprove = (id: string) => {
     setApproving(id);
@@ -466,7 +470,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
                   <select id="rf-order" value={form.order} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
                     {billingOrders.map((x) => (
                       <option key={x.code} value={x.code}>
-                        {x.code} – {x.customer} (đã trả {formatVnd(x.paid)})
+                        {x.code} – {x.customer} ({x.cancelled ? "đã hủy, " : ""}còn hoàn được {formatVnd(x.refundable ?? x.paid)})
                       </option>
                     ))}
                   </select>
@@ -508,7 +512,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
                 </p>
                 {calc.raw < 0 && <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-800"><AlertTriangle className="size-3.5 shrink-0" />Khoản này âm nên không có tiền hoàn.</p>}
                 {o && calc.raw > o.paid && <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-800"><AlertTriangle className="size-3.5 shrink-0" />Đã giới hạn bằng số tiền khách đã thanh toán.</p>}
-                {calc.amount > STAFF_LIMIT && <p className="mt-2 text-xs font-medium text-sky-800">Trên {formatVnd(STAFF_LIMIT)}: cần Admin duyệt.</p>}
+                {calc.amount > staffLimit && <p className="mt-2 text-xs font-medium text-sky-800">Trên {formatVnd(staffLimit)}: cần Admin duyệt.</p>}
               </div>
               <button type="button" disabled={calc.amount <= 0} onClick={submitRefund} className={btnPrimary}>Gửi yêu cầu hoàn tiền</button>
             </div>
@@ -613,7 +617,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
                 if (!canApprove(r)) {
                   return (
                     <span className="text-xs font-medium text-sky-800">
-                      Trên {formatVnd(STAFF_LIMIT)} (Admin duyệt)
+                      Trên {formatVnd(staffLimit)} (Admin duyệt)
                     </span>
                   );
                 }

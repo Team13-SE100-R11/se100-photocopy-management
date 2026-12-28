@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { getCustomerOrGuest } from "@/lib/auth";
-import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
+import { getCurrentDepositPolicy, getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
 import { PortalOrder } from "@/modules/orders/components/portal";
 
 async function OrderForm() {
-  const [user, prices] = await Promise.all([getCustomerOrGuest(), getCurrentPrices()]);
+  const [user, prices, policy] = await Promise.all([getCustomerOrGuest(), getCurrentPrices(), getCurrentDepositPolicy()]);
   return (
     <PortalOrder
       prices={prices}
+      policy={policy}
       customer={
         user && {
         id: user.id,

@@ -39,7 +39,7 @@ export function configFromDb(c: DbReorderConfig): PortalConfig {
   const ids = Array.isArray(c.finishing_options?.ids) ? c.finishing_options.ids : [];
   return {
     size: toSize(c.paper_size),
-    paper: c.paper_gsm === 300 ? "couche300" : c.paper_gsm === 150 ? "couche150" : "ford80",
+    paper: c.paper_gsm >= 160 ? "couche300" : c.paper_gsm >= 100 ? "couche150" : "ford80",
     color: c.color_mode === "color" ? "color" : "bw",
     sides: c.print_side === "single" ? 1 : 2,
     copies: Math.max(1, c.copies),
