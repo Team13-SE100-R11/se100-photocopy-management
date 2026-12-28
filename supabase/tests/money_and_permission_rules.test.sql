@@ -1,7 +1,7 @@
 -- Quy tắc tiền, trạng thái đơn, quyền và kho sửa theo báo cáo kiểm thử 28/12/2026.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(33);
 
 create temp table t (k text primary key, v uuid);
 grant all on t to authenticated, service_role;
@@ -111,7 +111,7 @@ select isnt(public.claim_order_lookup('rules-other'), null, 'địa chỉ khác 
 
 -- Quyền của nhân viên
 delete from public.role_permissions rp using public.roles r, public.permissions p
- where r.id = rp.role_id and p.id = rp.permission_id and r.code = 'staff' and p.code in ('payments.collect', 'inventory.manage', 'production.manage');
+ where r.id = rp.role_id and p.id = rp.permission_id and r.code = 'staff' and p.code in ('payments.collect', 'inventory.manage', 'production.manage', 'orders.confirm');
 insert into public.suppliers(supplier_code, name, phone) values ('NCCRULES', 'NCC thử', '0900000992');
 insert into public.supplies(supply_code, name, category, paper_size, unit) values ('VTRULES', 'Giấy A4 70gsm', 'paper', 'A4', 'ream');
 insert into t select 'supplier', id from public.suppliers where supplier_code = 'NCCRULES';
@@ -127,7 +127,9 @@ select throws_ok($$ select public.record_order_payment(pg_temp.id('late'), 'depo
 select throws_ok($$ select public.create_refund_request(pg_temp.id('late'), 1000, 'Thử hoàn') $$, '42501', null, 'gỡ quyền thu tiền thì không lập yêu cầu hoàn');
 select throws_ok($$ select public.confirm_stock_receipt(null, pg_temp.id('supplier'), p_items => jsonb_build_array(jsonb_build_object('supply_id', pg_temp.id('supply'), 'quantity', 1, 'unit_cost', 1000))) $$, '42501', null, 'gỡ quyền kho thì không nhập kho');
 select throws_ok($$ select public.start_queue_entry(gen_random_uuid(), gen_random_uuid()) $$, '42501', null, 'gỡ quyền sản xuất thì không đẩy máy');
+select throws_ok($$ select public.transition_print_order((select order_code from public.print_orders where id = pg_temp.id('late')), 'update_config', p_patch => '{"total_amount": 1, "deposit_required": 0}') $$, '42501', null, 'gỡ quyền xác nhận đơn thì không đổi được giá');
 reset role;
+select is((select total_amount::int from public.print_orders where id = pg_temp.id('late')), 300000, 'giá đơn giữ nguyên sau khi bị từ chối');
 
 -- Mã phiếu nhập kho
 select pg_temp.login('admin');

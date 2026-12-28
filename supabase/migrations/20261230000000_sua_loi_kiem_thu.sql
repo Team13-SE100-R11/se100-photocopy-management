@@ -674,7 +674,7 @@ begin
 
   v_old_status := v_order.status;
 
-  if p_action in ('pause', 'resume', 'cancel', 'confirm') and v_source in ('staff', 'admin') and v_actor is not null
+  if p_action in ('update_config', 'pause', 'resume', 'cancel', 'confirm') and v_source in ('staff', 'admin') and v_actor is not null
      and not public.account_has_permission(v_actor, 'orders.confirm') then
     raise exception 'Tài khoản của bạn chưa được cấp quyền thực hiện thao tác này' using errcode = '42501';
   end if;

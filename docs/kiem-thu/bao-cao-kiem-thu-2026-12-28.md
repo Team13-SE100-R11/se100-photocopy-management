@@ -12,7 +12,7 @@ Cả 33 lỗi và 3 lỗi tìm thêm đã được sửa ở nhánh `fix/loi-kie
 | Typecheck | Đạt | Đạt |
 | Build `USE_MOCK=true` / `USE_MOCK=false` | Đạt / build được nhưng 5 trang sập khi mở | Đạt / đạt, mở được mọi trang |
 | Vitest | 113/113 | 126/126 |
-| pgTAP | 40/40 | 71/71 |
+| pgTAP | 40/40 | 73/73 |
 | Playwright (dữ liệu mẫu) | 8/8 | 8/8 |
 | Kịch bản API, phân quyền, RLS | 45/69 | 70/70 |
 | Mở mọi trang, 4 vai trò, 2 cỡ màn hình | 5 trang sập | Không lỗi trên Chromium, Firefox, WebKit |
