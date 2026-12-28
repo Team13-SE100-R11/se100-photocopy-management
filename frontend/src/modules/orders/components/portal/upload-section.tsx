@@ -346,8 +346,8 @@ export function UploadSection({
         >
           <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-accent text-slate-950"><Wand2 aria-hidden className="size-5" /></span>
           <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-            Cần chỉnh lề, cỡ chữ cho tệp Word?
-            <span className="font-semibold text-primary">Trợ lý định dạng</span>
+            Kiểm tra lề, cỡ chữ của tệp Word?
+            <span className="font-semibold text-primary">Kiểm tra định dạng</span>
           </span>
         </Link>
       )}
@@ -425,14 +425,14 @@ export function UploadSection({
                   {assistant && f.rawFile && /\.docx$/i.test(f.name) && (
                     <button
                       type="button"
-                      aria-label={`Định dạng ${f.name}`}
+                      aria-label={`Kiểm tra định dạng ${f.name}`}
                       onClick={() => {
                         handOffToAssistant(f.rawFile!, files, f.id);
                         router.push("/order/format");
                       }}
                       className={cn(iconBtn, "inline-flex w-auto items-center gap-1.5 px-3 text-xs font-semibold text-primary")}
                     >
-                      <Wand2 className="size-4" />Định dạng
+                      <Wand2 className="size-4" />Kiểm tra
                     </button>
                   )}
                   <button type="button" title="Xóa tệp" aria-label={`Xóa ${f.name}`} onClick={() => remove(f.id)} className={cn(iconBtn, "text-red-600 hover:bg-red-100 hover:text-red-700")}>

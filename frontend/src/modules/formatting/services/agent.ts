@@ -10,7 +10,7 @@ export type ModelClient = {
   create(params: Anthropic.MessageCreateParamsNonStreaming, signal: AbortSignal): Promise<Anthropic.Message>;
 };
 
-export type AgentUsage = { rounds: number; inputTokens: number; outputTokens: number };
+export type AgentUsage = { rounds: number; inputTokens: number; outputTokens: number; peakPrompt?: number };
 export type AgentFailure = "refusal" | "max_tokens" | "bad_stop" | "no_valid_plan" | "api_error" | "timeout";
 export type AgentResult = { usage: AgentUsage } & ({ ok: true; plan: FormatPlan } | { ok: false; reason: AgentFailure; status?: number });
 
