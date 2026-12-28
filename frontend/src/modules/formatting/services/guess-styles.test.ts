@@ -20,6 +20,13 @@ describe("tìm tiêu đề khi không có AI", () => {
     ["1.5 triệu đồng là chi phí in của cả nhóm trong một tháng.", null],
   ])("%s", (text, style) => expect(guessStyle(text)).toBe(style));
 
+  it("dòng trong danh mục hình không phải chú thích", () => {
+    const row = (id: number, text: string, style = "Normal") => ({ id, text, style, inTable: false });
+    const page = { widthCm: 21, heightCm: 29.7, marginsCm: { top: 2, bottom: 2, left: 3, right: 2 } };
+    const paragraphs = [row(1, "DANH MỤC HÌNH ẢNH", "Title"), row(2, "Hình 1.1. Sơ đồ"), row(3, "Hình 1.2. Giao diện"), row(4, "Chương 1. Mở đầu"), row(5, "Hình 1.1. Sơ đồ")];
+    expect(guessStyleOps({ page, paragraphs }).find((o) => o.style === "caption")?.paragraphIds).toEqual([5]);
+  });
+
   it.each(["van-ban-thuong", "co-bang", "co-hinh", "co-cong-thuc", "co-muc-luc", "dai-tren-100-trang"])("không gán nhầm đoạn nào trong %s", async (name) => {
     const file = `${name}.docx`;
     const truth = JSON.parse(await readFile(new URL("ground-truth.json", root), "utf8"));

@@ -1,6 +1,6 @@
 import type { FormatOp } from "../types";
 import { documentParts } from "./docx-parts";
-import { layoutOf, ownRuns, readStyles, type Layout } from "./docx-layout";
+import { breaksPage, layoutOf, ownRuns, readStyles, type Layout } from "./docx-layout";
 import { paragraphs } from "./docx-read";
 import { attr, attrs, child, invalid, openDocx, prop, save, W } from "./docx-xml";
 
@@ -45,13 +45,14 @@ function noIndent(props: Element) {
   for (const name of ["hanging", "hangingChars", "firstLineChars"]) indent.removeAttributeNS(W, name);
 }
 
-function setBody(p: Element, op: Body, { role, align, bold }: Layout, text: string) {
+function setBody(p: Element, op: Body, { role, align, bold, leftCm }: Layout, text: string) {
   const props = prop(p, "pPr");
   prop(props, "spacing", lineOf(op));
   // Dòng căn giữa, căn phải và dòng đậm ngắn giữ vị trí, chỉ đoạn văn mới canh đều và thụt đầu dòng
   if (align === "left") {
-    const label = bold && text.length < 100;
-    if (role !== "list" && !child(props, "numPr")) {
+    // Dòng ngắn không phải câu văn: tên người, nhãn, mục trong danh mục hình
+    const label = text.length < 100 && (bold || !/[.!?:;…,]["”)]?$/.test(text.trim()));
+    if (role !== "list" && leftCm === 0 && !child(props, "numPr")) {
       noIndent(props);
       if (!label) prop(props, "ind", { firstLine: twips(op.firstLineIndentCm) });
     }
@@ -59,7 +60,8 @@ function setBody(p: Element, op: Body, { role, align, bold }: Layout, text: stri
   }
   // Số thứ tự và dấu đầu dòng lấy cỡ chữ của dấu hết đoạn
   if (role === "list") for (const key of ["sz", "szCs"]) prop(prop(props, "rPr"), key, { val: Math.round(2 * op.sizePt) });
-  setFont(p, op.font, op.sizePt);
+  // Khối lùi sâu như chữ ký thường canh vừa khít, đổi cỡ chữ là rớt dòng
+  setFont(p, op.font, leftCm > 4 ? undefined : op.sizePt);
 }
 
 /** Tiêu đề cùng phông với nội dung, chữ đen, lớn dần theo cấp */
@@ -85,6 +87,24 @@ function setCaption(p: Element, op: Body) {
     prop(r, "i", { val: 1 });
     prop(r, "color", { val: "000000" }).removeAttributeNS(W, "themeColor");
   });
+}
+
+/** Chữ lớn lên làm trang trôi: giữ bìa đứng riêng, không để dòng trống cuối trang đẻ ra trang trắng */
+function tidyPages(rows: ReturnType<typeof paragraphs>, layout: Layout[], assigned: Map<number, unknown>) {
+  const empty = ({ p, text }: (typeof rows)[number]) =>
+    !text.trim() && !["drawing", "pict", "object", "sectPr", "pBdr", "br", "oMath", "AlternateContent"].some(tag => p.getElementsByTagNameNS("*", tag).length);
+  const end = layout.findIndex(l => !l.front);
+  const cover = rows.slice(0, Math.max(end, 0)).filter(r => r.text.trim());
+  // Bìa thật kết thúc bằng năm; đơn từ có tiêu đề căn giữa thì không tách trang
+  if (cover.length >= 6 && /(19|20)\d\d\W*$/.test(cover.at(-1)!.text) && !breaksPage(rows[end - 1].p)) {
+    const next = rows.slice(end).find(r => !empty(r));
+    if (next && !next.inTable && !next.locked && !breaksPage(next.p)) prop(prop(next.p, "pPr"), "pageBreakBefore", { val: 1 });
+  }
+  for (const [i, row] of rows.entries()) {
+    const starts = i > 0 && !row.inTable && !row.text.trim() && breaksPage(row.p);
+    for (let k = i - 1; starts && k >= 0 && !rows[k].inTable && !rows[k].locked && !assigned.has(rows[k].id) && empty(rows[k]); k--)
+      prop(prop(rows[k].p, "pPr"), "spacing", { before: 0, after: 0, line: 20, lineRule: "exact" });
+  }
 }
 
 export async function applyOps(file: Blob, ops: FormatOp[]): Promise<Blob> {
@@ -117,19 +137,30 @@ export async function applyOps(file: Blob, ops: FormatOp[]): Promise<Blob> {
   for (const [i, { p, id, locked, inTable, text }] of rows.entries()) {
     const next = assigned.get(id);
     if (next) prop(prop(p, "pPr"), "pStyle", { val: idOf(next) });
-    if (!bodyOp || locked || !ownRuns(p).length) continue;
+    if (!bodyOp || !ownRuns(p).length) continue;
+    if (locked) {
+      // Mục lục chỉ đổi phông cho khớp với cả tệp
+      setFont(p, bodyOp.font);
+      continue;
+    }
+    if (layout[i].fakeCenter && !next && !inTable) {
+      const props = prop(p, "pPr");
+      noIndent(props);
+      prop(props, "jc", { val: "center" });
+    }
     const role = next ?? layout[i].role;
     if (inTable || (layout[i].front && !next)) setFont(p, bodyOp.font);
     else if (role.startsWith("heading")) setHeading(p, bodyOp, Number(role.at(-1)), !!next);
     else if (role === "caption") setCaption(p, bodyOp);
     else if (role === "body" || role === "list") setBody(p, bodyOp, { ...layout[i], role }, text);
   }
+  if (bodyOp) tidyPages(rows, layout, assigned);
   const number = ops.findLast(o => o.type === "pageNumber");
   if (assigned.size || number || bodyOp) {
     const parts = await documentParts(zip, root);
     if (assigned.size) await parts.ensureStyles(new Set([...assigned.values()].map(idOf)));
     if (bodyOp) await parts.setDefaultFont(bodyOp.font, { id: idOf("caption"), sizePt: bodyOp.sizePt - 1 });
-    if (number) await parts.numberPages(sections, number.position);
+    if (number) await parts.numberPages(sections, number.position, layout.some(l => l.front));
   }
   save(zip, "word/document.xml", root);
   return zip.generateAsync({

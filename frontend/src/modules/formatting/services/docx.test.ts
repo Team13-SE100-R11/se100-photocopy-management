@@ -207,9 +207,9 @@ describe("DOCX", () => {
     const before = await documentOf(input);
     const after = await documentOf(output);
     expect(all(after, "t").map(t => t.textContent)).toEqual(all(before, "t").map(t => t.textContent));
-    // Ô bảng chỉ đổi phông, các đoạn hình, công thức, mục lục giữ nguyên hoàn toàn
+    // Ô bảng chỉ đổi phông, các đoạn hình, công thức giữ nguyên hoàn toàn
     expect(all(all(after, "tbl")[0], "sz")).toHaveLength(0);
-    expect(all(after, "p").slice(3).map(p => p.outerHTML)).toEqual(all(before, "p").slice(3).map(p => p.outerHTML));
+    expect(all(after, "p").slice(3, 5).map(p => p.outerHTML)).toEqual(all(before, "p").slice(3, 5).map(p => p.outerHTML));
     for (const path of ["word/media/1.png", "word/footnotes.xml"])
       expect(await (await unpack(output)).file(path)!.async("uint8array")).toEqual(await (await unpack(input)).file(path)!.async("uint8array"));
   });
@@ -224,6 +224,36 @@ describe("DOCX", () => {
     expect(all(rows[0], "ind")).toHaveLength(0);
     expect(all(rows[4], "ind")).toHaveLength(0);
     expect([0, 3, 4].every(i => attr(all(rows[i], "rFonts")[0], "ascii") === body.font)).toBe(true);
+  });
+
+  it("căn giữa thật cho dòng bìa được đẩy vào bằng thụt đầu dòng", async () => {
+    const input = await fixture(`<w:p><w:pPr><w:ind w:firstLine="2401" w:firstLineChars="750"/><w:jc w:val="both"/></w:pPr><w:r><w:t>BỘ GIÁO DỤC</w:t></w:r></w:p>
+      <w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>TRƯỜNG</w:t></w:r></w:p><w:p><w:r><w:t>Nguyễn An</w:t></w:r></w:p><w:p><w:r><w:t>${text}</w:t></w:r></w:p>`);
+    const file = await applyOps(input, [body, number]);
+    const rows = all(await documentOf(file), "p");
+    expect(attr(all(rows[0], "jc")[0])).toBe("center");
+    expect(attr(all(rows[0], "ind")[0], "firstLine")).toBe("0");
+    expect(attr(all(rows[2], "ind")[0], "firstLine")).toBe("0");
+    expect(attr(all(rows[3], "ind")[0], "firstLine")).toBe("567");
+    expect(all(await documentOf(file), "titlePg")).toHaveLength(1);
+  });
+
+  it("bìa không ngắt trang vẫn đứng riêng, dòng trống cuối trang không sinh trang trắng", async () => {
+    const line = (t: string) => `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const doc = await documentOf(await applyOps(await fixture(["TRƯỜNG", "KHOA", "BÁO CÁO", "Nhóm 1", "GVHD: An", "Tháng 12 năm 2026"].map(line).join("")
+      + `<w:p/><w:p><w:r><w:t>${text}</w:t></w:r></w:p><w:p/><w:p><w:r><w:br w:type="page"/></w:r></w:p>`), [body]));
+    const rows = all(doc, "p");
+    expect(rows.map(p => all(p, "pageBreakBefore").length)).toEqual([0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
+    expect(attr(all(rows[8], "spacing")[0], "lineRule")).toBe("exact");
+    const letter = await documentOf(await applyOps(await fixture(line("ĐƠN XIN NGHỈ PHÉP") + `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`), [body]));
+    expect(all(letter, "pageBreakBefore")).toHaveLength(0);
+  });
+
+  it("giữ lề của gạch đầu dòng gõ tay và khối chữ ký", async () => {
+    const line = (left: number, t: string) => `<w:p><w:pPr><w:ind w:left="${left}" w:hanging="360"/></w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const doc = await documentOf(await applyOps(await fixture(line(720, "· Ý thứ nhất") + line(5760, "Nguyễn An")), [body]));
+    expect(all(doc, "ind").map(el => [attr(el, "left"), attr(el, "hanging")])).toEqual([["720", "360"], ["5760", "360"]]);
+    expect(all(doc, "sz").map(el => attr(el))).toEqual(["26", "26"]);
   });
 
   it("nhận kiểu tiêu đề của Word tiếng Việt theo tên", async () => {

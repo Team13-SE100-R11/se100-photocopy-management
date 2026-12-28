@@ -46,7 +46,7 @@ export function PagePreview({
             const role = styleOf?.get(p.id) ?? l?.role ?? "body";
             const heading = role.startsWith("heading");
             const moved = l?.front || (l && l.align !== "left");
-            const plain = !heading && role !== "caption" && role !== "list" && !moved && !l?.bold;
+            const plain = !heading && role !== "caption" && role !== "list" && !moved && !l?.bold && !l?.leftCm && p.text.length >= 100;
             return (
               <p
                 key={p.id}
@@ -56,7 +56,7 @@ export function PagePreview({
                   fontStyle: role === "caption" ? "italic" : undefined,
                   textAlign: role === "caption" && body ? "center" : moved ? l?.align : plain && body ? body.align : "left",
                   textIndent: plain && body ? pct(body.firstLineIndentCm) : 0,
-                  paddingLeft: role === "list" ? "5cqw" : 0,
+                  paddingLeft: l?.leftCm ? pct(l.leftCm) : role === "list" ? "5cqw" : 0,
                 }}
               >
                 {p.text}

@@ -41,7 +41,7 @@ export function paragraphs(body: Element) {
       if (el.localName === "tab") text += "\t";
       if (el.localName === "br" || el.localName === "cr") text += "\n";
     }
-    if (/^TOC/i.test(style)) locked = true;
+    if (/^(TOC|TableofFigures|Mclc)/i.test(style)) locked = true;
     const editable = !inTable && !protectedContent && !locked;
     return { p, editable, locked, id: index + 1, text: truncate(text, PLAN_LIMITS.textChars), style, inTable };
   });

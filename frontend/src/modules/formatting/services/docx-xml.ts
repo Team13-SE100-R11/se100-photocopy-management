@@ -17,7 +17,7 @@ export function attrs(el: Element, values: Record<string, string | number>) {
 
 // Word requires properties in schema order, even when patching an existing paragraph.
 const order: Record<string, string[]> = {
-  sectPr: "headerReference footerReference footnotePr endnotePr type pgSz pgMar".split(" "),
+  sectPr: "headerReference footerReference footnotePr endnotePr type pgSz pgMar paperSrc pgBorders lnNumType pgNumType cols formProt vAlign noEndnote titlePg".split(" "),
   pPr: "pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr".split(" "),
   rPr: "rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs".split(" "),
   p: ["pPr"], r: ["rPr"], rPrDefault: ["rPr"],

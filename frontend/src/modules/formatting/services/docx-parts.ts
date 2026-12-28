@@ -127,8 +127,10 @@ export async function documentParts(zip: JSZip, root: Element) {
     return false;
   }
 
-  async function numberPages(sections: Element[], position: string) {
+  async function numberPages(sections: Element[], position: string, hasCover = false) {
     if (await numberedInHeader(sections)) return;
+    // Trang bìa không in số trang. Tệp có sẵn đầu, chân trang thì giữ nguyên để không làm mất chữ trên bìa
+    if (hasCover && !Array.from(sections[0].children).some(el => /^(header|footer)Reference$/.test(el.localName))) prop(sections[0], "titlePg");
     // A missing reference inherits the previous section's footer.
     if (!Array.from(sections[0].children).some(el => el.localName === "footerReference" && attr(el, "type") === "default")) {
       const { id, path } = newPart("footer");
