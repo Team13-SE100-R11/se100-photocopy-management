@@ -23,7 +23,7 @@ import {
 } from "../actions";
 import type { BillingOrder, InvoiceRecord, InvoiceStatus, RefundRecord, RefundSituation, RefundStatus } from "../dto";
 import { billingRepository } from "../repositories";
-import { BILLING_DEMO_TIME, filterBillingOrders, filterInvoices } from "../services";
+import { BILLING_DEMO_TIME, BILLING_ORDER_LIMIT, filterBillingOrders, filterInvoices } from "../services";
 import { DEFAULT_STAFF_REFUND_LIMIT } from "../services/quote-rules";
 
 type Role = "admin" | "staff";
@@ -121,12 +121,18 @@ export function BillingWorkspace({ role }: { role: Role }) {
   // Không khớp đơn nào thì không có đơn được chọn, tránh gửi nhầm đơn đang bị ẩn
   const o = matchedOrders.find((x) => x.code === form.order) ?? matchedOrders[0];
 
+  // Số bản, phí gia công và giá mới là của riêng từng đơn, không mang sang đơn khác
+  const selectOrder = (next: BillingOrder) => {
+    if (next.code === form.order) return;
+    setForm((prev) => ({ ...prev, order: next.code, printed: 0, finishing: 0, newTotal: next.total, defect: 1 }));
+  };
+
   const searchOrder = (query: string) => {
     setOrderQuery(query);
-    const matches = filterBillingOrders(billingOrders, query);
-    if (matches.length > 0 && !matches.some((x) => x.code === form.order)) {
-      setForm((prev) => ({ ...prev, order: matches[0].code }));
-    }
+    if (!query.trim() || query.trim() === orderQuery.trim()) return;
+    // Từ khóa đổi thì chọn lại kết quả khớp nhất, không giữ đơn cũ chỉ tình cờ còn trong danh sách
+    const best = filterBillingOrders(billingOrders, query)[0];
+    if (best) selectOrder(best);
   };
 
   const calc = useMemo(() => {
@@ -493,9 +499,9 @@ export function BillingWorkspace({ role }: { role: Role }) {
                 <Field
                   label={orderQuery.trim() ? `Đơn (${matchedOrders.length} kết quả)` : "Đơn"}
                   htmlFor="rf-order"
-                  hint={o && `${o.phone ? `SĐT ${o.phone} • ` : ""}Đã trả ${formatVnd(o.paid)} • Còn hoàn được ${formatVnd(o.refundable ?? o.paid)}`}
+                  hint={!o ? (livePricing && orderQuery.trim() ? `Chỉ tìm trong ${BILLING_ORDER_LIMIT} đơn mới nhất.` : undefined) : `${o.phone ? `SĐT ${o.phone} • ` : ""}Đã trả ${formatVnd(o.paid)} • Còn hoàn được ${formatVnd(o.refundable ?? o.paid)}`}
                 >
-                  <select id="rf-order" value={o?.code ?? ""} disabled={!o} onChange={(e) => setForm({ ...form, order: e.target.value })} className={inputCls}>
+                  <select id="rf-order" value={o?.code ?? ""} disabled={!o} onChange={(e) => { const next = matchedOrders.find((x) => x.code === e.target.value); if (next) selectOrder(next); }} className={inputCls}>
                     {!o && <option value="">{orderQuery.trim() ? "Không tìm thấy đơn phù hợp" : "Chưa có đơn"}</option>}
                     {matchedOrders.map((x) => (
                       <option key={x.code} value={x.code}>

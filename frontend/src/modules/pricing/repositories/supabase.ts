@@ -8,6 +8,7 @@ import type {
   SettlementRow,
 } from "../dto";
 import {
+  BILLING_ORDER_LIMIT,
   mapDbInvoiceToRecord,
   mapDbRefundToRecord,
   type DbInvoiceRow,
@@ -123,7 +124,7 @@ export async function listBillingOrdersFromDb(db: SupabaseClient): Promise<Billi
       "id, order_code, status, total_amount, customers ( customer_name, phone ), payments ( amount, status ), refund_requests ( amount, status )",
     )
     .order("created_at", { ascending: false })
-    .limit(300);
+    .limit(BILLING_ORDER_LIMIT);
   if (error) throw error;
 
   return ((data ?? []) as unknown as OrderJoinRow[]).map((o) => {

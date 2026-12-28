@@ -10,17 +10,31 @@ export function canApproveRefund(role: "admin" | "staff", amount: number): boole
 const plain = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
 
-/** Tìm đơn để hoàn tiền theo mã đơn, tên khách (có hoặc không dấu) hoặc số điện thoại */
+/** Trang Hoàn tiền chỉ tải chừng này đơn mới nhất, nên ô tìm cũng chỉ tìm trong đó */
+export const BILLING_ORDER_LIMIT = 300;
+
+/** Đưa số điện thoại về dạng 0…; +84 luôn là đầu số quốc tế nên đổi được cả khi mới gõ dở */
+const localPhone = (s: string) =>
+  /^\s*\+\s*84/.test(s) ? s.replace(/\D/g, "").replace(/^840?/, "0") : s.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
+
+/**
+ * Tìm đơn để hoàn tiền theo mã đơn, tên khách (có hoặc không dấu) hoặc số điện thoại.
+ * Kết quả đầu được chọn sẵn nên xếp theo độ khớp: đuôi mã đơn, rồi mã/tên, cuối cùng mới đến số điện thoại.
+ */
 export function filterBillingOrders(orders: BillingOrder[], query: string): BillingOrder[] {
   const words = plain(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return orders;
-  const phoneQuery = /^[\d\s.+-]+$/.test(query) ? query.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0") : "";
-  return orders.filter((o) => {
+  const phoneQuery = /^[\d\s.+-]+$/.test(query) ? localPhone(query) : "";
+  const byCode: BillingOrder[] = [];
+  const byText: BillingOrder[] = [];
+  const byPhone: BillingOrder[] = [];
+  for (const o of orders) {
     const text = plain(`${o.code} ${o.customer}`);
-    if (words.every((w) => text.includes(w))) return true;
-    const phone = (o.phone ?? "").replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
-    return phoneQuery.length >= 3 && phone.includes(phoneQuery);
-  });
+    if (words.length === 1 && plain(o.code).endsWith(words[0])) byCode.push(o);
+    else if (words.every((w) => text.includes(w))) byText.push(o);
+    else if (phoneQuery.length >= 3 && localPhone(o.phone ?? "").includes(phoneQuery)) byPhone.push(o);
+  }
+  return [...byCode, ...byText, ...byPhone];
 }
 
 export function validateTaxCode(taxCode: string): string | null {

@@ -26,5 +26,18 @@ describe("filterBillingOrders", () => {
     expect(codes("0987 654 321")).toEqual(["005"]);
     expect(codes("+84 912 345 678")).toEqual(["006"]);
   });
+  it("đổi +84 thành 0 ngay cả khi chưa gõ đủ số", () => {
+    expect(codes("+84 912 345")).toEqual(["006"]);
+    expect(codes("+84 98")).toEqual(["005"]);
+    expect(codes("+84 0912 345")).toEqual(["006"]);
+  });
+  it("xếp đơn khớp mã trước đơn chỉ khớp số điện thoại hoặc ngày trong mã", () => {
+    const list = [
+      order("DH-250524-001", "Khách A", "0912012345"),
+      order("DH-251012-002", "Khách B"),
+      order("DH-250524-012", "Khách C"),
+    ];
+    expect(filterBillingOrders(list, "012").map((o) => o.customer)).toEqual(["Khách C", "Khách B", "Khách A"]);
+  });
   it("không khớp thì trả về rỗng", () => expect(codes("không có")).toEqual([]));
 });
