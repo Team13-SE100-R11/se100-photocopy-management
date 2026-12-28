@@ -54,7 +54,7 @@ function newOrderCode(now = new Date()) {
   return `DH-${p(now.getFullYear() % 100)}${p(now.getMonth() + 1)}${p(now.getDate())}-${seq}`;
 }
 
-export function PortalOrder({ customer, prices, policy }: { customer: PortalCustomer | null; prices: PriceConfig; policy: DepositPolicy }) {
+export function PortalOrder({ customer, prices, policy, assistant = false }: { customer: PortalCustomer | null; prices: PriceConfig; policy: DepositPolicy; assistant?: boolean }) {
   const delivery = useSyncExternalStore(subscribeDelivery, getDeliveryState, getServerDeliveryState);
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -195,7 +195,7 @@ export function PortalOrder({ customer, prices, policy }: { customer: PortalCust
             phone={guestPhone}
             onPhone={setGuestPhone}
           />
-          <UploadSection state={stepState(1)} files={files} onChange={updateFiles} onAdded={setActiveId} />
+          <UploadSection state={stepState(1)} files={files} onChange={updateFiles} onAdded={setActiveId} assistant={assistant} />
           <SpecSection state={stepState(2)} prices={prices} files={files} activeId={activeId} onActive={setActiveId} onPatch={patch} onCopyToAll={copyToAll} amountOf={amountOf} />
           <DeliverySection state={stepState(3)} slot={effectiveSlot} onSlot={setSlot} todayClosed={todayFull} disabledTimes={pastTimes} time={effectiveTime} onTime={setPickupTime} note={note} onNote={setNote} />
           <section className="space-y-3 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">

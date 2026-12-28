@@ -1,9 +1,11 @@
 "use client";
 
-import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, Plus, RefreshCw, Ruler, Trash2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Clock, Eye, FileText, HardDrive, Layers, Link2, Loader2, Plus, RefreshCw, Ruler, Trash2, UploadCloud, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { takeHandedOffFile } from "@/modules/formatting/services";
+import { handOffToAssistant, takeOrderHandOff } from "@/modules/formatting/services";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig, isAllowedDocumentLink } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
@@ -41,12 +43,16 @@ export function UploadSection({
   onChange,
   onAdded,
   state,
+  assistant,
 }: {
   state: StepState;
   files: PortalFile[];
   onChange: (files: PortalFile[]) => void;
   onAdded: (id: string) => void;
+  /** Có trợ lý định dạng tệp Word hay không */
+  assistant: boolean;
 }) {
+  const router = useRouter();
   const addRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef(files);
@@ -134,16 +140,37 @@ export function UploadSection({
     }
   };
 
-  // Tệp do trang trợ lý định dạng gửi sang (#256)
-  const acceptRef = useRef(accept);
+  // Quay về từ trợ lý định dạng (#256): khôi phục đơn đang làm, thay tệp đã định dạng và giữ cấu hình in
+  const comeBack = async () => {
+    const { file, draft } = takeOrderHandOff<PortalFile>();
+    if (!draft) {
+      if (file) await accept([file]);
+      return;
+    }
+    let next = draft.files;
+    const old = next.find((x) => x.id === draft.id);
+    if (file && old && file !== old.rawFile) {
+      setBusy("Đang đọc số trang tài liệu...");
+      try {
+        const made = await withPages(file);
+        if (old.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(old.previewUrl);
+        next = next.map((x) => (x.id === old.id ? { ...made, id: x.id, config: x.config } : x));
+      } catch {
+        setError("Không đọc được tệp đã định dạng. Đơn vẫn dùng tệp gốc.");
+      } finally {
+        setBusy(null);
+      }
+    }
+    filesRef.current = next;
+    onChange(next);
+    onAdded(draft.id);
+  };
+  const comeBackRef = useRef(comeBack);
   useEffect(() => {
-    acceptRef.current = accept;
+    comeBackRef.current = comeBack;
   });
   useEffect(() => {
-    const t = setTimeout(() => {
-      const file = takeHandedOffFile();
-      if (file) void acceptRef.current([file]);
-    }, 0);
+    const t = setTimeout(() => void comeBackRef.current(), 0);
     return () => clearTimeout(t);
   }, []);
 
@@ -287,6 +314,23 @@ export function UploadSection({
           Thêm link
         </button>
       </div>
+      {assistant && (
+        <Link
+          href="/order/format"
+          onClick={() => {
+            // Giữ các tệp đã chọn để quay lại không phải tải lên lần nữa
+            const word = files.find((f) => f.rawFile && /\.docx$/i.test(f.name));
+            if (word?.rawFile) handOffToAssistant(word.rawFile, files, word.id);
+          }}
+          className="mt-3 flex items-center gap-3 rounded-xl bg-brand-accent/20 p-3 text-sm transition-colors hover:bg-brand-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-accent text-slate-950"><Wand2 aria-hidden className="size-5" /></span>
+          <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            Cần chỉnh lề, cỡ chữ cho tệp Word?
+            <span className="font-semibold text-primary">Trợ lý định dạng</span>
+          </span>
+        </Link>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm font-medium text-red-600">
           {error}
@@ -358,6 +402,19 @@ export function UploadSection({
                   <button type="button" title="Thay thế tệp" aria-label={`Thay thế ${f.name}`} onClick={() => { setReplacing(f.id); replaceRef.current?.click(); }} className={iconBtn}>
                     <RefreshCw className="size-4" />
                   </button>
+                  {assistant && f.rawFile && /\.docx$/i.test(f.name) && (
+                    <button
+                      type="button"
+                      aria-label={`Định dạng ${f.name}`}
+                      onClick={() => {
+                        handOffToAssistant(f.rawFile!, files, f.id);
+                        router.push("/order/format");
+                      }}
+                      className={cn(iconBtn, "inline-flex w-auto items-center gap-1.5 px-3 text-xs font-semibold text-primary")}
+                    >
+                      <Wand2 className="size-4" />Định dạng
+                    </button>
+                  )}
                   <button type="button" title="Xóa tệp" aria-label={`Xóa ${f.name}`} onClick={() => remove(f.id)} className={cn(iconBtn, "text-red-600 hover:bg-red-100 hover:text-red-700")}>
                     <Trash2 className="size-4" />
                   </button>

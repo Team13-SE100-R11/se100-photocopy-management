@@ -4,14 +4,12 @@ type Body = Extract<FormatOp, { type: "setBody" }>;
 
 /** Trang giấy thu nhỏ để so lề, giãn dòng, canh lề và số trang. Chỉ minh họa, không phải nội dung thật. */
 export function PagePreview({
-  label,
   page,
   body,
   headingIds,
   pageNumber,
   paragraphs,
 }: {
-  label: string;
   page: DocOutline["page"];
   body?: Body;
   headingIds: number[];
@@ -21,17 +19,19 @@ export function PagePreview({
   const { widthCm, heightCm, marginsCm: m } = page;
   const pct = (value: number) => `${(value / widthCm) * 100}%`;
   return (
-    <figure className="min-w-0">
-      <figcaption className="mb-2 text-center text-xs font-semibold text-muted-foreground">{label}</figcaption>
+    <figure aria-hidden className="mx-auto w-full max-w-80 min-w-0">
       <div
         className="relative w-full overflow-hidden rounded-md bg-white text-slate-800 shadow-md ring-1 ring-black/10"
         style={{ aspectRatio: `${widthCm} / ${heightCm}`, containerType: "inline-size" }}
       >
         <div
-          className="space-y-[3cqw] overflow-hidden"
+          className="absolute space-y-[3cqw] overflow-hidden"
           style={{
-            // Padding phần trăm luôn tính theo chiều rộng, nên quy cả lề trên dưới về chiều rộng
-            padding: `${pct(m.top)} ${pct(m.right)} ${pct(m.bottom)} ${pct(m.left)}`,
+            // Chữ dài bị cắt ở lề dưới, không đè lên số trang
+            top: `${(m.top / heightCm) * 100}%`,
+            right: pct(m.right),
+            bottom: `${(m.bottom / heightCm) * 100}%`,
+            left: pct(m.left),
             fontFamily: body ? `"${body.font}", serif` : "Calibri, sans-serif",
             fontSize: `${((body?.sizePt ?? 11) / 28.35 / widthCm) * 100 * 1.4}cqw`,
             lineHeight: (body?.lineSpacing ?? 1.1) * 1.15,

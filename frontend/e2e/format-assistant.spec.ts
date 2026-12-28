@@ -60,4 +60,20 @@ test.describe("Trợ lý định dạng (#256)", () => {
     await expect(page).toHaveURL(/\/order$/);
     await expect(page.getByText("Bao_cao-dinh-dang.docx").first()).toBeVisible();
   });
+
+  test("mở từ đơn in rồi quay về: giữ các tệp khác, chỉ thay tệp đã định dạng", async ({ page }) => {
+    await page.goto("/order", { waitUntil: "networkidle" });
+    await page.getByLabel("Chọn tệp tài liệu").setInputFiles([await docx("Bao_cao.docx"), await docx("Phu_luc.docx")]);
+    await page.getByRole("button", { name: "Định dạng Bao_cao.docx" }).click();
+    await expect(page).toHaveURL(/\/order\/format$/);
+    await expect(page.locator("form").getByText("Bao_cao.docx", { exact: true })).toBeVisible();
+    await page.getByLabel(/Tôi đồng ý gửi nội dung/).check();
+    await page.getByRole("button", { name: "Xem đề xuất" }).click();
+    await page.getByRole("button", { name: /^Áp dụng \d+ thay đổi$/ }).click();
+    await page.getByRole("button", { name: "Đưa vào đơn in" }).click();
+    await expect(page).toHaveURL(/\/order$/);
+    await expect(page.getByRole("button", { name: "Xóa Bao_cao-dinh-dang.docx" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Xóa Phu_luc.docx" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Xóa Bao_cao.docx" })).toHaveCount(0);
+  });
 });
