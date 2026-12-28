@@ -37,6 +37,8 @@ flowchart TB
 | Preview | Vercel, mỗi PR | Dự án Supabase **dev** | Dữ liệu dev | Link xem thử cho người review |
 | Production (demo) | Vercel, nhánh `main` | Dự án Supabase **demo** | Dữ liệu demo | Link chấm bài; mở lại dự án demo trước khi chấm (gói miễn phí tạm dừng sau 7 ngày không dùng, xem ADR-001) |
 
+Hàm chạy trên Vercel đặt ở Singapore (`sin1`, khai báo trong `frontend/vercel.json`) để gần Supabase (`ap-southeast-1`). Mỗi trang gọi CSDL nhiều lượt nối tiếp nên để hàm ở vùng mặc định `iad1` (Mỹ) sẽ chậm rõ rệt.
+
 ## Biến môi trường
 
 | Biến | Local | Preview | Production | Ghi chú |
