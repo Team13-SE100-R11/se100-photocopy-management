@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDownLeft, ArrowUpRight, CheckCircle2, Headset, Inbox, Plus, Send } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Tabs, btnPrimary, btnSoft, inputCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ import {
   type CareRequest,
   type CareStatus,
 } from "../services/care-store";
+import { subscribeCare } from "../services/live-care-channel";
 import { createNotificationOnce } from "@/modules/delivery/services";
 import { unwrap } from "@/lib/action-result";
 
@@ -65,7 +66,7 @@ export function CareWorkspace() {
   const [remote, setRemote] = useState<CareRequest[]>([]);
   const [loading, setLoading] = useState(live);
   const [filter, setFilter] = useState<"all" | CareStatus>("all");
-  const [selectedId, setSelectedId] = useState<string | null>(live ? null : careSeed[1].id);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ customer: "", phone: "", order: "", channel: "Tại quầy" as CareChannel, content: "" });
@@ -74,30 +75,56 @@ export function CareWorkspace() {
 
   useEffect(() => saveStaffRequests(local), [local]);
 
+  const latestLoad = useRef(0);
+  const loadedOnce = useRef(false);
+  const refreshLive = useCallback(async () => {
+    const load = ++latestLoad.current;
+    const requests = await unwrap(listCareRequestsForStaff());
+    // Lượt tải cũ về sau thì bỏ, tránh đè dữ liệu mới hơn
+    if (load !== latestLoad.current) return;
+    loadedOnce.current = true;
+    setRemote(requests);
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     if (!live) return;
-    let active = true;
-    void unwrap(listCareRequestsForStaff()).then((requests) => {
-      if (!active) return;
-      setRemote(requests);
-      setSelectedId((current) => current ?? requests[0]?.id ?? null);
-      setLoading(false);
-    }).catch((cause: unknown) => {
-      if (!active) return;
-      setMessage({ text: cause instanceof Error ? cause.message : "Không tải được yêu cầu.", tone: "error" });
-      setLoading(false);
-    });
-    return () => { active = false; };
-  }, [live]);
-
-  const refreshLive = async () => {
-    const requests = await unwrap(listCareRequestsForStaff());
-    setRemote(requests);
-  };
+    const reload = () => {
+      refreshLive().catch((cause: unknown) => {
+        setLoading(false);
+        // Tải ngầm lỗi thì giữ danh sách đang có và thử lại ở lượt sau
+        if (!loadedOnce.current) setMessage({ text: cause instanceof Error ? cause.message : "Không tải được yêu cầu.", tone: "error" });
+      });
+    };
+    const first = setTimeout(reload, 0);
+    // Dự phòng khi kết nối Realtime bị ngắt
+    const every = setInterval(reload, 60_000);
+    const unsubscribe = subscribeCare(reload);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+      unsubscribe();
+    };
+  }, [live, refreshLive]);
 
   const all = useMemo(() => live ? remote : [...web, ...local], [live, local, remote, web]);
   const shown = all.filter((r) => filter === "all" || r.status === filter);
   const selected = all.find((r) => r.id === selectedId) ?? null;
+  const newestId = all[0]?.id ?? null;
+  // Mở trang thì chọn yêu cầu mới nhất. Yêu cầu đến sau chỉ hiện trong danh sách, không đổi yêu cầu đang xem để nhân viên khỏi trả lời nhầm khách.
+  useEffect(() => {
+    if (selectedId !== null || !newestId) return;
+    const t = setTimeout(() => setSelectedId((current) => current ?? newestId), 0);
+    return () => clearTimeout(t);
+  }, [newestId, selectedId]);
+  const drafting = useRef(false);
+  useEffect(() => {
+    drafting.current = Boolean(reply.content.trim() || resolution.trim());
+  }, [reply.content, resolution]);
+  // Next giữ trạng thái khi rời trang: bỏ chọn để lần mở sau lại chọn yêu cầu mới nhất, trừ khi đang soạn dở
+  useEffect(() => () => {
+    if (!drafting.current) setSelectedId(null);
+  }, []);
   const newCount = all.filter((r) => r.status === "new").length;
 
   const update = (id: string, fn: (r: CareRequest) => CareRequest) => {
