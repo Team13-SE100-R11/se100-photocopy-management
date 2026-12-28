@@ -37,6 +37,16 @@ describe("AI sửa tệp trong sandbox", () => {
     expect(remove.mock.calls.map((c) => c[0])).toEqual(["in", "out"]);
   });
 
+  it("vẫn xoá tệp AI đã tạo khi lượt sau bị lỗi", async () => {
+    const { client, remove } = fake(await docx("A"));
+    const create = vi.mocked(client.beta.messages.create);
+    const first = await create({} as never);
+    create.mockReset();
+    create.mockResolvedValueOnce({ ...first, stop_reason: "pause_turn" } as never).mockRejectedValueOnce(new Error("hỏng"));
+    expect(await runFix(await docx("A"), request, client, "m")).toMatchObject({ ok: false, reason: "api_error" });
+    expect(remove.mock.calls.map((c) => c[0])).toEqual(["in", "out"]);
+  });
+
   it("bỏ tệp bị đổi chữ hoặc mất đoạn", async () => {
     for (const output of [await docx("Nội dung khác", "A"), await docx("Nội dung")]) {
       const { client, remove } = fake(output);

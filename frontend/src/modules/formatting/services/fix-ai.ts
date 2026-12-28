@@ -3,6 +3,7 @@ import { toFile } from "@anthropic-ai/sdk";
 import type { AgentFailure, AgentUsage } from "./agent";
 import { FIX_EXTRAS } from "./fix-extras";
 import type { FixInput } from "./fix-types";
+import { forgetPageCount, keepsObjects } from "./fixed-file";
 import { checkText, paragraphTexts, type TextChange } from "./text-check";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -45,6 +46,7 @@ export async function runFix(input: Uint8Array, request: FixInput, client: Anthr
         { type: "container_upload", file_id: source.id },
       ],
     }];
+    // Ghi tệp AI tạo vào danh sách xoá ngay khi thấy, để lỗi giữa chừng vẫn dọn được
     const outputs: string[] = [];
     let container: string | undefined;
     let response: Anthropic.Beta.BetaMessage;
@@ -74,13 +76,14 @@ export async function runFix(input: Uint8Array, request: FixInput, client: Anthr
       }
       for (const block of response.content) {
         if (block.type === "bash_code_execution_tool_result" && block.content.type === "bash_code_execution_result") {
-          outputs.push(...block.content.content.map((f) => f.file_id));
+          const ids = block.content.content.map((f) => f.file_id);
+          outputs.push(...ids);
+          uploaded.push(...ids);
         }
       }
       messages.push({ role: "assistant", content: response.content });
     } while (response.stop_reason === "pause_turn" && usage.rounds < MAX_TURNS);
 
-    uploaded.push(...outputs);
     if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") return fail(response.stop_reason);
     const last = outputs.at(-1);
     if (!last) return fail("no_valid_plan");
@@ -89,12 +92,12 @@ export async function runFix(input: Uint8Array, request: FixInput, client: Anthr
       spelling: request.extras.includes("spelling"),
       add: request.extras.some((e) => e === "toc" || e === "table") || !!request.note,
     });
-    if (!changes) {
-      console.error("[format/fix] tệp AI trả về bị đổi chữ ngoài phạm vi cho phép");
+    if (!changes || !(await keepsObjects(input, file))) {
+      console.error("[format/fix] tệp AI trả về bị đổi chữ hoặc mất hình, bảng");
       return fail("no_valid_plan");
     }
     const summary = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).at(-1) ?? "Đã sửa tệp.";
-    return { ok: true, file, summary: summary.replace(/\*\*|`|^#+\s*/gm, "").slice(0, 1500), changes, usage };
+    return { ok: true, file: await forgetPageCount(file), summary: summary.replace(/\*\*|`|^#+\s*/gm, "").slice(0, 1500), changes, usage };
   } catch (e) {
     console.error("[format/fix]", e instanceof Error ? e.message : "lỗi");
     return fail(signal.aborted ? "timeout" : "api_error");

@@ -1,14 +1,15 @@
 "use client";
 
-import { Download, FileText, Loader2, UploadCloud, Wand2 } from "lucide-react";
+import { Download, FileText, Loader2, Printer, UploadCloud, Wand2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { IntakeSection } from "@/modules/orders/components/intake-section";
 import { AI_CONSENT } from "../services/consent";
 import { FIX_EXTRAS, type ExtraId } from "../services/fix-extras";
 import { FormatError } from "../services/docx-file";
-import { takeAssistantFile } from "../services/handoff";
+import { handOffToOrder, takeAssistantFile } from "../services/handoff";
 import { inspectDocx, type Inspection } from "../services/inspect";
 import { ALLOWED_FONTS } from "../services/plan-check";
 import { FORMAT_PRESETS, getPreset, type PresetId } from "../services/presets";
@@ -48,15 +49,21 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
   const [wish, setWish] = useState("");
   const [fixConsent, setFixConsent] = useState(false);
   const [fixing, setFixing] = useState(false);
-  const [fixed, setFixed] = useState<{ url: string; name: string; summary: string; changes: TextChange[] } | null>(null);
+  const [fixed, setFixed] = useState<{ file: File; url: string; name: string; summary: string; changes: TextChange[] } | null>(null);
   const [fixError, setFixError] = useState<string | null>(null);
   // Bỏ kết quả về muộn khi khách đã đổi tệp
   const run = useRef(0);
+  const router = useRouter();
+  // Tệp đơn đặt in gửi sang, và tệp đang làm việc có xuất phát từ nó không
+  const sentFile = useRef<File | null>(null);
+  const fromDraft = useRef(false);
 
   // keep: đang kiểm lại bản AI vừa sửa nên giữ kết quả sửa và tiêu đề AI đã tìm
   const choose = async (next: File | undefined, keep = false) => {
     if (!next) return;
     if (!keep) {
+      const sent = sentFile.current;
+      fromDraft.current = !!sent && next.name === sent.name && next.size === sent.size && next.lastModified === sent.lastModified;
       if (fixed) URL.revokeObjectURL(fixed.url);
       setFixed(null);
       setFixError(null);
@@ -86,7 +93,9 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
   useEffect(() => {
     const t = setTimeout(() => {
       const sent = takeAssistantFile();
-      if (sent) void chooseRef.current(sent);
+      if (!sent) return;
+      sentFile.current = sent;
+      void chooseRef.current(sent);
     }, 0);
     return () => clearTimeout(t);
   }, []);
@@ -131,7 +140,7 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
     const name = `${file.name.replace(/(-dinh-dang)?\.docx$/i, "")}-dinh-dang.docx`;
     const next = new File([Uint8Array.from(atob(body.file), (c) => c.charCodeAt(0))], name);
     if (fixed) URL.revokeObjectURL(fixed.url);
-    setFixed({ url: URL.createObjectURL(next), name, summary: body.summary ?? "", changes: body.changes ?? [] });
+    setFixed({ file: next, url: URL.createObjectURL(next), name, summary: body.summary ?? "", changes: body.changes ?? [] });
     void choose(next, true);
   };
 
@@ -248,6 +257,9 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
               <ul className="list-disc pl-5">{fixed.changes.map((c, i) => <li key={i}>{c.before ? `“${c.before}” → “${c.after}”` : `Thêm: “${c.after}”`}</li>)}</ul>
             )}
             <a href={fixed.url} download={fixed.name} className={primary}><Download aria-hidden className="size-4" />Tải bản đã sửa</a>
+            <button type="button" onClick={() => { handOffToOrder(fixed.file, fromDraft.current); router.push("/order"); }} className={cn(primary, "ml-2")}>
+              <Printer aria-hidden className="size-4" />Đưa vào đơn in
+            </button>
             <p>Hãy mở bằng Word và xem lại trước khi in.</p>
           </div>
         )}
