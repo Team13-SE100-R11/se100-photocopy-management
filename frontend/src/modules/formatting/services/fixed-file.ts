@@ -27,6 +27,23 @@ export async function forgetPageCount(data: Uint8Array): Promise<Uint8Array> {
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
+// Đoạn văn không lồng đoạn khác
+const PARAGRAPH = /<w:p(?:\s[^>]*)?(?<!\/)>(?:(?!<w:p[\s>/])[\s\S])*?<\/w:p>/g;
+
+/** Lề ghi đè trên từng mục làm gạch đầu dòng lệch nhau. Bỏ đi để theo đúng lề của danh sách. */
+export async function alignLists(data: Uint8Array): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(data);
+  const xml = await zip.file("word/document.xml")?.async("string");
+  if (!xml) return data;
+  const next = xml.replace(PARAGRAPH, (p) => {
+    const listed = /<w:numId w:val="(?!0")/.test(p) && !/<w:pStyle w:val="(?:Heading|TOC)/.test(p);
+    return listed ? p.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/, (pPr) => pPr.replace(/<w:ind\s[^>]*\/>/, "")) : p;
+  });
+  if (next === xml) return data;
+  zip.file("word/document.xml", next);
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
 // Thứ không phải chữ mà khách không được mất
 const OBJECTS = ["w:drawing", "w:pict", "w:object", "w:tbl", "m:oMath", "w:footnoteReference", "w:endnoteReference"];
 

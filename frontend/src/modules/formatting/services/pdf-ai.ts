@@ -42,6 +42,9 @@ export async function runPdf(input: Uint8Array, client: Anthropic, model: string
     const outputs = response.content.flatMap((b) =>
       b.type === "bash_code_execution_tool_result" && b.content.type === "bash_code_execution_result" ? b.content.content.map((f) => f.file_id) : []);
     uploaded.push(...outputs);
+    // Script lỗi thì model có thể tự đổi PDF bằng lệnh khác, ra tệp thiếu số trang mục lục: không nhận
+    const ran = response.content.some((b) => b.type === "bash_code_execution_tool_result" && b.content.type === "bash_code_execution_result" && /^OK \d+/m.test(b.content.stdout));
+    if (!ran) return fail("no_valid_plan");
     const last = outputs.at(-1);
     if (!last) return fail("no_valid_plan");
     const pdf = new Uint8Array(await (await client.files.download(last, {}, { signal })).arrayBuffer());

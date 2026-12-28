@@ -3,7 +3,7 @@ import { toFile } from "@anthropic-ai/sdk";
 import type { AgentFailure, AgentUsage } from "./agent";
 import { FIX_EXTRAS } from "./fix-extras";
 import type { FixInput } from "./fix-types";
-import { forgetPageCount, keepsObjects } from "./fixed-file";
+import { alignLists, forgetPageCount, keepsObjects } from "./fixed-file";
 import { fillToc } from "./fill-toc";
 import { checkText, paragraphTexts, type TextChange } from "./text-check";
 
@@ -100,7 +100,7 @@ export async function runFix(input: Uint8Array, request: FixInput, client: Anthr
       return fail("no_valid_plan");
     }
     const summary = response.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).at(-1) ?? "Đã sửa tệp.";
-    return { ok: true, file: await forgetPageCount(await fillToc(file)), summary: summary.replace(/\*\*|`|^#+\s*/gm, "").slice(0, 1500), changes, usage };
+    return { ok: true, file: await forgetPageCount(await fillToc(await alignLists(file))), summary: summary.replace(/\*\*|`|^#+\s*/gm, "").slice(0, 1500), changes, usage };
   } catch (e) {
     console.error("[format/fix]", e instanceof Error ? e.message : "lỗi");
     return fail(signal.aborted ? "timeout" : "api_error");
