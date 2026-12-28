@@ -9,7 +9,6 @@ import { normalizeVietnamesePhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AUTH_ENABLED } from "@/lib/auth-config";
-import { clearPhoneOtpProof, readPhoneOtpProof, verifyPhoneOtpProof } from "@/lib/phone-otp-token";
 
 export interface LoginState {
   error?: string;
@@ -106,7 +105,6 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
   if (!values.name || !values.phone || !values.email || !password) return { error: "Vui lòng nhập họ tên, số điện thoại, email và mật khẩu.", values };
   const normalizedPhone = normalizeVietnamesePhone(values.phone);
   if (!normalizedPhone) return { error: "Số điện thoại phải gồm 10 số hợp lệ của Việt Nam.", values };
-  if (!verifyPhoneOtpProof(await readPhoneOtpProof(), normalizedPhone)) return { error: "Hãy xác minh số điện thoại bằng OTP trước khi đăng ký.", values };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return { error: "Email không hợp lệ.", values };
   if (password.length < 6) return { error: "Mật khẩu tối thiểu 6 ký tự.", values };
   if (password !== confirm) return { error: "Mật khẩu nhập lại không khớp.", values };
@@ -116,6 +114,11 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
       return { error: "Hệ thống đăng ký chưa được cấu hình. Vui lòng báo quản trị viên.", values };
     }
     const admin = createAdminClient();
+    // Số điện thoại không được xác minh, nên không cho nhận hồ sơ và đơn đã có của số đó.
+    const { data: existing, error: phoneError } = await admin.from("customers")
+      .select("id").eq("phone", normalizedPhone).maybeSingle();
+    if (phoneError) return { error: "Không kiểm tra được số điện thoại. Vui lòng thử lại.", values };
+    if (existing) return { error: "Số điện thoại này đã có hồ sơ tại tiệm. Vui lòng đăng nhập hoặc liên hệ tiệm để được hỗ trợ.", values };
     const supabase = await createClient();
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email: values.email.toLowerCase(),
@@ -146,8 +149,6 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
       if (!lookupError && !linked) await admin.auth.admin.deleteUser(authData.user.id);
       return { error: "Không thể lưu hồ sơ khách hàng. Hãy kiểm tra số điện thoại rồi thử lại.", values };
     }
-    await clearPhoneOtpProof();
-
     if (!authData.session) {
       return { success: "Tài khoản đã được tạo. Hãy xác nhận email rồi đăng nhập để tiếp tục." };
     }
@@ -156,7 +157,6 @@ export async function register(_prev: RegisterState, formData: FormData): Promis
 
   const result = registerCustomer({ ...values, phone: normalizedPhone, password });
   if (!result.ok) return { error: result.error, values };
-  await clearPhoneOtpProof();
   await createSession(result.user);
   redirect("/order");
 }

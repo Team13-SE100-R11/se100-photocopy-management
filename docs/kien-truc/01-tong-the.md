@@ -37,7 +37,7 @@ flowchart LR
 | Giao diện | `frontend/src/app`, `frontend/src/modules/*/components` | Ba khu vực: `/order` (khách), `/staff`, `/admin` |
 | Proxy | `frontend/src/proxy.ts` | Làm mới phiên và chuyển hướng theo vai trò; không thay cho kiểm quyền ở server |
 | Server Components / Actions | `frontend/src/app`, `modules/*/actions.ts` | Gọi service (BUS); luôn kiểm tài khoản và vai trò |
-| Route Handlers | `frontend/src/app/api` | Hiện có `auth/phone-otp`; sẽ thêm `cron/delivery` và API cho khách vãng lai |
+| Route Handlers | `frontend/src/app/api` | Sẽ thêm `cron/delivery` và API cho khách vãng lai |
 | Supabase client | `frontend/src/lib/supabase/{client,server,admin}.ts` | `client`: trình duyệt; `server`: phiên cookie, tuân RLS; `admin`: service role, chỉ dùng ở server |
 | CSDL | `supabase/migrations`, `supabase/seed.sql` | Thiết kế ở `docs/data` |
 | Chế độ dữ liệu mẫu | `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_LIVE_MODULES` | Bật từng phân hệ nối Supabase thật, phân hệ còn lại chạy dữ liệu mẫu |

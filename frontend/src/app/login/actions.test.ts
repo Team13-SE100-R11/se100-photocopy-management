@@ -1,6 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPhoneOtpProof } from "@/lib/phone-otp-token";
-import { POST } from "../api/auth/phone-otp/route";
 import { login, logout, register } from "./actions";
 
 const auth = vi.hoisted(() => ({
@@ -51,10 +49,12 @@ beforeEach(() => {
   auth.signInWithPassword.mockResolvedValue({ data: { user } });
   auth.signUp.mockResolvedValue({ data: { user, session: null } });
   db.rpc.mockResolvedValue({ error: null });
-  jar.get.mockReturnValue({ value: createPhoneOtpProof("0906235814") });
+  rows.customers = null;
 });
 
 describe("unified login", () => {
+  beforeEach(() => { rows.customers = { account_id: "account" }; });
+
   it.each([
     ["Guest@example.test", "customer", "/order"],
     ["+84 906 235 814", "staff", "/staff"],
@@ -85,30 +85,19 @@ describe("unified login", () => {
   });
 });
 
-describe("verified guest registration", () => {
-  it("requires a real OTP provider for live Auth even when orders are mocked", async () => {
-    vi.stubEnv("PHONE_OTP_PROVIDER_URL", "");
-    const response = await POST(new Request("https://example.test/api/auth/phone-otp", {
-      method: "POST", body: JSON.stringify({ action: "send", phone: "0906235814" }),
-    }));
-    expect(response.status).toBe(503);
-    expect(await response.json()).not.toHaveProperty("demoCode");
-  });
-
-  it("rejects proof for another phone before creating the user", async () => {
-    jar.get.mockReturnValue({ value: createPhoneOtpProof("0906235815") });
-    expect((await register({}, registration())).error).toContain("OTP");
+describe("customer registration", () => {
+  it("refuses a phone that already has a customer record", async () => {
+    rows.customers = { account_id: null };
+    expect((await register({}, registration())).error).toContain("liên hệ tiệm");
     expect(auth.signUp).not.toHaveBeenCalled();
   });
 
-  it("claims the canonical phone once and waits for email confirmation", async () => {
+  it("creates the profile from the form alone and waits for email confirmation", async () => {
     expect((await register({}, registration())).success).toContain("xác nhận email");
     expect(db.rpc).toHaveBeenCalledWith("create_customer_account_profile", {
       p_auth_user_id: user.id, p_phone: "0906235814", p_username: "0906235814",
       p_customer_name: "Guest Test", p_email: "guest@example.test",
     });
-    expect(jar.delete).toHaveBeenCalledWith("pf_phone_verified");
-    expect(auth.signInWithPassword).not.toHaveBeenCalled();
   });
 
   it("uses the active signup session without a second login", async () => {
@@ -131,6 +120,5 @@ describe("verified guest registration", () => {
     expect((await register({}, registration())).error).toBeTruthy();
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(auth.deleteUser).toHaveBeenCalledTimes(linked ? 0 : 1);
-    expect(jar.delete).not.toHaveBeenCalled();
   });
 });

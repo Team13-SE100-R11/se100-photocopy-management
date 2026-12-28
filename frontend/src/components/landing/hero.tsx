@@ -1,4 +1,5 @@
 import { BrandLogo } from "@/components/brand-logo";
+import { AUTH_ENABLED } from "@/lib/auth-config";
 import { ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { BadgeSticker, FileSticker, InkSticker, PrinterSticker } from "@/components/layout/stickers";
@@ -25,7 +26,7 @@ export function LandingHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-3 text-sm font-semibold">
-          <Link href="/login" className={`rounded text-primary ${focus}`}>Đăng nhập</Link>
+          <Link href={AUTH_ENABLED ? "/login" : "/register"} className={`rounded text-primary ${focus}`}>{AUTH_ENABLED ? "Đăng nhập" : "Đăng ký"}</Link>
           <Link href="/order" className={`hidden rounded-full border-2 border-primary px-5 py-2 text-primary hover:bg-primary hover:text-primary-foreground sm:block ${focus}`}>Đặt in</Link>
         </div>
       </header>

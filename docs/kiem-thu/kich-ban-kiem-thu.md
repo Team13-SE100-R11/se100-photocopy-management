@@ -61,7 +61,7 @@ Xác nhận toàn bộ luồng nghiệp vụ trọng yếu (`UC 4.1`–`UC 4.12`
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-01 | UC 4.1.1 / #58 | Khách | Có tài khoản hợp lệ | Mở `/login`, nhập đúng email/SĐT và mật khẩu, bấm đăng nhập | Đăng nhập thành công và chuyển thẳng về `/order` | Thủ công (Supabase) |
 | TC-02 | UC 4.1.1 / #58 | Nhân viên / Admin | Có tài khoản nội bộ | Đăng nhập bằng tài khoản `staff1` và `admin` | `staff1` vào `/staff`, `admin` vào `/admin` | Thủ công (Supabase) |
-| TC-03 | UC 4.1.5 / #58 | Khách mới | Số điện thoại chưa đăng ký | Vào `/register`, gửi OTP, nhập sai mã rồi gửi lại và nhập đúng mã | Từ chối mã sai; xác minh thành công khi mã đúng | Thủ công |
+| TC-03 | UC 4.1.5 / #58 | Khách mới | Số điện thoại chưa có hồ sơ | Vào `/register`, điền đủ thông tin và bấm Đăng ký; thử lại với số đã có hồ sơ | Tạo tài khoản và đăng nhập luôn, không có bước OTP; số đã có hồ sơ bị từ chối | Thủ công |
 | TC-04 | UC 4.1.4 / #12 | Admin | Đang đăng nhập Admin | Vào `/admin/accounts`, thử tự khóa chính mình | Hệ thống chặn thao tác tự khóa (ràng buộc DB & UI) | Thủ công / SQL |
 | TC-05 | UC 4.1 / QĐ9 | Khách vãng lai | Chưa đăng nhập (`AUTH_ENABLED=true`) | Truy cập trực tiếp `/staff/printing` và `/admin` | Bị chuyển hướng về `/login` | **Playwright (`#132`)** |
 | TC-06 | UC 4.1.5 / #62 | Khách mới | Trước đó đã đặt đơn vãng lai cùng SĐT | Đăng ký tài khoản mới cùng SĐT rồi mở `/order/tracking` | Đơn cũ gắn vào tài khoản mới | Thủ công (Supabase) |
@@ -95,7 +95,7 @@ Xác nhận toàn bộ luồng nghiệp vụ trọng yếu (`UC 4.1`–`UC 4.12`
 | --- | --- | --- | --- | --- | --- | --- |
 | TC-23 | UC 4.4.1 / #74, #75 | Admin | Ở `/admin/pricing` | Kiểm tra cấu hình bảng giá và tính thử theo khổ/màu/bậc số lượng | A4 trắng đen 50/100/500 trang khớp `15.000đ / 28.500đ / 135.000đ` | **Vitest** (`price-engine.test.ts`, `price-config.test.ts`, `order-pricing.test.ts`) |
 | TC-24 | UC 4.4.2 / #76 | Hệ thống | Có báo giá `createdAt` | Kiểm tra hàm hiệu lực báo giá 30 phút | Đúng 30 phút hết hạn, số phút còn lại không âm | **Vitest** (`quote-rules.test.ts`) |
-| TC-25 | UC 4.4.4 / #77, #222 | Hệ thống | Đơn ≤ 200k, > 200k, khách bỏ đơn ≥ 2 lần | Kiểm tra `computeDeposit` và cổng đặt in | ≤ 200k cọc `0`; > 200k cọc 50% làm tròn lên 1.000đ; bỏ đơn ≥ 2 lần trả trước 100% cho cả đơn ≤ 200k (`#222`) | **Vitest** (`quote-rules.test.ts`, `price-engine.test.ts`) + **Playwright (`#132`)** |
+| TC-25 | UC 4.4.4 / #77, #222 | Hệ thống | Đơn ≤ 200k, > 200k, khách bỏ đơn ≥ 2 lần | Kiểm tra `computeDeposit` và cổng đặt in | ≤ 200k cọc `0`; > 200k cọc 50% tính đến đồng (tiền mặt thu làm tròn lên 1.000đ, QR giữ nguyên); bỏ đơn ≥ 2 lần trả trước 100% cho cả đơn ≤ 200k (`#222`) | **Vitest** (`quote-rules.test.ts`, `price-engine.test.ts`) + **Playwright (`#132`)** |
 | TC-26 | UC 4.4.4 / #132, #222 | Khách vãng lai | SĐT `0938 445 566` (`noShowCount: 2`) | Đặt đơn lớn `209.000đ` và đơn nhỏ `20.000đ` (`#222`), bấm `Tôi đã chuyển khoản`, tra cứu lại | Cả hai đơn đều hiện `Cần trả trước toàn bộ`, cọc 100% (`209.000đ` / `20.000đ`), trạng thái `Đã báo chuyển khoản` | **Playwright (`#132`)** |
 | TC-27 | UC 4.4.5 / #79, #81 | Nhân viên | Có đơn chờ xác nhận cọc | Ở `/staff/payments`, nhập mã giao dịch ≥ 6 ký tự rồi xác nhận nhận cọc | Trạng thái cọc chuyển `confirmed`, đơn tự sang hàng đợi in | **Playwright (`#131`)** |
 | TC-28 | UC 4.4.5 / #80, #131 | Nhân viên | Đơn in xong chưa thu đủ tiền | Mở `PaymentDialog`, thử thu tiền mặt và VietQR | VietQR khóa nút nếu mã giao dịch < 6 ký tự; tiền mặt tính đúng tiền thối | **Playwright (`#131`)** |

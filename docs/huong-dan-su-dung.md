@@ -15,7 +15,7 @@ Bấm **Đăng nhập** ở trang chủ, nhập số điện thoại, email ho�
 
 ![Màn hình đăng nhập](hinh/huong-dan/dang-nhap.jpg)
 
-Khách hàng không bắt buộc có tài khoản. Tạo tài khoản ở mục **Đăng ký**, cần xác minh số điện thoại bằng mã OTP.
+Khách hàng không bắt buộc có tài khoản. Tạo tài khoản ở mục **Đăng ký**, chỉ cần điền đủ thông tin. Số điện thoại đã từng đặt in tại tiệm thì liên hệ tiệm để được tạo tài khoản.
 
 ## 1. Khách hàng
 
