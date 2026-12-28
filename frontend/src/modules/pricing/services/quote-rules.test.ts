@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDeposit, isQuoteExpired, quoteMinutesLeft, quoteValidUntil } from "./quote-rules";
+import { computeDeposit, isQuoteExpired, needsPrepay, quoteMinutesLeft, quoteValidUntil } from "./quote-rules";
 
 const t0 = new Date("2026-12-22T10:00:00Z");
 
@@ -38,5 +38,20 @@ describe("cọc", () => {
   });
   it("đơn 0đ không cọc", () => {
     expect(computeDeposit({ total: 0, prepayRequired: true })).toBe(0);
+  });
+});
+
+describe("cọc theo chính sách đang hiệu lực", () => {
+  const policy = { threshold: 100_000, pct: 30, noShowPrepay: 1 };
+  it("dùng ngưỡng và tỷ lệ của chính sách", () => {
+    expect(computeDeposit({ total: 150_000, prepayRequired: false, policy })).toBe(45_000);
+    expect(computeDeposit({ total: 100_000, prepayRequired: false, policy })).toBe(0);
+  });
+  it("trả trước theo số lần bỏ đơn hoặc cờ của khách", () => {
+    expect(needsPrepay({ no_show_count: 1 }, policy)).toBe(true);
+    expect(needsPrepay({ no_show_count: 1 })).toBe(false);
+    expect(needsPrepay({ no_show_count: 2 })).toBe(true);
+    expect(needsPrepay({ no_show_count: 0, is_prepay_required: true })).toBe(true);
+    expect(needsPrepay(null)).toBe(false);
   });
 });

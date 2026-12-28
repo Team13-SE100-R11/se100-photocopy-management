@@ -104,7 +104,7 @@ Nếu có giao dịch mới trong lúc đang đếm, hệ thống yêu cầu t�
 | Xử lý ca lệch, chênh lệch kho | Đối chiếu & Chốt kỳ | Mỗi mục cần ghi lý do |
 | Chốt kỳ | Đối chiếu & Chốt kỳ | Chỉ chốt khi hết tháng và không còn chênh lệch; không mở lại được |
 | Đổi giá | Bảng giá | Tạo phiên bản mới và chọn ngày áp dụng, đơn cũ giữ giá đã chốt |
-| Lưu chính sách | Chính sách kinh doanh | Lưu theo phiên bản. Mức cọc và hoàn tiền khi tạo đơn chưa tự đổi theo chính sách |
+| Lưu chính sách | Chính sách kinh doanh | Lưu theo phiên bản. Mức cọc, trả trước khi bỏ đơn, phí hủy và hạn mức hoàn tiền của nhân viên áp dụng ngay cho đơn mới |
 | Thêm tài liệu cấm hoặc hạn chế | Bản quyền & Khiếu nại | Đối chiếu theo từ khóa trong tên tệp |
 | Thêm, sửa, đổi trạng thái máy in | Bảo trì & Phân công, thẻ Máy in | Cần ghi lý do khi tạm dừng, bảo trì hoặc ngừng dùng |
 | Lịch bảo trì | Bảo trì & Phân công | Đến giờ máy tự chuyển sang Đang bảo trì; máy đang in thì chờ in xong |

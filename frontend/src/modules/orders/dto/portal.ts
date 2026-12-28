@@ -26,6 +26,8 @@ export interface PortalFile {
   range?: string;
   /** Đang phân tích số trang bất đồng bộ (#67) */
   counting?: boolean;
+  /** Khách đã tự nhập số trang (tệp không tự đếm được) */
+  pagesEntered?: boolean;
   /** Ghi chú khi đếm trang (ước tính hoặc cần nhập thủ công) */
   pageNote?: string;
   /** Tệp nhị phân thật trên trình duyệt (phục vụ gộp PDF #174 / upload Storage #66) */
@@ -55,6 +57,8 @@ export interface PortalQuote {
   printLines: PortalQuoteLine[];
   finishLines: PortalQuoteLine[];
   subtotal: number;
+  /** Phần cộng thêm do làm tròn tổng tiền lên 1.000đ */
+  rounding: number;
   redeemablePoints: number;
   pointsUsed: number;
   pointsDiscount: number;

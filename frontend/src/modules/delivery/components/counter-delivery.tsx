@@ -5,6 +5,7 @@ import { inputCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
 import type { SettlementRow } from "@/modules/pricing/dto";
 import { loadCounterSummary, submitCounterDelivery, type CounterSummary } from "../actions";
+import { unwrap } from "@/lib/action-result";
 
 export function CounterDelivery({ row, orderId, onClose, onDone }: {
   row: SettlementRow;
@@ -22,7 +23,7 @@ export function CounterDelivery({ row, orderId, onClose, onDone }: {
     const modal = dialog.current!;
     modal.showModal();
     let active = true;
-    loadCounterSummary(orderId).then((data) => {
+    unwrap(loadCounterSummary(orderId)).then((data) => {
       if (!active) return;
       if (data && data.items.length === 0) {
         setError("Đơn chưa có tài liệu in để bàn giao.");
@@ -53,11 +54,11 @@ export function CounterDelivery({ row, orderId, onClose, onDone }: {
         setBusy(true);
         setError("");
         try {
-          const result = await submitCounterDelivery({
+          const result = await unwrap(submitCounterDelivery({
             orderId, request, expected: summary, quantities,
             receiver: String(form.get("receiver")), phone: String(form.get("phone")),
             cash: form.has("cash") ? summary.due : 0,
-          });
+          }));
           if (result.receipt) onDone(result.receipt);
           else setError(result.error ?? "Không ghi được phiếu.");
         } catch {

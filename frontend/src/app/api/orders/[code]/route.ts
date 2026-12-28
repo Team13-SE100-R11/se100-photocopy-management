@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
+import { dbErrorMessage } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
 import { normalizeVietnamesePhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   getOrderByCodeFromDb,
-  lookupOrderPublic,
   transitionOrderInDb,
 } from "@/modules/orders/repositories/supabase";
+import { LOOKUP_LIMITED, lookupOrderLimited } from "@/modules/orders/repositories/lookup";
 import { countRange } from "@/modules/orders/services";
+import { loadDepositPolicy } from "@/modules/pricing/repositories/policy-repository";
+import { needsPrepay } from "@/modules/pricing/services/quote-rules";
 import {
   PriceConfigUnavailableError,
   loadActivePriceConfig,
@@ -33,8 +36,6 @@ const ALLOWED_ACTIONS = new Set([
   "cancel",
   "confirm",
   "report_deposit",
-  "confirm_deposit",
-  "advance_status",
 ]);
 
 const ALLOWED_PAPER_SIZES = new Set<string>(SUPPORTED_PAPER_SIZES);
@@ -103,7 +104,8 @@ export async function GET(
   }
 
   try {
-    const order = await lookupOrderPublic(code, phone);
+    const order = await lookupOrderLimited(request, code, phone);
+    if (order === "limited") return json({ error: LOOKUP_LIMITED }, 429);
     if (!order) return json({ error: "Không tìm thấy đơn hàng khớp thông tin." }, 404);
     return json({ order });
   } catch (e) {
@@ -309,12 +311,9 @@ export async function PATCH(
         }
 
         const cust = Array.isArray(existing.customers) ? existing.customers[0] : existing.customers;
-        const prepayRequired =
-          cust?.is_prepay_required === true || (cust?.no_show_count ?? 0) >= 2;
-
         const mergedList = allConfigs.map((entry) => mergedById.get(entry.cfg.id) ?? entry.cfg);
         const admin = createAdminClient();
-        const priceConfig = await loadActivePriceConfig(admin);
+        const [priceConfig, policy] = await Promise.all([loadActivePriceConfig(admin), loadDepositPolicy(admin)]);
         const priced = priceOrder(
           priceConfig,
           mergedList.map((c) => ({
@@ -329,7 +328,7 @@ export async function PATCH(
             coverType: c.cover_type,
             finishingOptions: c.finishing_options,
           })),
-          { prepayRequired },
+          { prepayRequired: needsPrepay(cust, policy), policy },
         );
 
         const serverPatch: Record<string, unknown> = {
@@ -383,7 +382,8 @@ export async function PATCH(
     if (!phone || (action !== "report_deposit" && action !== "cancel")) {
       return json({ error: "Cần đăng nhập hoặc xác thực số điện thoại đặt đơn." }, 401);
     }
-    const matched = await lookupOrderPublic(code, phone);
+    const matched = await lookupOrderLimited(request, code, phone);
+    if (matched === "limited") return json({ error: LOOKUP_LIMITED }, 429);
     if (!matched) {
       return json({ error: "Không tìm thấy đơn hàng khớp mã đơn và số điện thoại." }, 404);
     }
@@ -407,10 +407,11 @@ export async function PATCH(
       return json({ error: e.message }, 400);
     }
     const pgCode = (e as { code?: string } | null)?.code;
-    const msg = e instanceof Error ? e.message : "Không cập nhật được đơn hàng.";
+    const msg = dbErrorMessage(e, "Không cập nhật được đơn hàng. Vui lòng thử lại.");
     if (pgCode === "40001") {
       return json({ error: msg }, 409);
     }
+    if (pgCode === "42501") return json({ error: msg }, 403);
     console.error("[PATCH /api/orders/[code]]", e);
     return json({ error: msg }, 400);
   }

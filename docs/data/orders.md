@@ -283,6 +283,8 @@ erDiagram
 
 ## 5. Thiết kế bảo mật & Row Level Security (phục vụ #59, #147 và QĐ9)
 
+> Từ migration `20261230000000`, nhân viên và Admin chỉ **đọc** trực tiếp bốn bảng dưới. Mọi thao tác ghi đi qua API và RPC (`transition_print_order`, `record_order_payment`, hàng đợi in).
+
 | Bảng | `admin` | `staff` | `customer` (đã đăng nhập) | Khách vãng lai (`anon`) |
 | --- | --- | --- | --- | --- |
 | `print_orders` | Toàn quyền | Toàn quyền đọc, tạo đơn tại quầy, cập nhật/tạm dừng/hủy theo quy tắc | Đọc đơn của mình, tạo đơn mới (`channel = 'online'`, `status = 'pending'`), sửa/hủy khi chưa vào in qua API kiểm tra quy tắc | Không truy vấn trực tiếp; tạo đơn & tra cứu qua Route Handler xác thực `order_code + phone` (`#70`) |

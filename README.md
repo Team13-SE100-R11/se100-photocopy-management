@@ -68,7 +68,7 @@ Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 | ------- | -------------------- | --------------- |
 | `accounts` | Đăng nhập, phân quyền, khách hàng, hỗ trợ | Đăng ký cần nhà cung cấp SMS |
 | `orders` | Tạo đơn, tải và mở tệp, xác nhận, tạm dừng, hủy, theo dõi | |
-| `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy, báo giá 30 phút, cọc, lưu chính sách theo phiên bản | Chính sách đã lưu chưa tự áp dụng vào cách tính cọc và hoàn tiền |
+| `pricing` | Bảng giá, lịch áp dụng giá mới, giá ở trang đặt in và quầy, báo giá 30 phút, cọc, lưu chính sách theo phiên bản | |
 | `printers` | Hàng đợi in, chọn máy, sản lượng, sự cố, máy in, lịch bảo trì, cập nhật tức thời. Bật cùng `orders` | Phân công theo ca |
 | `inventory` | Vật tư, nhập kho, cảnh báo tồn | |
 | `reports` | Tổng quan, báo cáo, duyệt bản quyền, chốt ca, đối chiếu và chốt kỳ | |
@@ -76,10 +76,10 @@ Trạng thái từng phân hệ khi bật trong `NEXT_PUBLIC_LIVE_MODULES`:
 
 Tài khoản demo chỉ dùng khi mock mode:
 
-| Vai trò | Email | Mật khẩu |
-| ------- | ----- | -------- |
-| Khách | `khach@printflow.vn` | `Khach@123` |
-| Nhân viên | `nhanvien@printflow.vn` | `Staff@123` |
-| Quản trị | `admin@printflow.vn` | `Admin@123` |
+| Vai trò | Đăng nhập | Mật khẩu |
+| ------- | --------- | -------- |
+| Khách | `0912345678` | `Khach@123` |
+| Nhân viên | `nhanvien01` | `Nhanvien@123` |
+| Quản trị | `chutiem` | `Chutiem@123` |
 
 Chi tiết cấu trúc mã nguồn xem [`frontend/src/modules/README.md`](frontend/src/modules/README.md).

@@ -1,7 +1,8 @@
 "use server";
 
+import { actionDb } from "@/lib/action-auth";
+import { dbErrorMessage, UserError } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
-import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/modules/reports/dto/report";
 import type {
   BillingOrder,
@@ -13,6 +14,7 @@ import type {
 import { validatePolicyValues, type PolicyValues } from "./services/policy-rules";
 import {
   listPoliciesFromDb,
+  loadStaffRefundLimit,
   publishPolicyInDb,
   type PolicyVersionRecord,
 } from "./repositories/policy-repository";
@@ -33,7 +35,6 @@ import { cancelPriceVersionInDb, createPriceVersionInDb, listPriceVersionsFromDb
 import { validateConfig, type PriceVersion } from "./services/price-config";
 import type { PriceConfig } from "./services/price-engine";
 
-class UserError extends Error {}
 
 async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -45,23 +46,12 @@ async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<
     if (pgCode === "23505") {
       return { ok: false, error: "Mã giao dịch này đã tồn tại trên hệ thống." };
     }
-    const msg = e instanceof Error ? e.message : "";
     console.error(`[pricing] ${name}`, e);
-    return { ok: false, error: msg || "Không kết nối được dữ liệu thanh toán. Vui lòng thử lại." };
+    return { ok: false, error: dbErrorMessage(e, "Không kết nối được dữ liệu thanh toán. Vui lòng thử lại.") };
   }
 }
 
-async function dbFor(roles: ("admin" | "staff")[]) {
-  const db = await createClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) throw new UserError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-  const { data: role, error } = await db.rpc("current_role_code");
-  if (error) throw error;
-  if (!roles.includes(role)) throw new UserError("Bạn không có quyền thực hiện thao tác này.");
-  const { data: accountId, error: accErr } = await db.rpc("current_account_id");
-  if (accErr) throw accErr;
-  return { db, role: role as "admin" | "staff", accountId: accountId as string };
-}
+const dbFor = actionDb;
 
 export async function listSettlementsAction(): Promise<
   ActionResult<{ settlements: SettlementRow[]; pendingDeposits: PendingDepositRow[] }>
@@ -81,7 +71,7 @@ export async function recordPaymentAction(input: {
   note?: string | null;
 }): Promise<ActionResult> {
   return run("recordPayment", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     await recordPaymentInDb(db, { ...input, actorId: accountId });
     return null;
   });
@@ -93,7 +83,7 @@ export async function confirmDepositPaymentAction(input: {
   externalTxnId: string;
 }): Promise<ActionResult> {
   return run("confirmDepositPayment", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     await recordPaymentInDb(db, {
       orderId: input.orderId,
       kind: "deposit",
@@ -112,16 +102,18 @@ export async function listBillingWorkspaceAction(): Promise<
     orders: BillingOrder[];
     refunds: RefundRecord[];
     invoices: InvoiceRecord[];
+    staffRefundLimit: number;
   }>
 > {
   return run("listBillingWorkspace", async () => {
     const { db } = await dbFor(["admin", "staff"]);
-    const [orders, refunds, invoices] = await Promise.all([
+    const [orders, refunds, invoices, staffRefundLimit] = await Promise.all([
       listBillingOrdersFromDb(db),
       listRefundsFromDb(db),
       listInvoicesFromDb(db),
+      loadStaffRefundLimit(db),
     ]);
-    return { orders, refunds, invoices };
+    return { orders, refunds, invoices, staffRefundLimit };
   });
 }
 
@@ -140,8 +132,8 @@ export async function createRefundAction(input: {
   reason: string;
 }): Promise<ActionResult<RefundRecord>> {
   return run("createRefund", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
-    return createRefundRequestInDb(db, { ...input, actorId: accountId });
+    const { db } = await dbFor(["admin", "staff"], "payments.collect");
+    return createRefundRequestInDb(db, input);
   });
 }
 
@@ -150,7 +142,7 @@ export async function approveRefundAction(
   txnId: string,
 ): Promise<ActionResult> {
   return run("approveRefund", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     await approveRefundInDb(db, refundId, txnId, accountId);
     return null;
   });
@@ -161,7 +153,7 @@ export async function rejectRefundAction(
   reason: string,
 ): Promise<ActionResult> {
   return run("rejectRefund", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     await rejectRefundInDb(db, refundId, reason, accountId);
     return null;
   });
@@ -174,7 +166,7 @@ export async function issueInvoiceAction(input: {
   note?: string | null;
 }): Promise<ActionResult<InvoiceRecord>> {
   return run("issueInvoice", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     return issueInvoiceInDb(db, { ...input, actorId: accountId });
   });
 }
@@ -184,7 +176,7 @@ export async function replaceInvoiceAction(
   reason: string,
 ): Promise<ActionResult> {
   return run("replaceInvoice", async () => {
-    const { db, accountId } = await dbFor(["admin", "staff"]);
+    const { db, accountId } = await dbFor(["admin", "staff"], "payments.collect");
     await replaceInvoiceInDb(db, invoiceId, reason, accountId);
     return null;
   });
@@ -199,7 +191,7 @@ export async function listPriceVersionsAction(): Promise<ActionResult<PriceVersi
 
 export async function createPriceVersionAction(input: { effectiveFrom: string; config: PriceConfig; replaceId?: string }): Promise<ActionResult<string>> {
   return run("createPriceVersion", async () => {
-    const { db } = await dbFor(["admin"]);
+    const { db } = await dbFor(["admin"], "pricing.manage");
     const errors = validateConfig(input.config);
     if (errors.length) throw new UserError(errors.join(" "));
     return createPriceVersionInDb(db, input);
@@ -208,7 +200,7 @@ export async function createPriceVersionAction(input: { effectiveFrom: string; c
 
 export async function cancelPriceVersionAction(id: string): Promise<ActionResult> {
   return run("cancelPriceVersion", async () => {
-    const { db } = await dbFor(["admin"]);
+    const { db } = await dbFor(["admin"], "pricing.manage");
     if (!(await cancelPriceVersionInDb(db, id))) throw new UserError("Phiên bản này đã áp dụng hoặc đã bị hủy trước đó.");
     return null;
   });
@@ -223,7 +215,7 @@ export async function listPoliciesAction(): Promise<ActionResult<PolicyVersionRe
 
 export async function publishPolicyAction(input: { values: PolicyValues; reason: string }): Promise<ActionResult> {
   return run("publishPolicy", async () => {
-    const { db, accountId } = await dbFor(["admin"]);
+    const { db, accountId } = await dbFor(["admin"], "policies.manage");
     const reason = (input.reason ?? "").trim();
     if (reason.length < 5) throw new UserError("Cần ghi rõ lý do ban hành.");
     const errors = validatePolicyValues(input.values ?? {});

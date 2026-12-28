@@ -5,7 +5,7 @@
 ## Sơ đồ màn hình
 
 ```
-/                         Chuyển đến /order
+/                         Trang giới thiệu
 /login                    Đăng nhập
 /register                 Đăng ký tài khoản khách hàng
 /forgot-password          Quên mật khẩu
@@ -45,8 +45,8 @@
 | Vai trò | Vào được | Ghi chú |
 |---|---|---|
 | Khách vãng lai | `/order/*` | Đặt in bằng họ tên + số điện thoại, không tích điểm |
-| Khách hàng | `/order/*` | Tích điểm, đổi điểm giảm giá, có thông báo đơn |
-| Nhân viên | `/staff/*` | Chỉ xem giá; hoàn tiền đến 50.000đ |
+| Khách hàng | `/order/*` | Xem lịch sử đơn, có thông báo đơn. Tích điểm chưa làm: dữ liệu thật luôn là 0 điểm |
+| Nhân viên | `/staff/*` | Chỉ xem giá; hoàn tiền đến hạn mức của chính sách (mặc định 50.000đ) |
 | Admin | `/admin/*` | Thiết lập giá, chính sách, tài khoản; duyệt hoàn tiền trên 50.000đ |
 
 ## Luồng chính

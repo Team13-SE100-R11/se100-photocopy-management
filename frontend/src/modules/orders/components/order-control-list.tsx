@@ -2,28 +2,48 @@
 
 import { Ban, PauseCircle, PlayCircle } from "lucide-react";
 import { useState } from "react";
+import { formatVnd } from "@/lib/format";
 import { canCancelOrder, canPauseOrder, type TrackedOrder } from "../services";
 import type { OrderControl } from "./use-order-controls";
 
-/** Số đơn hiện trong danh sách */
-const SHOWN = 15;
+/** Số đơn hiện thêm mỗi lần */
+const PAGE = 15;
+
+const digits = (s: string) => s.replace(/\D/g, "");
 
 /** Tạm dừng, tiếp tục hoặc hủy đơn thật; dùng chung cho màn hình hàng đợi */
 export function OrderControlList({ orders, busy, onSubmit }: { orders: TrackedOrder[]; busy: boolean; onSubmit: (code: string, action: OrderControl, reason?: string) => Promise<boolean> }) {
   const [pending, setPending] = useState<{ code: string; type: "pause" | "cancel" } | null>(null);
   const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  const active = orders.filter((o) => o.dbStatus !== "cancelled" && o.dbStatus !== "delivered");
+  const q = query.trim().toLowerCase();
+  const found = active.filter(
+    (o) => !q || o.code.toLowerCase().includes(q.replace(/^#/, "")) || (o.customer ?? "").toLowerCase().includes(q) || (digits(q).length >= 3 && digits(o.phone ?? "").includes(digits(q))),
+  );
+  const pendingPaid = pending?.type === "cancel" ? orders.find((o) => o.code === pending.code)?.amountPaid ?? 0 : 0;
   const confirmAction = async () => {
     if (!pending || !(await onSubmit(pending.code, pending.type, reason))) return;
     setPending(null);
     setReason("");
   };
-  if (!orders.length) return null;
+  if (!active.length) return null;
   return (
     <section className="rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8">
-      <h2 className="text-lg font-semibold">Điều phối đơn trực tuyến & tại quầy ({orders.length})</h2>
-      {orders.length > SHOWN && <p className="text-xs text-muted-foreground">Hiển thị {SHOWN} đơn gần nhất.</p>}
+      <h2 className="text-lg font-semibold">Điều phối đơn trực tuyến & tại quầy ({active.length})</h2>
+      {active.length > PAGE && (
+        <input
+          type="search"
+          aria-label="Tìm đơn cần điều phối"
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setShown(PAGE); }}
+          placeholder="Tìm theo mã đơn, tên hoặc số điện thoại"
+          className="mt-3 h-10 w-full rounded-lg bg-muted px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-sm"
+        />
+      )}
       <ul className="mt-3 divide-y divide-border text-sm">
-        {orders.slice(0, SHOWN).map((o) => (
+        {found.slice(0, shown).map((o) => (
           <li key={o.code} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <p className="font-mono font-semibold text-primary">
@@ -31,11 +51,6 @@ export function OrderControlList({ orders, busy, onSubmit }: { orders: TrackedOr
                 {o.isPaused && (
                   <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 font-sans text-xs text-amber-800">
                     Tạm dừng
-                  </span>
-                )}
-                {o.dbStatus === "cancelled" && (
-                  <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-sans text-xs text-red-700">
-                    Đã hủy
                   </span>
                 )}
               </p>
@@ -78,12 +93,23 @@ export function OrderControlList({ orders, busy, onSubmit }: { orders: TrackedOr
             </div>
           </li>
         ))}
+        {found.length === 0 && <li className="py-3 text-muted-foreground">Không tìm thấy đơn phù hợp.</li>}
       </ul>
+      {found.length > shown && (
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-3 h-9 rounded-lg bg-primary/10 px-3.5 text-sm font-medium text-primary hover:bg-primary/15">
+          Xem thêm ({found.length - shown} đơn)
+        </button>
+      )}
       {pending && (
         <div className="mt-3 space-y-2 rounded-xl bg-muted/60 p-3 text-sm">
           <p className="font-medium">
             {pending.type === "pause" ? `Tạm dừng đơn ${pending.code}` : `Hủy đơn ${pending.code}`}
           </p>
+          {pendingPaid > 0 && (
+            <p className="text-amber-800">
+              Khách đã trả {formatVnd(pendingPaid)}. Sau khi hủy, hệ thống lập yêu cầu hoàn tiền chờ duyệt (trừ phần đã in, nếu có).
+            </p>
+          )}
           <input
             aria-label="Lý do thao tác đơn"
             value={reason}

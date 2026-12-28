@@ -13,6 +13,36 @@ export function pagesToReams(
   return Math.max(0.01, reams);
 }
 
+export interface PaperSupply {
+  id: string;
+  code: string;
+  name: string;
+  spec: string | null;
+  paperSize: string | null;
+  unit: string;
+  pagesPerUnit: number | null;
+}
+
+const hasGsm = (s: PaperSupply, gsm: number) =>
+  new RegExp(`(^|\\D)${gsm}\\s*(gsm|g/m2|g/m²|g)(?![a-z])`, "i").test(`${s.name} ${s.spec ?? ""}`);
+
+/**
+ * Chọn giấy trong kho khớp khổ và định lượng của lệnh in. Không khớp định lượng thì chỉ
+ * nhận khi khổ đó có đúng một loại giấy; còn lại trả null để báo nhân viên trừ tay.
+ */
+export function pickPaper(supplies: PaperSupply[], size: string, gsm: number | null): PaperSupply | null {
+  const sameSize = supplies.filter((s) => s.paperSize === size);
+  const exact = gsm ? sameSize.filter((s) => hasGsm(s, gsm)) : [];
+  if (exact.length) return exact[0];
+  return sameSize.length === 1 ? sameSize[0] : null;
+}
+
+/** Số lượng cần trừ theo đơn vị tồn kho: tờ thì trừ theo tờ, ram thì quy đổi theo số tờ mỗi ram */
+export function paperQuantity(pages: number, sides: 1 | 2, supply: Pick<PaperSupply, "unit" | "pagesPerUnit">): number {
+  if (supply.unit === "sheet") return pages > 0 ? Math.ceil(pages / sides) : 0;
+  return pagesToReams(pages, sides, supply.pagesPerUnit ?? 500);
+}
+
 export function buildPrintDeductionKey(
   progressOrJobId: string,
   supplyCodeOrId: string,

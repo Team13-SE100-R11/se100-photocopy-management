@@ -20,4 +20,6 @@ export {
   computeReceiptStockDelta,
   computeStockAlertLevel,
   pagesToReams,
+  paperQuantity,
+  pickPaper,
 } from "./deduction";

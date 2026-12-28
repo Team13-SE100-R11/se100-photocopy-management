@@ -4,10 +4,9 @@ import { suppliers } from "../services";
 import { initialStock } from "../services/stock";
 
 /**
- * Ví dụ mẫu cho quy ước #160: giao diện chỉ gọi repository, repository chọn mock hoặc backend thật.
- * Khi nối Supabase, thêm hàm thật vào tham số thứ ba, không cần sửa component.
+ * Dữ liệu mẫu ban đầu của kho (#160). Khi tắt dữ liệu mẫu, kho thật tải qua server action nên ban đầu là rỗng.
  */
 export const stockRepository = {
-  list: (): StockItem[] => pick("stockRepository.list", () => initialStock),
-  listSuppliers: (): string[] => pick("stockRepository.listSuppliers", () => suppliers),
+  list: (): StockItem[] => pick("stockRepository.list", () => initialStock, () => []),
+  listSuppliers: (): string[] => pick("stockRepository.listSuppliers", () => suppliers, () => []),
 };

@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCurrentUserName } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import type { ReceiptInput, StockItem, StockSettings } from "../dto";
@@ -53,6 +54,7 @@ function ReceiptForm({
   const defaultSuppliers = useMemo(() => stockRepository.listSuppliers(), []);
   const suppliers = suppliersProp?.length ? suppliersProp : defaultSuppliers;
   const byCode = (code: string) => items.find((i) => i.code === code)!;
+  const actor = useCurrentUserName();
   const [openedAt] = useState(() => new Date());
   const [lines, setLines] = useState<Line[]>(() =>
     initialCodes.map((code, n) => {
@@ -188,7 +190,7 @@ function ReceiptForm({
           <p className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
             <span className="font-semibold text-primary">{receiptCode}</span>
             <span className="inline-flex items-center gap-1.5"><Clock className="size-3.5 sm:size-4" />Hôm nay, {time}</span>
-            <span className="inline-flex items-center gap-1.5"><IdCard className="size-3.5 sm:size-4" />Lê Văn Hùng</span>
+            <span className="inline-flex items-center gap-1.5"><IdCard className="size-3.5 sm:size-4" />{actor}</span>
           </p>
         </div>
         <button

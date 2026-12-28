@@ -397,7 +397,7 @@ export function OrderTracking({ userId, defaultPhone = "" }: { userId?: string; 
               <div className="rounded-lg bg-primary/5 p-2.5"><dt className="text-xs text-muted-foreground">Tổng tiền</dt><dd className="font-bold tabular-nums">{formatVnd(result.total)}</dd></div>
               <div className="rounded-lg bg-primary/5 p-2.5">
                 <dt className="text-xs text-muted-foreground">Còn phải trả khi nhận</dt>
-                <dd className="font-bold tabular-nums">{formatVnd(Math.max(0, result.total - Math.max(result.amountPaid ?? 0, result.depositState === "confirmed" ? result.deposit ?? 0 : 0)))}</dd>
+                <dd className="font-bold tabular-nums">{formatVnd(Math.max(0, result.total - (result.amountPaid ?? (result.depositState === "confirmed" ? result.deposit ?? 0 : 0))))}</dd>
               </div>
             </dl>
           )}

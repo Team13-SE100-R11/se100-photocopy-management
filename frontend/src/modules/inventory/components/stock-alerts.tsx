@@ -15,10 +15,13 @@ export function StockAlerts({
   items,
   onReceive,
   onAcknowledge,
+  updatedAt,
 }: {
   items: StockItem[];
   onReceive: (code: string) => void;
   onAcknowledge?: (item: StockItem) => void;
+  /** Lần tải dữ liệu gần nhất */
+  updatedAt?: Date | null;
 }) {
   const low = items.filter((i) => stockLevel(i) !== "ok");
   return (
@@ -28,7 +31,11 @@ export function StockAlerts({
           <AlertTriangle className="size-5 shrink-0 text-red-600" />
           Cảnh báo tồn kho thấp
         </h2>
-        <span className="text-sm text-muted-foreground">Cập nhật lúc 09:42 hôm nay</span>
+        {updatedAt && (
+          <span className="text-sm text-muted-foreground">
+            Cập nhật lúc {updatedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} ngày {updatedAt.toLocaleDateString("vi-VN")}
+          </span>
+        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {low.map((i) => {

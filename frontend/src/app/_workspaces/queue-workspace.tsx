@@ -15,8 +15,7 @@ import {
 } from "@/modules/printers/components";
 import type { DispatchLogEntry, PrinterUnit, QueueJob } from "@/modules/printers/dto";
 import { compareQueue, initialJobs, initialPrinters } from "@/modules/printers/services";
-import { deductSupplyForPrintAction } from "@/modules/inventory/actions";
-import { buildPrintDeductionKey, pagesToReams } from "@/modules/inventory/services";
+import { deductPaperForPrintAction } from "@/modules/inventory/actions";
 import { OrderControlList } from "@/modules/orders/components/order-control-list";
 import { PendingOrders } from "@/modules/orders/components/pending-orders";
 import { orderRepository } from "@/modules/orders/repositories";
@@ -193,20 +192,19 @@ function MockQueueWorkspace() {
     });
     // Móc trừ kho tự động theo định mức giấy khi phân hệ inventory bật Supabase (#109)
     if (isLive("inventory")) {
-      const isA3 = /A3/i.test(job.paperLabel ?? "");
-      const supplyCode = isA3 ? "VT-A3-IK70" : "VT-A4-DA80";
-      const sides: 1 | 2 = /1 mặt/i.test(job.paperLabel ?? "") ? 1 : 2;
-      const reams = pagesToReams(job.total ?? 1, sides);
-      void deductSupplyForPrintAction({
-        supplyCode,
-        quantity: reams,
-        movementType: "print_out",
-        idempotencyKey: buildPrintDeductionKey(job.code, supplyCode, "finish"),
+      const label = job.paperLabel ?? "";
+      void deductPaperForPrintAction({
+        jobId: job.code,
+        step: "finish",
+        size: /\bA[0-5]\b/i.exec(label)?.[0].toUpperCase() ?? "A4",
+        gsm: Number(/(\d{2,3})\s*g/i.exec(label)?.[1]) || null,
+        pages: job.total ?? 1,
+        sides: /1 mặt/i.test(label) ? 1 : 2,
         note: `Trừ giấy tự động cho lệnh ${job.code}`,
       }).then((res) => {
         if (res.ok) {
           setMessage(
-            `${job.code} đã in xong. Đã trừ ${reams} ram ${supplyCode} (tồn còn ${res.data.qty_after}).`,
+            `${job.code} đã in xong. Đã trừ ${res.data.quantity} ${res.data.supplyCode} (tồn còn ${res.data.qtyAfter}).`,
           );
         } else {
           setMessage(`${job.code} đã in xong (chưa trừ kho tự động: ${res.error}).`);

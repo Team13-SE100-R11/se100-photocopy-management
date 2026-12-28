@@ -68,7 +68,10 @@ erDiagram
 | Bảng | Nhân viên | Admin | Khách hàng |
 | --- | --- | --- | --- |
 | `price_versions`, `price_rules` | Đọc | Toàn quyền | Đọc |
-| `quotes`, `quote_lines`, `invoices`, `payments`, `refund_requests` | Toàn quyền | Toàn quyền | Chỉ đọc của đơn mình (hàm `is_own_order`) |
+| `quotes`, `quote_lines` | Toàn quyền | Toàn quyền | Chỉ đọc của đơn mình (hàm `is_own_order`) |
+| `invoices`, `payments`, `refund_requests` | Đọc; ghi qua RPC | Đọc; ghi qua RPC | Chỉ đọc của đơn mình |
+
+Tổng tiền hoàn của một đơn không được vượt số đã thu (trigger `trg_refund_requests_within_paid`).
 
 Khách vãng lai (`anon`) không truy cập trực tiếp bảng nào, chỉ gọi được `current_price_rules()` để xem giá hiện hành; mọi thao tác đi qua Route Handler phía server (xem #147).
 

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useCurrentUserName } from "@/lib/current-user";
 import { cn } from "@/lib/utils";
 import {
   incidentTypes,
@@ -67,6 +68,7 @@ function IncidentForm({
   onClose: () => void;
   onSubmit: (v: IncidentReport) => void;
 } & LiveOptions) {
+  const actor = useCurrentUserName();
   const [printerId, setPrinterId] = useState(defaultPrinterId ?? printers[0]?.id ?? "");
   const [severity, setSeverity] = useState<IncidentSeverity>("critical");
   const [type, setType] = useState<string>(incidentTypes[0]);
@@ -112,7 +114,7 @@ function IncidentForm({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <IdCard className="size-4" />
-              {reporter ?? `Lê Văn Hùng (${Number(time.slice(0, 2)) < 13 ? "ca sáng" : "ca chiều"})`}
+              {reporter ?? `${actor} (${Number(time.slice(0, 2)) < 13 ? "ca sáng" : "ca chiều"})`}
             </span>
           </p>
         </div>

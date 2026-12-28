@@ -10,9 +10,7 @@ export {
   sampleFiles,
 } from "./pricing";
 export {
-  DEPOSIT_PCT,
   PORTAL_VAT_PCT,
-  DEPOSIT_THRESHOLD,
   computePortalQuote,
   defaultPortalConfig,
   portalFinishings,
@@ -53,6 +51,9 @@ export {
   canPauseOrder,
   canUpdateOrderConfig,
   inferFileFormat,
+  isAllowedDocumentLink,
+  isUnsafeFileName,
+  paidOf,
   mapDbOrderToTracked,
   mapOrderStatusToStep,
   sanitizeStorageFileName,

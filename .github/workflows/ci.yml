@@ -31,6 +31,15 @@ jobs:
         env:
           NEXT_PUBLIC_USE_MOCK: "true"
           AUTH_ENABLED: "false"
+      # Build thêm chế độ dữ liệu thật để phát hiện trang còn thiếu hàm gọi backend (địa chỉ và khóa chỉ để build)
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_USE_MOCK: "false"
+          AUTH_ENABLED: "true"
+          AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-only
+          SUPABASE_SECRET_KEY: ci-only
 
   database:
     name: Migration và seed

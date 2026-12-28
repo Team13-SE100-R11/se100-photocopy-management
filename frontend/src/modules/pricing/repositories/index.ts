@@ -7,12 +7,12 @@ import { filterInvoices, initialBillingOrders, initialInvoices, initialRefunds, 
  * Giao diện chỉ gọi repository, không import trực tiếp tệp mock.
  */
 export const settlementRepository = {
-  list: (): SettlementRow[] => pick("settlementRepository.list", () => initialSettlements),
+  list: (): SettlementRow[] => pick("settlementRepository.list", () => initialSettlements, () => []),
 };
 
 export const billingRepository = {
-  listOrders: (): BillingOrder[] => pick("billingRepository.listOrders", () => initialBillingOrders),
-  listRefunds: (): RefundRecord[] => pick("billingRepository.listRefunds", () => initialRefunds),
+  listOrders: (): BillingOrder[] => pick("billingRepository.listOrders", () => initialBillingOrders, () => []),
+  listRefunds: (): RefundRecord[] => pick("billingRepository.listRefunds", () => initialRefunds, () => []),
   listInvoices: (filter?: InvoiceListFilter): InvoiceRecord[] =>
-    pick("billingRepository.listInvoices", () => filterInvoices(initialInvoices, filter)),
+    pick("billingRepository.listInvoices", () => filterInvoices(initialInvoices, filter), () => []),
 };

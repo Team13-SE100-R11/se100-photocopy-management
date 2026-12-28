@@ -19,13 +19,15 @@ const ORDER_SELECT = `
   created_at, copyright_pledged_at,
   customers ( id, account_id, customer_name, phone ),
   print_files (
-    id, original_name, page_count,
+    id, original_name, page_count, page_count_source,
     print_configs (
       id, paper_size, print_side, color_mode, paper_type, paper_gsm,
       page_range, selected_page_count, copies, binding_type, cover_type,
       finishing_options, line_total
     )
   ),
+  payments ( amount, status ),
+  refund_requests ( amount, status ),
   order_status_history ( to_status, created_at ),
   copyright_reviews ( result, note )
 `;
@@ -101,7 +103,7 @@ export async function createOrderInDb(db: SupabaseClient, payload: CreateOrderPa
 
 export async function listOrdersFromDb(
   db: SupabaseClient,
-  opts?: { limit?: number; customerAccountId?: string },
+  opts?: { limit?: number; customerAccountId?: string; activeOnly?: boolean },
 ): Promise<TrackedOrder[]> {
   let query = db
     .from("print_orders")
@@ -109,6 +111,8 @@ export async function listOrdersFromDb(
     .order("created_at", { ascending: false })
     .limit(opts?.limit ?? 100);
 
+  // Đơn còn phải xử lý, để đơn cũ không bị các đơn đã xong đẩy khỏi danh sách
+  if (opts?.activeOnly) query = query.not("status", "in", "(delivered,cancelled)");
   if (opts?.customerAccountId) {
     const { data: customer } = await db
       .from("customers")
@@ -178,9 +182,7 @@ export interface TransitionOrderParams {
     | "resume"
     | "cancel"
     | "confirm"
-    | "report_deposit"
-    | "confirm_deposit"
-    | "advance_status";
+    | "report_deposit";
   expectedVersion?: number | null;
   reason?: string | null;
   actorId?: string | null;

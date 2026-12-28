@@ -1,8 +1,9 @@
 "use server";
 
+import { actionDb } from "@/lib/action-auth";
+import { UserError } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import type { DashboardData, ShiftClosingInput, ShiftState } from "./dto";
 import type { ActionResult, DayStat } from "./dto/report";
 import { materialRepository } from "./repositories/material-repository";
@@ -13,7 +14,6 @@ import { resultLabel, sourceLabel, type CopyrightReview } from "./services/copyr
 import { matchMaterial, validateMaterial, type MaterialMatch, type NewMaterial, type RestrictedMaterial } from "./services/copyright";
 
 /** Lỗi có nội dung hiện được cho người dùng; lỗi khác chỉ ghi log ở server */
-class UserError extends Error {}
 
 /** Mã lỗi do hàm trong database chủ động báo, nội dung đã viết cho người dùng */
 const EXPECTED = ["23514", "42501", "P0002"];
@@ -33,19 +33,7 @@ async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<
   }
 }
 
-/**
- * Client theo phiên Supabase của người gọi, sau khi kiểm tra vai trò trong database.
- * RLS vẫn là lớp chặn cuối; kiểm tra ở đây để báo lỗi rõ thay vì trả danh sách rỗng.
- */
-async function dbFor(roles: ("admin" | "staff")[]) {
-  const db = await createClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) throw new UserError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-  const { data: role, error } = await db.rpc("current_role_code");
-  if (error) throw error;
-  if (!roles.includes(role)) throw new UserError("Bạn không có quyền thực hiện thao tác này.");
-  return db;
-}
+const dbFor = async (...args: Parameters<typeof actionDb>) => (await actionDb(...args)).db;
 
 const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -120,7 +108,7 @@ export async function reportDaysAction(from: string, to: string): Promise<Action
   return run("reportDays", async () => {
     if (!isDay(from) || !isDay(to) || from > to) throw new UserError("Khoảng ngày không hợp lệ.");
     if (Date.parse(to) - Date.parse(from) > 366 * 86_400_000) throw new UserError("Chỉ xem được tối đa 1 năm mỗi lần.");
-    return queryDays(await dbFor(["admin"]), from, to);
+    return queryDays(await dbFor(["admin"], "reports.view"), from, to);
   });
 }
 
@@ -149,20 +137,20 @@ const isMonth = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-
 export async function reconcileAction(month: string): Promise<ActionResult<ReconcileState>> {
   return run("reconcile", async () => {
     if (!isMonth(month)) throw new UserError("Kỳ báo cáo không hợp lệ.");
-    return operationsRepository.reconcile(await dbFor(["admin"]), month);
+    return operationsRepository.reconcile(await dbFor(["admin"], "reports.view"), month);
   });
 }
 
 export async function resolveShiftAction(code: string, reason: string): Promise<ActionResult> {
   return run("resolveShift", async () => {
-    await operationsRepository.resolveShift(await dbFor(["admin"]), code, reason.slice(0, 500));
+    await operationsRepository.resolveShift(await dbFor(["admin"], "reports.view"), code, reason.slice(0, 500));
     return null;
   });
 }
 
 export async function adjustStockAction(closingCode: string, supplyCode: string, reason: string): Promise<ActionResult> {
   return run("adjustStock", async () => {
-    await operationsRepository.adjustStock(await dbFor(["admin"]), closingCode, supplyCode, reason.slice(0, 500));
+    await operationsRepository.adjustStock(await dbFor(["admin"], "reports.view"), closingCode, supplyCode, reason.slice(0, 500));
     return null;
   });
 }
@@ -170,7 +158,7 @@ export async function adjustStockAction(closingCode: string, supplyCode: string,
 export async function closePeriodAction(month: string): Promise<ActionResult> {
   return run("closePeriod", async () => {
     if (!isMonth(month)) throw new UserError("Kỳ báo cáo không hợp lệ.");
-    await operationsRepository.closePeriod(await dbFor(["admin"]), month);
+    await operationsRepository.closePeriod(await dbFor(["admin"], "reports.view"), month);
     return null;
   });
 }

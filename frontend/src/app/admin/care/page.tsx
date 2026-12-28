@@ -6,5 +6,5 @@ export const metadata: Metadata = {
 };
 
 export default function AdminCarePage() {
-  return <CareWorkspace role="admin" />;
+  return <CareWorkspace />;
 }

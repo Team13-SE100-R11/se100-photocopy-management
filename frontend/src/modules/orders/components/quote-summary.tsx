@@ -94,6 +94,12 @@ export function QuoteSummary({
             <dt>Tạm tính</dt>
             <dd className="font-medium">{formatVnd(quote.subtotal)}</dd>
           </div>
+          {quote.rounding > 0 && (
+            <div className="flex justify-between text-muted-foreground">
+              <dt>Làm tròn lên 1.000đ</dt>
+              <dd>{formatVnd(quote.rounding)}</dd>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <dt>
               <label htmlFor="deposit">Thu trước (nếu có)</label>

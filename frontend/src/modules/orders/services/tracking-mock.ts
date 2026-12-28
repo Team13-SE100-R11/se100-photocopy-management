@@ -26,6 +26,8 @@ export interface OrderItem {
   spec: string;
   finishing: string[];
   amount?: number;
+  /** Số trang do khách khai, hệ thống không tự đếm được */
+  pagesDeclared?: boolean;
   /** Tên tài liệu trùng trong danh mục hạn chế sao chép */
   restricted?: string;
 }

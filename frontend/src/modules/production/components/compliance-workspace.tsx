@@ -8,12 +8,14 @@ import { RestrictedMaterials } from "@/modules/reports/components/restricted-mat
 import { PageHero } from "@/components/layout/page-hero";
 import { EmptyState, Field, Notice, Panel, Pill, Table, Tabs, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { formatVnd } from "@/lib/format";
+import { useCurrentUserName } from "@/lib/current-user";
 import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { getClaims, getServerClaims, subscribeClaims, createQualityClaim, updateQualityClaim, type ClaimCause, type ClaimResolution, type QualityClaim } from "@/modules/accounts/services/claims-store";
 import { trackedOrders, createReprintOrder, type TrackedOrder } from "@/modules/orders/services";
 import { AssignClaimDocument, useClaimDocument, IncidentReprint } from "@/modules/accounts/components/claim-document";
 import { createStaffQualityClaim, decideQualityClaim, listDeliveredOrdersForStaff, listQualityClaimsForStaff, setQualityClaimCause } from "@/modules/accounts/claim-actions";
+import { unwrap } from "@/lib/action-result";
 
 type Role = "admin" | "staff";
 
@@ -87,7 +89,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   const liveClaimsEnabled = isLive("accounts");
   const [tab, setTab] = useState<"copyright" | "materials" | "claims">("copyright");
   const [message, setMessage] = useState<{ text: string; tone: "success" | "warn" | "error" } | null>(null);
-  const actor = role === "admin" ? "Phạm Minh Quân" : "Lê Văn Hùng";
+  const actor = useCurrentUserName();
 
   // --- bản quyền ---
   // Đơn khách vừa đặt có tài liệu trùng danh mục hạn chế, rồi tới đơn mẫu
@@ -144,14 +146,14 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
   const [claimsError, setClaimsError] = useState("");
   const claims = liveClaimsEnabled ? liveClaims : mockClaims;
   const refreshClaims = async () => {
-    const next = await listQualityClaimsForStaff();
+    const next = await unwrap(listQualityClaimsForStaff());
     setLiveClaims(next);
     setClaimsError("");
   };
   useEffect(() => {
     if (!liveClaimsEnabled) return;
     let active = true;
-    void Promise.all([listQualityClaimsForStaff(), listDeliveredOrdersForStaff()]).then(([nextClaims, orders]) => {
+    void Promise.all([unwrap(listQualityClaimsForStaff()), unwrap(listDeliveredOrdersForStaff())]).then(([nextClaims, orders]) => {
       if (active) {
         setLiveClaims(nextClaims);
         setLiveClaimOrders(orders);
@@ -188,7 +190,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     if (blocked) return;
     if (liveClaimsEnabled) {
       try {
-        const claimCode = await createStaffQualityClaim({ configId: documentChoice.id, orderCode: order.code, description: form.description, defectQty: form.defectQty, cause: form.cause });
+        const claimCode = await unwrap(createStaffQualityClaim({ configId: documentChoice.id, orderCode: order.code, description: form.description, defectQty: form.defectQty, cause: form.cause }));
         await refreshClaims();
         setForm((f) => ({ ...f, description: "", defectQty: 1 }));
         setMessage({ text: `Đã ghi nhận khiếu nại ${claimCode}. Phản hồi khách trong 1 ngày làm việc.`, tone: "success" });
@@ -229,7 +231,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
     const amount = res === "refund" ? refundFor(claim) : undefined;
     if (liveClaimsEnabled) {
       try {
-        const result = await decideQualityClaim({ claimCode: claim.id, cause: claim.cause!, resolution: res });
+        const result = await unwrap(decideQualityClaim({ claimCode: claim.id, cause: claim.cause!, resolution: res }));
         await refreshClaims();
         setMessage({ text: result.escalated ? `Đã chuyển ${claim.id} cho Admin duyệt.` : `Đã xử lý khiếu nại ${claim.id}.`, tone: result.escalated ? "warn" : "success" });
       } catch (cause: unknown) {
@@ -439,7 +441,7 @@ export function ComplianceWorkspace({ role }: { role: Role }) {
                             onChange={(event) => {
                               const cause = event.target.value as Cause;
                               if (liveClaimsEnabled) {
-                                void setQualityClaimCause(c.id, cause).then(refreshClaims).catch((error: unknown) => setMessage({ text: error instanceof Error ? error.message : "Không cập nhật được nguyên nhân.", tone: "error" }));
+                                void unwrap(setQualityClaimCause(c.id, cause)).then(refreshClaims).catch((error: unknown) => setMessage({ text: error instanceof Error ? error.message : "Không cập nhật được nguyên nhân.", tone: "error" }));
                               } else updateQualityClaim(c.id, { cause });
                             }}
                             className={cn(inputCls, "h-9 w-auto min-w-44")}

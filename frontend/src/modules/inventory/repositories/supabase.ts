@@ -10,6 +10,7 @@ import type {
   SupplierUpsertInput,
   SupplyUpsertInput,
 } from "../dto";
+import type { PaperSupply } from "../services/deduction";
 
 const UNIT_TO_DB: Record<string, string> = {
   ram: "ream",
@@ -264,7 +265,8 @@ export async function confirmStockReceipt(
   }
 
   const { data, error } = await db.rpc("confirm_stock_receipt", {
-    p_receipt_code: receipt.receiptCode.replace(/^#/, ""),
+    // Database tự cấp mã phiếu theo tháng, tham số này không còn được dùng
+    p_receipt_code: "",
     p_supplier_id: supplierId,
     p_invoice_number: receipt.invoiceNo,
     p_received_at: receipt.invoiceDate ? `${receipt.invoiceDate}T08:00:00+07:00` : new Date().toISOString(),
@@ -303,6 +305,26 @@ export async function listStockReceipts(
     invoiceNumber: r.invoice_number ?? undefined,
     status: r.status,
     receivedAt: r.received_at,
+  }));
+}
+
+/** Các loại giấy đang dùng, để chọn giấy trừ kho cho lệnh in */
+export async function listPaperSupplies(db: SupabaseClient): Promise<PaperSupply[]> {
+  const { data, error } = await db
+    .from("supplies")
+    .select("id, supply_code, name, spec, paper_size, unit, conversion_pages_per_unit")
+    .eq("category", "paper")
+    .eq("is_active", true)
+    .order("supply_code");
+  if (error) throw error;
+  return data.map((s) => ({
+    id: s.id,
+    code: s.supply_code,
+    name: s.name,
+    spec: s.spec,
+    paperSize: s.paper_size,
+    unit: s.unit,
+    pagesPerUnit: s.conversion_pages_per_unit,
   }));
 }
 

@@ -6,6 +6,7 @@ import { isLive } from "@/lib/mock-config";
 import { cn } from "@/lib/utils";
 import { listOwnCareRequests, listPublicCareRequests } from "../care-actions";
 import { getServerRequests, getStaffRequests, getWebRequests, subscribeRequests } from "../services/care-store";
+import { unwrap } from "@/lib/action-result";
 
 const MINE = "printflow.my-requests";
 const MINE_CHANGED = "printflow:my-requests";
@@ -52,9 +53,9 @@ export function MyRequests({ accountId, phone }: { accountId?: string; phone?: s
     const load = async () => {
       try {
         const requests = accountId
-          ? await listOwnCareRequests(accountId)
+          ? await unwrap(listOwnCareRequests(accountId))
           : phone && ids.length
-            ? await listPublicCareRequests({ phone, ids })
+            ? await unwrap(listPublicCareRequests({ phone, ids }))
             : [];
         if (current) { setRemote(requests); setLiveError(false); }
       } catch {

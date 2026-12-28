@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { Banknote, Coins, Layers, Percent, Scissors, Tags, Zap } from "lucide-react";
+import { Banknote, Layers, Percent, Scissors, Tags, Zap } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeroChip, PageHero } from "@/components/layout/page-hero";
 import { ListRow } from "@/components/layout/section";
 import { formatVnd } from "@/lib/format";
-import { MAX_REDEEM_PCT, POINT_EARN_PER_VND, POINT_VALUE_VND } from "@/modules/accounts/loyalty";
 import {
   PORTAL_VAT_PCT,
   finishPriceLabel,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isLive } from "@/lib/mock-config";
 import { normalizeVietnamesePhone } from "@/lib/phone";
-import { lookupOrderPublic } from "@/modules/orders/repositories/supabase";
+import { LOOKUP_LIMITED, lookupOrderLimited } from "@/modules/orders/repositories/lookup";
 
 const json = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const order = await lookupOrderPublic(code, phone);
+    const order = await lookupOrderLimited(request, code, phone);
+    if (order === "limited") return json({ error: LOOKUP_LIMITED }, 429);
     if (!order) {
       return json(
         { error: "Không tìm thấy đơn hàng khớp mã đơn và số điện thoại." },

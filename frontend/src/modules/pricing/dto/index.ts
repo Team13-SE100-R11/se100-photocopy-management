@@ -43,6 +43,9 @@ export interface BillingOrder {
   customer: string;
   total: number;
   paid: number;
+  /** Đã trả trừ các khoản hoàn đã duyệt hoặc đang chờ */
+  refundable?: number;
+  cancelled?: boolean;
   unitPrice: number;
   pages: number;
 }

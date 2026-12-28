@@ -1,9 +1,8 @@
-import { AlertTriangle, Building2, Coins, Mail, MapPin, Phone, UserRound } from "lucide-react";
+import { AlertTriangle, Building2, Mail, MapPin, Phone, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatVnd } from "@/lib/format";
 import type { AccountCustomer, CustomerOrderStatus } from "../dto";
 import { totalSpent } from "../services/customer-mapper";
-import { MAX_REDEEM_PCT, POINT_VALUE_VND, pointsToVnd } from "../loyalty";
 
 const statusMeta: Record<CustomerOrderStatus, { label: string; cls: string }> = {
   pending: { label: "Chờ duyệt", cls: "bg-red-100 text-red-700" },
@@ -12,7 +11,7 @@ const statusMeta: Record<CustomerOrderStatus, { label: string; cls: string }> = 
   cancelled: { label: "Đã hủy", cls: "bg-muted text-muted-foreground" },
 };
 
-export function CustomerDetail({ customer }: { customer: AccountCustomer | null }) {
+export function CustomerDetail({ customer, orderQuery = "" }: { customer: AccountCustomer | null; orderQuery?: string }) {
   if (!customer) {
     return (
       <aside className="grid min-h-48 place-items-center rounded-2xl bg-card p-6 text-center text-sm text-muted-foreground shadow-sm ring-1 ring-foreground/8">
@@ -21,6 +20,10 @@ export function CustomerDetail({ customer }: { customer: AccountCustomer | null 
     );
   }
   const spent = totalSpent(customer.orders);
+  // Tìm theo mã đơn: đưa đúng đơn đó lên đầu và tô viền
+  const code = orderQuery.trim().replace(/^#/, "").toUpperCase();
+  const isMatch = (o: { code: string }) => /^DH-/.test(code) && o.code.includes(code);
+  const orders = [...customer.orders.filter(isMatch), ...customer.orders.filter((o) => !isMatch(o))];
 
   return (
     <aside className="space-y-4 rounded-2xl bg-card p-5 shadow-sm ring-1 ring-foreground/8 xl:sticky xl:top-20">
@@ -64,8 +67,8 @@ export function CustomerDetail({ customer }: { customer: AccountCustomer | null 
       <section>
         <h3 className="mb-2 text-sm font-semibold">Lịch sử đơn gần đây</h3>
         <ul className="space-y-2">
-          {customer.orders.map((o) => (
-            <li key={o.code} className="rounded-lg bg-primary/5 p-3 text-sm">
+          {orders.map((o) => (
+            <li key={o.code} className={cn("rounded-lg bg-primary/5 p-3 text-sm", isMatch(o) && "ring-2 ring-primary")}>
               <div className="flex items-start justify-between gap-2">
                 <span className="font-semibold text-primary">{o.code}</span>
                 <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", statusMeta[o.status].cls)}>

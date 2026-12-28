@@ -7,9 +7,11 @@ const C = 2 * Math.PI * R;
 
 export function StockOverview({
   items,
+  updatedAt,
   onReceive,
 }: {
   items: StockItem[];
+  updatedAt: Date | null;
   onReceive: () => void;
 }) {
   const total = items.length;
@@ -73,7 +75,11 @@ export function StockOverview({
             </dt>
             <dd className="font-semibold text-red-700">{low} mặt hàng</dd>
           </div>
-          <p className="pt-2 text-muted-foreground">Kỳ kiểm kê: Tháng 05/2025</p>
+          {updatedAt && (
+            <p className="pt-2 text-muted-foreground">
+              Kỳ kiểm kê: Tháng {String(updatedAt.getMonth() + 1).padStart(2, "0")}/{updatedAt.getFullYear()}
+            </p>
+          )}
         </dl>
       </div>
     </section>

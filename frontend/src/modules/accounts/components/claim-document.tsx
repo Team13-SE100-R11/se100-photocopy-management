@@ -3,15 +3,16 @@
 import { useEffect, useState } from "react";
 import { inputCls } from "@/components/ui-kit";
 import { assignClaimDocument, incidentDocuments, listClaimDocuments, reprintIncident } from "../claim-actions";
+import { unwrap, type DataOf } from "@/lib/action-result";
 
 export function useClaimDocument(code: string) {
-  const [result, setResult] = useState<{ code: string; items: Awaited<ReturnType<typeof listClaimDocuments>> }>();
+  const [result, setResult] = useState<{ code: string; items: DataOf<typeof listClaimDocuments> }>();
   const [choice, setChoice] = useState("");
   useEffect(() => {
     if (!code) return;
     let active = true;
     const timer = setTimeout(() => {
-      void listClaimDocuments(code).then((items) => {
+      void unwrap(listClaimDocuments(code)).then((items) => {
         if (active) setResult({ code, items });
       }).catch(() => { if (active) setResult({ code, items: [] }); });
     }, 300);
@@ -35,7 +36,7 @@ export function useClaimDocument(code: string) {
 }
 
 export function IncidentReprint() {
-  const [items, setItems] = useState<Awaited<ReturnType<typeof incidentDocuments>>>([]);
+  const [items, setItems] = useState<DataOf<typeof incidentDocuments>>([]);
   const [choice, setChoice] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,11 +51,11 @@ export function IncidentReprint() {
         setBusy(true);
         try {
           if (!selected) {
-            const rows = await incidentDocuments(String(form.get("incident")));
+            const rows = await unwrap(incidentDocuments(String(form.get("incident"))));
             setItems(rows);
             setMessage(rows.length ? "" : "Không có phiên đã in được bản nào cho mã sự cố này.");
           } else {
-            const code = await reprintIncident(selected.incident, selected.progress, Number(form.get("qty")));
+            const code = await unwrap(reprintIncident(selected.incident, selected.progress, Number(form.get("qty"))));
             setMessage("Đơn in lại của phiên này là " + code);
             setItems([]);
           }
@@ -85,7 +86,7 @@ export function AssignClaimDocument({ code, order, refresh }: { code: string; or
       {choice.field}
       <button className="font-medium text-primary" type="button" disabled={!choice.id} onClick={async () => {
         try {
-          await assignClaimDocument(code, choice.id);
+          await unwrap(assignClaimDocument(code, choice.id));
           await refresh();
         } catch { setFailed(true); }
       }}>Gắn tài liệu vào phiếu cũ</button>

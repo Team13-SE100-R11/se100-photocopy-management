@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { dbErrorMessage } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
 import { normalizeVietnamesePhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,8 +14,14 @@ import {
   MAX_ORDER_FILES,
   countRange,
   inferFileFormat,
+  isAllowedDocumentLink,
+  isUnsafeFileName,
   canAttachStoragePath,
 } from "@/modules/orders/services";
+import { inspectStoredFile } from "@/modules/orders/services/stored-file";
+import { loadDepositPolicy } from "@/modules/pricing/repositories/policy-repository";
+import { recordPaymentInDb } from "@/modules/pricing/repositories/supabase";
+import { needsPrepay } from "@/modules/pricing/services/quote-rules";
 import {
   PriceConfigUnavailableError,
   loadActivePriceConfig,
@@ -74,12 +81,14 @@ export async function GET(request: Request) {
   const { data: accountId } = await db.rpc("current_account_id");
   if (!role || !accountId) return json({ error: "Tài khoản không hợp lệ." }, 403);
 
-  const limitParam = Number(new URL(request.url).searchParams.get("limit") ?? 100);
+  const params = new URL(request.url).searchParams;
+  const limitParam = Number(params.get("limit") ?? 100);
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(1, Math.trunc(limitParam)), 200) : 100;
 
   try {
     const orders = await listOrdersFromDb(db, {
       limit,
+      activeOnly: params.get("active") === "1",
       customerAccountId: role === "customer" ? (accountId as string) : undefined,
     });
     return json({ orders });
@@ -134,6 +143,10 @@ export async function POST(request: Request) {
   if (dueAt && Number.isNaN(Date.parse(dueAt))) {
     return json({ error: "Mốc giờ hẹn lấy không hợp lệ." }, 400);
   }
+  // Cho lệch vài phút giữa đồng hồ của khách và server
+  if (dueAt && Date.parse(dueAt) < Date.now() - 5 * 60_000) {
+    return json({ error: "Giờ hẹn lấy đã qua. Vui lòng chọn giờ khác." }, 400);
+  }
 
   const db = await createClient();
   const { data: auth } = await db.auth.getUser().catch(() => ({ data: { user: null } }));
@@ -151,17 +164,25 @@ export async function POST(request: Request) {
   if (channel === "counter" && role !== "staff" && role !== "admin") {
     return json({ error: "Chỉ nhân viên hoặc quản trị viên mới tạo được đơn tại quầy." }, 403);
   }
+  if (channel === "counter") {
+    const { data: allowed } = await db.rpc("has_permission", { p_code: "orders.create" });
+    if (allowed !== true) return json({ error: "Tài khoản của bạn chưa được cấp quyền tạo đơn tại quầy." }, 403);
+  }
+
+  const admin = createAdminClient();
 
   const files: CreateOrderFileInput[] = [];
   const pricingInputs: OrderFilePricingInput[] = [];
   for (const rf of rawFiles) {
     const originalName = typeof rf.originalName === "string" ? rf.originalName.trim() : "";
-    if (!originalName) return json({ error: "Tên tệp không hợp lệ." }, 400);
+    if (!originalName || isUnsafeFileName(originalName)) {
+      return json({ error: "Tên hoặc định dạng tệp không hợp lệ." }, 400);
+    }
 
     const sourceType = rf.sourceType === "external_link" ? "external_link" : "storage";
     const storagePath = typeof rf.storagePath === "string" ? rf.storagePath.trim() : "";
     const externalUrl = typeof rf.externalUrl === "string" ? rf.externalUrl.trim() : "";
-    const fileSizeBytes =
+    let fileSizeBytes =
       typeof rf.fileSizeBytes === "number" && Number.isFinite(rf.fileSizeBytes)
         ? Math.trunc(rf.fileSizeBytes)
         : null;
@@ -173,11 +194,25 @@ export async function POST(request: Request) {
       if (!canAttachStoragePath(storagePath, accountId)) {
         return json({ error: `Không nhận được tệp "${originalName}". Vui lòng tải tệp lên lại.` }, 400);
       }
-    } else if (!/^https?:\/\//i.test(externalUrl)) {
-      return json({ error: `Đường dẫn ngoài của tệp "${originalName}" không hợp lệ.` }, 400);
+    } else if (!isAllowedDocumentLink(externalUrl)) {
+      return json({ error: `Link của tệp "${originalName}" không hợp lệ. Chỉ nhận link https của Google Drive hoặc OneDrive.` }, 400);
     }
 
-    const pageCount = Math.max(1, Math.trunc(Number(rf.pageCount ?? 1) || 1));
+    let pageCount = Math.max(1, Math.trunc(Number(rf.pageCount ?? 1) || 1));
+    const staffCount = channel === "counter" && rf.pageCountSource === "manual_staff";
+    let pageCountSource: CreateOrderFileInput["page_count_source"] = staffCount ? "manual_staff" : "customer_declared";
+    if (sourceType === "storage") {
+      // Dung lượng và số trang lấy từ tệp đã lưu, không tin số trình duyệt gửi
+      const stored = await inspectStoredFile(admin, storagePath, originalName);
+      if (!stored || stored.sizeBytes <= 0 || stored.sizeBytes > MAX_FILE_SIZE_BYTES) {
+        return json({ error: `Không đọc được tệp "${originalName}". Vui lòng tải tệp lên lại.` }, 400);
+      }
+      fileSizeBytes = stored.sizeBytes;
+      if (stored.pages && !staffCount) {
+        pageCount = stored.pages;
+        pageCountSource = "auto";
+      }
+    }
     const cfg = rf.config ?? {};
     const pageRange =
       typeof cfg.pageRange === "string" && cfg.pageRange.trim() ? cfg.pageRange.trim() : "all";
@@ -216,7 +251,10 @@ export async function POST(request: Request) {
       paperType = paperTypeRaw;
     }
     const paperGsm = Math.max(1, Math.trunc(Number(cfg.paperGsm ?? 70) || 70));
-    const copies = Math.max(1, Math.trunc(Number(cfg.copies ?? 1) || 1));
+    const copies = cfg.copies === undefined || cfg.copies === null ? 1 : Number(cfg.copies);
+    if (!Number.isInteger(copies) || copies < 1 || copies > 10_000) {
+      return json({ error: `Số bản in của tệp "${originalName}" phải là số nguyên từ 1 đến 10.000.` }, 400);
+    }
     const bindingTypeRaw = cfg.bindingType;
     let bindingType = "none";
     if (bindingTypeRaw !== undefined && bindingTypeRaw !== null) {
@@ -267,10 +305,7 @@ export async function POST(request: Request) {
       storage_path: sourceType === "storage" ? storagePath : null,
       external_url: sourceType === "external_link" ? externalUrl : null,
       page_count: pageCount,
-      page_count_source:
-        rf.pageCountSource === "manual_staff" || rf.pageCountSource === "customer_declared"
-          ? rf.pageCountSource
-          : "auto",
+      page_count_source: pageCountSource,
       config: {
         paper_size: paperSize,
         print_side: printSide,
@@ -294,48 +329,25 @@ export async function POST(request: Request) {
     });
   }
 
-  const admin = createAdminClient();
   const isStaff = role === "staff" || role === "admin";
   let customerId: string | null = null;
   let prepayRequired = false;
 
   let priced: ReturnType<typeof priceOrder>;
   try {
-    const [priceConfig, customerRes] = await Promise.all([
+    const ownAccount = channel === "online" && role === "customer" && accountId;
+    const customers = admin.from("customers").select("id, no_show_count, is_prepay_required");
+    const [priceConfig, policy, customerRes] = await Promise.all([
       loadActivePriceConfig(admin),
-      channel === "online" && role === "customer" && accountId
-        ? admin
-            .from("customers")
-            .select("id, no_show_count, is_prepay_required")
-            .eq("account_id", accountId)
-            .maybeSingle()
-        : channel === "online"
-          ? admin
-              .from("customers")
-              .select("no_show_count, is_prepay_required")
-              .eq("phone", phone)
-          : Promise.resolve({ data: null, error: null }),
+      loadDepositPolicy(admin),
+      ownAccount ? customers.eq("account_id", accountId) : customers.eq("phone", phone),
     ]);
-
-    if (channel === "online" && role === "customer" && accountId) {
-      const ownCustomer = customerRes.data as
-        | { id: string; no_show_count?: number | null; is_prepay_required?: boolean | null }
-        | null;
-      customerId = ownCustomer?.id ?? null;
-      prepayRequired =
-        ownCustomer?.is_prepay_required === true || (ownCustomer?.no_show_count ?? 0) >= 2;
-    } else if (channel === "online" && Array.isArray(customerRes.data)) {
-      const matches = customerRes.data as {
-        no_show_count?: number | null;
-        is_prepay_required?: boolean | null;
-      }[];
-      prepayRequired = matches.some(
-        (c) => c.is_prepay_required === true || (c.no_show_count ?? 0) >= 2,
-      );
-    }
+    if (customerRes.error) throw customerRes.error;
+    if (ownAccount) customerId = customerRes.data[0]?.id ?? null;
+    prepayRequired = customerRes.data.some((c) => needsPrepay(c, policy));
 
     // Server tự tính lại toàn bộ đơn giá, thành tiền, tổng tiền, tiền cọc và chuẩn hóa gia công (#213)
-    priced = priceOrder(priceConfig, pricingInputs, { prepayRequired });
+    priced = priceOrder(priceConfig, pricingInputs, { prepayRequired, policy });
   } catch (e) {
     if (e instanceof PriceConfigUnavailableError) {
       return json({ error: e.message }, 503);
@@ -361,6 +373,12 @@ export async function POST(request: Request) {
       ? Math.min(rawCounterDeposit, totalAmount)
       : priced.depositRequired;
 
+  if (channel === "counter" && prepayRequired && depositRequired < totalAmount) {
+    return json({
+      error: `Khách đã nhiều lần không đến nhận đơn nên phải trả trước toàn bộ. Hãy thu đủ ${totalAmount.toLocaleString("vi-VN")}đ rồi tạo đơn.`,
+    }, 400);
+  }
+
   try {
     const created = await createOrderInDb(admin, {
       channel,
@@ -374,21 +392,33 @@ export async function POST(request: Request) {
       is_priority: isStaff && body?.isPriority === true,
       total_amount: totalAmount,
       deposit_required: depositRequired,
-      // Khách online không được tự đánh dấu đã xác nhận cọc
-      deposit_state:
-        depositRequired === 0
-          ? "none"
-          : channel === "counter"
-            ? "confirmed"
-            : "unpaid",
+      // Chỉ khoản thu ghi trong payments mới xác nhận được cọc
+      deposit_state: depositRequired === 0 ? "none" : "unpaid",
       change_source:
         role === "admin" ? "admin" : role === "staff" ? "staff" : "customer",
       files,
     }, body?.copyrightAgreed === true);
+    if (channel === "counter" && depositRequired > 0 && accountId) {
+      try {
+        await recordPaymentInDb(db, {
+          orderId: created.id,
+          kind: depositRequired >= totalAmount ? "full" : "deposit",
+          method: "cash",
+          amount: depositRequired,
+          note: "Thu trước khi tạo đơn tại quầy",
+          actorId: accountId,
+        });
+      } catch (e) {
+        console.error("[POST /api/orders] deposit", e);
+        return json({
+          order: created,
+          warning: `Đã tạo đơn nhưng chưa ghi được khoản thu trước: ${dbErrorMessage(e, "lỗi kết nối")} Hãy thu lại ở mục Thanh toán.`,
+        }, 201);
+      }
+    }
     return json({ order: created }, 201);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : "Không tạo được đơn hàng.";
     console.error("[POST /api/orders]", e);
-    return json({ error: msg }, 400);
+    return json({ error: dbErrorMessage(e, "Không tạo được đơn hàng. Vui lòng thử lại.") }, 400);
   }
 }

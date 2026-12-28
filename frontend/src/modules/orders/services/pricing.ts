@@ -131,6 +131,7 @@ export function computeQuote(
   return {
     lines,
     subtotal,
+    rounding: total - (subtotal - pointsDiscount),
     redeemablePoints,
     pointsUsed,
     pointsDiscount,

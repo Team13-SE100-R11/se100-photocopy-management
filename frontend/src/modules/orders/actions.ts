@@ -1,12 +1,12 @@
 "use server";
 
+import { actionDb } from "@/lib/action-auth";
+import { dbErrorMessage, UserError } from "@/lib/action-result";
 import { isLive } from "@/lib/mock-config";
-import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/modules/reports/dto/report";
 import { getOrderByCodeFromDb, listOrdersFromDb, transitionOrderInDb, type TransitionOrderParams } from "./repositories/supabase";
 import { confirmBlocker, type TrackedOrder } from "./services";
 
-class UserError extends Error {}
 
 async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<T>> {
   try {
@@ -14,27 +14,12 @@ async function run<T>(name: string, fn: () => Promise<T>): Promise<ActionResult<
     return { ok: true, data: await fn() };
   } catch (e) {
     if (e instanceof UserError) return { ok: false, error: e.message };
-    const msg = e instanceof Error ? e.message : "";
-    const code = (e as { code?: string } | null)?.code;
-    if (code === "40001") {
-      return { ok: false, error: "Đơn hàng đã được cập nhật bởi người khác, vui lòng tải lại." };
-    }
-    if (msg) console.error(`[orders] ${name}`, e);
-    return { ok: false, error: "Không kết nối được dữ liệu đơn hàng. Vui lòng thử lại." };
+    console.error(`[orders] ${name}`, e);
+    return { ok: false, error: dbErrorMessage(e, "Không kết nối được dữ liệu đơn hàng. Vui lòng thử lại.") };
   }
 }
 
-async function dbFor(roles: ("admin" | "staff")[]) {
-  const db = await createClient();
-  const { data: auth } = await db.auth.getUser();
-  if (!auth.user) throw new UserError("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
-  const { data: role, error } = await db.rpc("current_role_code");
-  if (error) throw error;
-  if (!roles.includes(role)) throw new UserError("Bạn không có quyền thực hiện thao tác này.");
-  const { data: accountId, error: accError } = await db.rpc("current_account_id");
-  if (accError) throw accError;
-  return { db, role: role as "admin" | "staff", accountId: accountId as string };
-}
+const dbFor = actionDb;
 
 export async function listOrdersAction(limit = 100): Promise<ActionResult<TrackedOrder[]>> {
   return run("listOrders", async () => {

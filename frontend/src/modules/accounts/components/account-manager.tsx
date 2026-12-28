@@ -7,6 +7,7 @@ import { PageHero } from "@/components/layout/page-hero";
 import { Field, Notice, Panel, Pill, Table, Tabs, btnDanger, btnPrimary, btnSoft, inputCls, rowCls } from "@/components/ui-kit";
 import { cn } from "@/lib/utils";
 import { createEmployeeAccount, resetEmployeePassword, saveRolePermissionMatrix, setEmployeeAccountActive, type ManagedEmployeeAccount } from "../actions";
+import { unwrap } from "@/lib/action-result";
 
 type RoleName = "Admin" | "Nhân viên" | "Khách hàng";
 
@@ -74,7 +75,7 @@ export function AccountManager({ initialAccounts: liveAccounts, initialPermissio
     }
     if (live) {
       try {
-        const created = await createEmployeeAccount(form);
+        const created = await unwrap(createEmployeeAccount(form));
         setAccounts((as) => [...as, created]);
       } catch (error) {
         setFormError(error instanceof Error ? error.message : "Không thể tạo tài khoản nhân viên.");
@@ -97,7 +98,7 @@ export function AccountManager({ initialAccounts: liveAccounts, initialPermissio
     }
     if (live) {
       try {
-        await setEmployeeAccountActive(a.id, !a.active);
+        await unwrap(setEmployeeAccountActive(a.id, !a.active));
       } catch (error) {
         setMessage({ text: error instanceof Error ? error.message : "Không cập nhật được tài khoản.", tone: "error" });
         setConfirmId(null);
@@ -111,7 +112,7 @@ export function AccountManager({ initialAccounts: liveAccounts, initialPermissio
 
   const resetPassword = async (account: StaffAccount) => {
     try {
-      const temporaryPassword = await resetEmployeePassword(account.id);
+      const temporaryPassword = await unwrap(resetEmployeePassword(account.id));
       setMessage({ text: `Mật khẩu tạm của ${account.username}: ${temporaryPassword}. Hãy gửi an toàn cho nhân viên.`, tone: "warn" });
     } catch (error) {
       setMessage({ text: error instanceof Error ? error.message : "Không cấp lại được mật khẩu.", tone: "error" });
@@ -231,7 +232,7 @@ export function AccountManager({ initialAccounts: liveAccounts, initialPermissio
               confirmLabel: "Lưu phân quyền",
               onConfirm: async () => {
                 try {
-                  if (live) await saveRolePermissionMatrix(matrix);
+                  if (live) await unwrap(saveRolePermissionMatrix(matrix));
                   setDirty(false);
                   setMessage({ text: "Đã lưu phân quyền. Có hiệu lực từ lần đăng nhập tiếp theo của người dùng.", tone: "success" });
                 } catch (error) {

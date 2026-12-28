@@ -24,6 +24,8 @@ export interface OrderFile {
   range?: string;
   /** Đang phân tích số trang bất đồng bộ (#67) */
   counting?: boolean;
+  /** Nhân viên đã tự nhập số trang */
+  pagesEntered?: boolean;
   /** Ghi chú khi đếm trang (ước tính hoặc cần nhập thủ công) */
   pageNote?: string;
   /** Tệp nhị phân thật trên trình duyệt (phục vụ gộp PDF / upload Storage) */
@@ -60,6 +62,8 @@ export interface QuoteLine {
 export interface Quote {
   lines: QuoteLine[];
   subtotal: number;
+  /** Phần cộng thêm do làm tròn tổng tiền lên 1.000đ */
+  rounding: number;
   /** Số điểm tối đa có thể dùng cho đơn này (0 nếu chưa đủ điều kiện) */
   redeemablePoints: number;
   pointsUsed: number;
