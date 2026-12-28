@@ -3,7 +3,7 @@ import { FORMAT_PRESETS, getPreset, presetPlan } from "./presets";
 
 describe("mẫu định dạng (#258)", () => {
   it("có đủ 3 mẫu, mã không trùng, đều ghi nguồn", () => {
-    expect(FORMAT_PRESETS.map((p) => p.id)).toEqual(["course-report", "thesis", "administrative"]);
+    expect(FORMAT_PRESETS.map((p) => p.id)).toEqual(["course-report", "uit-thesis", "thesis", "administrative"]);
     for (const p of FORMAT_PRESETS) expect(p.source.title).not.toBe("");
   });
 

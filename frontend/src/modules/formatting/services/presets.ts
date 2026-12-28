@@ -1,6 +1,6 @@
 import type { FormatOp, FormatPlan } from "../types";
 
-export type PresetId = "course-report" | "thesis" | "administrative";
+export type PresetId = "course-report" | "uit-thesis" | "thesis" | "administrative";
 
 type OpOf<T extends FormatOp["type"]> = Extract<FormatOp, { type: T }>;
 
@@ -26,7 +26,18 @@ export const FORMAT_PRESETS: readonly FormatPreset[] = [
     body: { type: "setBody", font: "Times New Roman", sizePt: 13, lineSpacing: 1.5, align: "justify", firstLineIndentCm: 1 },
     pageNumber: { type: "pageNumber", position: "center" },
     source: { title: "Nhóm chọn theo cách trình bày thường gặp, chưa có quy định chung" },
-    note: "Nếu giảng viên có yêu cầu riêng, hãy ghi vào ô yêu cầu thêm.",
+    note: "Nếu giảng viên có yêu cầu riêng, hãy sửa lại tiêu chí theo yêu cầu đó.",
+  },
+  {
+    id: "uit-thesis",
+    name: "Khóa luận, đồ án UIT",
+    description: "Times New Roman 13, giãn dòng 1,5, lề trái 3,5 cm.",
+    page: { type: "setPage", paper: "A4", orientation: "portrait", marginsCm: { top: 3, bottom: 3.5, left: 3.5, right: 2 } },
+    // Phụ lục không ghi canh lề và thụt đầu dòng: hai số này do nhóm chọn
+    body: { type: "setBody", font: "Times New Roman", sizePt: 13, lineSpacing: 1.5, align: "justify", firstLineIndentCm: 1 },
+    pageNumber: { type: "pageNumber", position: "center" },
+    source: { title: "Phụ lục 2: Hình thức trình bày khóa luận tốt nghiệp (Trường ĐH Công nghệ Thông tin, ĐHQG-HCM)" },
+    note: "Tiêu đề chương đậm cỡ 14, mục đậm cỡ 13. Đánh số trang từ phần Tóm tắt, tài liệu tham khảo theo IEEE: bạn tự kiểm tra các phần này.",
   },
   {
     id: "thesis",
