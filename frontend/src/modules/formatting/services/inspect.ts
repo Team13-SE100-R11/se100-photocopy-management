@@ -1,3 +1,4 @@
+import { listNumbers } from "./list-numbers";
 import { all, attr, child, openDocx, R, REL, xml } from "./docx-xml";
 import { FormatError } from "./docx-file";
 import { layoutOf, ownRuns, readStyles } from "./docx-layout";
@@ -24,6 +25,11 @@ export type InspectedParagraph = {
   lineSpacing: number | null;
   justified: boolean;
   indentCm: number;
+  listItem?: boolean;
+  /** Đã có kiểu Heading */
+  heading?: boolean;
+  /** Số tự động đứng trước đoạn ("CHƯƠNG 1.", "1.3."), không nằm trong text */
+  number?: string;
 };
 export type Inspection = {
   sections: { widthCm: number; heightCm: number; marginsCm: Margins }[];
@@ -66,9 +72,17 @@ export async function inspectDocx(file: Blob): Promise<Inspection> {
     return group?.getElementsByTagNameNS("*", "latin")[0]?.getAttribute("typeface") || "Calibri";
   };
 
+  const numberOf = await listNumbers(zip);
+  const numberFor = (own: Element | undefined) => {
+    const numPr = own && child(own, "numPr");
+    const values = [["pStyle", own && child(own, "pStyle")], ["numId", numPr && child(numPr, "numId")], ["ilvl", numPr && child(numPr, "ilvl")]] as const;
+    return numberOf(values.map(([tag, el]) => (el ? `<w:${tag} w:val="${attr(el, "val")}"/>` : "")).join(""));
+  };
+
   const list = rows.map((row, i): InspectedParagraph => {
     const { p, id, text, style, inTable, locked } = row;
     const own = child(p, "pPr");
+    const number = numberFor(own); // gọi cho mọi đoạn để đếm đúng
     const styleEls = chain((own && child(own, "pStyle") && attr(child(own, "pStyle"))) || (defaultStyle && attr(defaultStyle, "styleId")));
     const pPr = [own, ...find(styleEls, "pPr"), ...find([paraDefault], "pPr")].filter((el) => !!el);
     const spacing = find(pPr, "spacing");
@@ -98,6 +112,10 @@ export async function inspectDocx(file: Blob): Promise<Inspection> {
       sizes: [...sizes],
       lineSpacing: rule && rule !== "auto" ? null : Number(line ?? 240) / 240,
       justified: first(find(pPr, "jc"), "val") === "both",
+      // Mục gạch đầu dòng và danh sách thụt theo kiểu danh sách, không theo đoạn văn
+      listItem: !role.startsWith("heading") && find(pPr, "numPr").some((el) => child(el, "numId") && attr(child(el, "numId")) !== "0"),
+      number: number || undefined,
+      heading: role.startsWith("heading"),
       indentCm: cm(Number((indent && attr(indent, "firstLine")) || 0)),
     };
   });
