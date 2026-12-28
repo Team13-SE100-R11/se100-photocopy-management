@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { handOffToAssistant, takeOrderHandOff } from "@/modules/formatting/services";
+import { handOffToAssistant, orderFileReceived, recallOrderFile, takeOrderHandOff } from "@/modules/formatting/services";
 import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig, isAllowedDocumentLink } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
@@ -155,10 +155,15 @@ export function UploadSection({
   // Quay về từ trợ lý định dạng (#256): khôi phục đơn đang làm, thay tệp đã định dạng và giữ cấu hình in
   const comeBack = async () => {
     const { file, replaces, draft } = takeOrderHandOff<PortalFile>();
+    // Bấm thêm lần nữa cùng một tệp thì không tạo bản trùng
+    const isNew = (f: File) => !filesRef.current.some((x) => x.rawFile?.name === f.name && x.rawFile.size === f.size);
     if (!draft) {
-      if (file) await accept([file]);
+      const sent = file ?? (await recallOrderFile());
+      if (sent && isNew(sent)) await accept([sent]);
+      void orderFileReceived();
       return;
     }
+    void orderFileReceived();
     let next = draft.files;
     const old = next.find((x) => x.id === draft.id);
     if (file && old && replaces && file !== old.rawFile) {
@@ -177,7 +182,7 @@ export function UploadSection({
     onChange(next);
     onAdded(draft.id);
     // Khách đã đổi sang tệp khác trong trợ lý: thêm vào đơn, không thay tệp cũ
-    if (file && !replaces) await accept([file]);
+    if (file && !replaces && isNew(file)) await accept([file]);
   };
   const comeBackRef = useRef(comeBack);
   useEffect(() => {
