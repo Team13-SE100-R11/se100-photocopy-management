@@ -51,6 +51,9 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
   const [fixing, setFixing] = useState(false);
   const [fixed, setFixed] = useState<{ file: File; url: string; name: string; summary: string; changes: TextChange[] } | null>(null);
   const [fixError, setFixError] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<{ file: File; url: string } | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   // Bỏ kết quả về muộn khi khách đã đổi tệp
   const run = useRef(0);
   const router = useRouter();
@@ -71,6 +74,10 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
       setSkip(new Set());
       setAiHeadings(null);
     }
+    if (pdf) URL.revokeObjectURL(pdf.url);
+    setPdf(null);
+    setPdfError(null);
+    setExporting(false);
     const current = ++run.current;
     setFile(next);
     setDoc(null);
@@ -142,6 +149,24 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
     if (fixed) URL.revokeObjectURL(fixed.url);
     setFixed({ file: next, url: URL.createObjectURL(next), name, summary: body.summary ?? "", changes: body.changes ?? [] });
     void choose(next, true);
+  };
+
+  const exportPdf = async () => {
+    if (!file || !fixConsent) return;
+    const current = run.current;
+    setExporting(true);
+    setPdfError(null);
+    const form = new FormData();
+    form.set("file", file);
+    form.set("consent", "true");
+    const res = await fetch("/api/format/pdf", { method: "POST", body: form }).catch(() => null);
+    const data = res?.ok ? await res.blob().catch(() => null) : null;
+    const message = res && !res.ok ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null;
+    if (current !== run.current) return;
+    setExporting(false);
+    if (!data) return setPdfError(message ?? "Lỗi kết nối. Vui lòng thử lại.");
+    const next = new File([data], file.name.replace(/\.docx$/i, ".pdf"), { type: "application/pdf" });
+    setPdf({ file: next, url: URL.createObjectURL(next) });
   };
 
   const items = doc ? buildReport(doc, rules, aiHeadings ?? guessHeadings(doc)) : [];
@@ -282,13 +307,30 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
             </fieldset>
             <label className="flex cursor-pointer items-start gap-3 text-sm">
               <input type="checkbox" checked={fixConsent} onChange={(e) => setFixConsent(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
-              <span>Tôi đồng ý gửi <strong>cả tệp</strong> cho dịch vụ AI để sửa. Nhà cung cấp có thể giữ dữ liệu xử lý tới 30 ngày. Đừng dùng cho tài liệu mật.</span>
+              <span>Tôi đồng ý gửi <strong>cả tệp</strong> cho dịch vụ AI để sửa hoặc xuất PDF. Nhà cung cấp có thể giữ dữ liệu xử lý tới 30 ngày. Đừng dùng cho tài liệu mật.</span>
             </label>
             <button type="button" onClick={() => void fix(picked)} disabled={!fixConsent || !(picked.length + extras.size || wish.trim()) || fixing || (file?.size ?? 0) > REVIEW_LIMITS.fixMb * 1024 * 1024} className={cn(primary, "w-full")}>
               {fixing ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Wand2 aria-hidden className="size-4" />}
               {fixing ? "AI đang sửa, có thể mất vài phút…" : `AI sửa ${picked.length + extras.size} mục đã chọn`}
             </button>
             {fixError && <p role="alert" className="text-sm font-medium text-red-700">{fixError}</p>}
+            {pdf ? (
+              <div role="status" className="space-y-2 rounded-xl bg-card p-3 text-sm">
+                <p className="break-all font-semibold">Đã tạo {pdf.file.name}</p>
+                <p className="text-muted-foreground">Mở xem trước khi in: phông chữ có thể làm ngắt trang hơi khác Word.</p>
+                <a href={pdf.url} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Xem PDF</a>
+                <a href={pdf.url} download={pdf.file.name} className="ml-4 font-semibold text-primary underline">Tải PDF</a>
+                <button type="button" onClick={() => { handOffToOrder(pdf.file, fromDraft.current); router.push("/order"); }} className={cn(primary, "w-full")}>
+                  <Printer aria-hidden className="size-4" />In bản PDF
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => void exportPdf()} disabled={!fixConsent || exporting || fixing || (file?.size ?? 0) > REVIEW_LIMITS.fixMb * 1024 * 1024} className={cn(primary, "w-full")}>
+                {exporting ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <FileText aria-hidden className="size-4" />}
+                {exporting ? "Đang tạo PDF…" : "Xuất PDF"}
+              </button>
+            )}
+            {pdfError && <p role="alert" className="text-sm font-medium text-red-700">{pdfError}</p>}
           </div>
         )}
         {doc && ai !== "ready" && <p className="text-sm text-muted-foreground">{ai === "login" ? "Đăng nhập để AI sửa tệp giúp bạn." : "AI sửa tệp chưa được bật."}</p>}
