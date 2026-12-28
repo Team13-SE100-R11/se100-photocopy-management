@@ -22,7 +22,9 @@ const STYLE_NAMES: Record<HeadingKind, string> = { heading1: "Heading 1", headin
 export function guessHeadings(doc: Inspection): Map<number, HeadingKind> {
   const size = doc.sections[0] ?? { widthCm: 21, heightCm: 29.7, marginsCm: { top: 2, bottom: 2, left: 3, right: 2 } };
   const ops = guessStyleOps({ page: size, paragraphs: doc.paragraphs });
-  return new Map(ops.flatMap((o) => o.paragraphIds.map((id) => [id, o.style as HeadingKind] as const)));
+  // Dòng trong mục lục, trang bìa và bảng trông giống tiêu đề nhưng không phải
+  const skip = new Set(doc.paragraphs.filter((p) => !p.checked).map((p) => p.id));
+  return new Map(ops.flatMap((o) => o.paragraphIds.filter((id) => !skip.has(id)).map((id) => [id, o.style as HeadingKind] as const)));
 }
 
 const CAPTION_NUMBER = /^(hình|bảng|biểu đồ|sơ đồ)\s+((?:\d+[.-])*)(\d+)/i;
@@ -38,8 +40,38 @@ function skippedNumbers(captions: InspectedParagraph[]) {
     const previous = last.get(key);
     last.set(key, n);
     // Số bắt đầu từ 1, riêng tệp chỉ là một chương thì có thể bắt đầu từ số khác
-    return previous !== undefined && n !== previous + 1 && n !== 1;
+    // Có số chương ("Bảng 2.3") thì chú thích đầu tiên của chương phải là 1
+    if (previous === undefined) return !!found[2] && n !== 1;
+    return n !== previous + 1 && n !== 1;
   });
+}
+
+/** Đề mục có số không nối tiếp đề mục đứng trước, kể cả số tự động của Word */
+function wrongNumbers(headings: InspectedParagraph[]) {
+  let current: number[] = [];
+  const wrong: { p: InspectedParagraph; expected: string }[] = [];
+  for (const p of headings) {
+    const label = `${p.number ?? ""} ${p.text}`.trim();
+    const chapter = /^chương\s+(\d+)/i.exec(label);
+    if (chapter) {
+      current = [Number(chapter[1])];
+      continue;
+    }
+    const found = /^(\d+(?:\.\d+)+)\.?(?:\s|$)/.exec(label)?.[1];
+    if (!found) continue;
+    const parts = found.split(".").map(Number);
+    const depth = parts.length;
+    // Tệp bắt đầu giữa chừng hoặc nhảy hẳn một cấp thì không đoán được số đúng
+    if (current.length < depth - 1) {
+      current = parts;
+      continue;
+    }
+    const expected = [...current.slice(0, depth - 1), (current[depth - 1] ?? 0) + 1];
+    const first = current.length === 0;
+    if (!first && expected.join(".") !== found) wrong.push({ p, expected: expected.join(".") });
+    current = first ? parts : expected;
+  }
+  return wrong;
 }
 
 export function buildReport(doc: Inspection, rules: Rules, headings: Map<number, HeadingKind>): ReportItem[] {
@@ -79,7 +111,7 @@ export function buildReport(doc: Inspection, rules: Rules, headings: Map<number,
   const prose = text.filter((p) => p.text.length >= 100);
   const alignBad = prose.filter((p) => p.justified !== rules.justify);
   if (alignBad.length) add("fix", "Canh lề đoạn văn", `${alignBad.length} đoạn cần ${rules.justify ? "canh đều hai bên" : "canh trái"}.`, rules.justify ? "Chọn đoạn rồi bấm Ctrl+J." : "Chọn đoạn rồi bấm Ctrl+L.", alignBad);
-  const indentBad = prose.filter((p) => Math.abs(p.indentCm - rules.indentCm) > 0.1);
+  const indentBad = prose.filter((p) => !p.listItem && Math.abs(p.indentCm - rules.indentCm) > 0.1);
   if (indentBad.length) add("fix", "Thụt đầu dòng", `${indentBad.length} đoạn chưa thụt đầu dòng ${vi(rules.indentCm)} cm.`, "Đoạn văn (Paragraph) → Đặc biệt (Special) → Dòng đầu (First line).", indentBad);
 
   if (rules.pageNumber && !doc.hasPageNumber) add("fix", "Số trang", "Chưa đánh số trang.", "Chèn (Insert) → Số trang (Page Number).");
@@ -93,6 +125,15 @@ export function buildReport(doc: Inspection, rules: Rules, headings: Map<number,
 
   const skipped = skippedNumbers(doc.paragraphs.filter((p) => !p.inTable && (headings.get(p.id) === "caption" || (p.styled && CAPTION_NUMBER.test(p.text)))));
   if (skipped.length) add("should", "Số hình, bảng không liên tục", `${skipped.length} chú thích bị nhảy hoặc lặp số.`, "Sửa lại số theo thứ tự, hoặc dùng Tham chiếu (References) → Chèn chú thích.", skipped);
+
+  const misnumbered = wrongNumbers(doc.paragraphs.filter((p) => !p.inTable && (p.heading || headings.get(p.id)?.startsWith("heading"))));
+  if (misnumbered.length) items.push({
+    level: "should",
+    title: "Số đề mục không liên tục",
+    found: `${misnumbered.length} đề mục bị nhảy hoặc lặp số.`,
+    how: "Đánh số lại theo thứ tự trong chương, hoặc dùng Danh sách đa cấp (Multilevel list).",
+    where: misnumbered.map(({ p, expected }) => `${excerpt(p)} → đúng ra là ${expected}`),
+  });
 
   if (doc.floating) add("check", "Hộp văn bản và hình nổi", "Tài liệu có nội dung nổi trên trang.", "Mở bản xem trước khi in để chắc chúng không đè lên chữ.");
   add("check", "Trang bìa, bảng và mục lục", "Công cụ không chấm các phần này.", "Tự đối chiếu với quy định của trường.");

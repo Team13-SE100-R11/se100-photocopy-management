@@ -37,6 +37,16 @@ describe("báo cáo định dạng", () => {
     expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(["Lề trang", "Phông chữ", "Cỡ chữ nội dung", "Giãn dòng", "Canh lề đoạn văn", "Thụt đầu dòng", "Tiêu đề chưa đặt kiểu Heading 1"]));
   });
 
+  it("bắt số đề mục và số bảng sai, không bắt thụt đầu dòng của gạch đầu dòng", async () => {
+    const p = (t: string, extra = "") => `<w:p><w:pPr>${extra}</w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const h = (level: number, t: string) => p(t, `<w:pStyle w:val="Heading${level}"/>`);
+    const styles = [1, 2].map((n) => `<w:style w:type="paragraph" w:styleId="Heading${n}"><w:name w:val="heading ${n}"/></w:style>`).join("");
+    const items = await report(await docx(h(1, "CHƯƠNG 2. LÝ THUYẾT") + h(2, "2.1. Unity") + h(2, "2.3. Vật lý") + h(2, "2.3. Điều hướng") + p(prose, '<w:numPr><w:numId w:val="4"/></w:numPr><w:jc w:val="both"/>') + p("Bảng 2.3. Các loại nút", '<w:pStyle w:val="Caption"/>'), `${styles}<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/></w:style>`));
+    expect(items.find((i) => i.title === "Số đề mục không liên tục")?.where).toEqual(["2.3. Vật lý → đúng ra là 2.2"]);
+    expect(items.find((i) => i.title === "Số hình, bảng không liên tục")?.where).toHaveLength(1);
+    expect(items.map((i) => i.title)).not.toContain("Thụt đầu dòng");
+  });
+
   it("bắt số hình nhảy cóc, không bắt khi chương mới đếm lại", async () => {
     const run = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
     const items = await report(await docx(["Hình 2.1: A", "Hình 2.3: B", "Hình 3.1: C"].map(run).join("")));

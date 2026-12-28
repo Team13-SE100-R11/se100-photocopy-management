@@ -26,6 +26,15 @@ describe("điền mục lục", () => {
     expect(await zip.file("word/settings.xml")!.async("string")).toContain("updateFields");
   });
 
+  it("ghép số tự động của Word vào đề mục", async () => {
+    const num = (level: number, t: string) => heading(level, t).replace("</w:pPr>", `<w:numPr><w:ilvl w:val="${level - 1}"/><w:numId w:val="1"/></w:numPr></w:pPr>`);
+    const zip = await JSZip.loadAsync(await docx(toc + num(1, "GIỚI THIỆU") + num(2, "Mục tiêu") + num(2, "Phạm vi") + num(1, "LÝ THUYẾT") + num(2, "Unity")));
+    const lvl = (i: number, text: string) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`;
+    zip.file("word/numbering.xml", `<w:numbering><w:abstractNum w:abstractNumId="0">${lvl(0, "CHƯƠNG %1.")}${lvl(1, "%1.%2.")}</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`);
+    const result = await fillToc(await zip.generateAsync({ type: "uint8array" }));
+    expect((await paragraphTexts(result)).slice(0, 5)).toEqual(["CHƯƠNG 1. GIỚI THIỆU", "1.1. Mục tiêu", "1.2. Phạm vi", "CHƯƠNG 2. LÝ THUYẾT", "2.1. Unity"]);
+  });
+
   it("để yên tệp không có mục lục hoặc không có tiêu đề", async () => {
     for (const data of [await docx(heading(1, "A")), await docx(toc)]) expect(await fillToc(data)).toBe(data);
   });

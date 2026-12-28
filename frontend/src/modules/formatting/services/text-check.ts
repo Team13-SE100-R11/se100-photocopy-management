@@ -11,7 +11,9 @@ export async function paragraphTexts(data: Uint8Array): Promise<string[]> {
   return xml.split(/<\/w:p>/).map((p) => decode([...p.matchAll(/<w:t(?:\s[^>]*)?(?<!\/)>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(""))).filter((t) => t.trim());
 }
 
-const words = (s: string) => s.replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
+// Số đề mục ở đầu đoạn được thêm, bỏ hoặc đổi khi đánh số lại
+const NUMBER_LABEL = /^\s*(chương\s+\d+\.?|\d+(\.\d+)+\.?)\s+/i;
+const words = (s: string) => s.replace(NUMBER_LABEL, "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
 
 /** Chỉ lệch vài ký tự (sửa chính tả), không phải viết lại. Từ ngắn như "Hoá" → "Hóa" được lệch 2 ký tự. */
 function similar(a: string, b: string) {

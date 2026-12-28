@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { listNumbers } from "./list-numbers";
 
 // Đoạn văn không lồng đoạn khác (hộp chữ được giữ nguyên)
 const PARAGRAPH = /<w:p(?:\s[^>]*)?(?<!\/)>(?:(?!<w:p[\s>/])[\s\S])*?<\/w:p>/g;
@@ -21,13 +22,15 @@ export async function fillToc(data: Uint8Array): Promise<Uint8Array> {
   if (!holder) return data;
 
   const headings: { level: number; text: string; mark: string }[] = [];
+  const numberOf = await listNumbers(zip);
   xml = xml.replace(PARAGRAPH, (p) => {
+    const number = numberOf(p); // gọi cho mọi đoạn để đếm đúng
     const level = Number(/<w:pStyle w:val="Heading([1-3])"/.exec(p)?.[1]);
     const text = level && !TOC.test(p) ? textOf(p) : "";
     if (!text) return p;
     const n = headings.length + 1;
     const mark = `_TocPrintora${n}`;
-    headings.push({ level, text, mark });
+    headings.push({ level, text: number ? `${number} ${text}` : text, mark });
     const start = `<w:bookmarkStart w:id="${9000 + n}" w:name="${mark}"/>`;
     const opened = p.includes("</w:pPr>") ? p.replace("</w:pPr>", "</w:pPr>" + start) : p.replace(/^<w:p[^>]*>/, (tag) => tag + start);
     return opened.replace(/<\/w:p>$/, `<w:bookmarkEnd w:id="${9000 + n}"/></w:p>`);
