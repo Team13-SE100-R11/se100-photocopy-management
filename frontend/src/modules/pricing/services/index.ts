@@ -6,6 +6,7 @@ export { BILLING_DEMO_TIME, filterInvoices, initialBillingOrders, initialInvoice
 export {
   STAFF_REFUND_LIMIT,
   canApproveRefund,
+  filterBillingOrders,
   mapDbInvoiceToRecord,
   mapDbRefundToRecord,
   validatePaymentRequest,

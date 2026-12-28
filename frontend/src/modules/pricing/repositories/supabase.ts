@@ -120,7 +120,7 @@ export async function listBillingOrdersFromDb(db: SupabaseClient): Promise<Billi
   const { data, error } = await db
     .from("print_orders")
     .select(
-      "id, order_code, status, total_amount, customers ( customer_name ), payments ( amount, status ), refund_requests ( amount, status )",
+      "id, order_code, status, total_amount, customers ( customer_name, phone ), payments ( amount, status ), refund_requests ( amount, status )",
     )
     .order("created_at", { ascending: false })
     .limit(300);
@@ -134,6 +134,7 @@ export async function listBillingOrdersFromDb(db: SupabaseClient): Promise<Billi
       id: o.id,
       code: o.order_code,
       customer: o.customers?.customer_name ?? "Khách hàng",
+      phone: o.customers?.phone ?? undefined,
       total,
       paid,
       refundable: Math.max(0, paid - refunds),

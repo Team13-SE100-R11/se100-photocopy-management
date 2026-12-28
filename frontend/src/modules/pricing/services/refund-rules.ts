@@ -1,10 +1,26 @@
-import type { InvoiceRecord, InvoiceStatus, RefundRecord, RefundStatus } from "../dto";
+import type { BillingOrder, InvoiceRecord, InvoiceStatus, RefundRecord, RefundStatus } from "../dto";
 
 export const STAFF_REFUND_LIMIT = 50_000;
 
 export function canApproveRefund(role: "admin" | "staff", amount: number): boolean {
   if (!Number.isFinite(amount) || amount <= 0) return false;
   return role === "admin" || amount <= STAFF_REFUND_LIMIT;
+}
+
+const plain = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+
+/** Tìm đơn để hoàn tiền theo mã đơn, tên khách (có hoặc không dấu) hoặc số điện thoại */
+export function filterBillingOrders(orders: BillingOrder[], query: string): BillingOrder[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return orders;
+  const phoneQuery = /^[\d\s.+-]+$/.test(query) ? query.replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0") : "";
+  return orders.filter((o) => {
+    const text = plain(`${o.code} ${o.customer}`);
+    if (words.every((w) => text.includes(w))) return true;
+    const phone = (o.phone ?? "").replace(/\D/g, "").replace(/^84(?=\d{9}$)/, "0");
+    return phoneQuery.length >= 3 && phone.includes(phoneQuery);
+  });
 }
 
 export function validateTaxCode(taxCode: string): string | null {
