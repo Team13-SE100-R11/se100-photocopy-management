@@ -170,6 +170,7 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
           }}>
             {FORMAT_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
+          <p className="mt-2 text-xs text-muted-foreground">{getPreset(presetId)!.note}</p>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <label className="text-xs font-semibold text-muted-foreground">Phông chữ
               <select value={rules.font} onChange={(e) => set({ font: e.target.value })} className={field}>
