@@ -16,7 +16,7 @@ export const portalNavItems: { href: string; label: string; icon: LucideIcon }[]
 export function PortalNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Điều hướng chính" className="order-last hidden w-full flex-wrap gap-1 md:flex xl:order-none xl:w-auto xl:flex-1 xl:flex-nowrap xl:justify-center">
+    <nav aria-label="Điều hướng chính" className="order-last hidden w-full flex-wrap justify-center gap-1 rounded-3xl bg-tile p-1 md:flex xl:order-none xl:mx-auto xl:w-auto xl:flex-nowrap xl:rounded-full">
       {portalNavItems.map((n) => {
         const active = pathname === n.href;
         return (
@@ -26,7 +26,7 @@ export function PortalNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-primary/10 hover:text-primary",
+              active ? "bg-primary text-primary-foreground shadow-sm" : "text-foreground/80 hover:bg-card hover:text-primary hover:shadow-sm",
             )}
           >
             <n.icon className="size-4" />

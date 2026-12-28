@@ -1,8 +1,6 @@
 import {
-  Check,
   CheckCheck,
   ClipboardCheck,
-  Clock,
   ExternalLink,
   ListOrdered,
   MapPin,
@@ -12,6 +10,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
+import { TimelineMarker } from "@/components/layout/timeline";
 import { cn } from "@/lib/utils";
 import { minutesBetween, trackingSteps } from "../../services";
 
@@ -24,16 +23,12 @@ function elapsed(mins: number | null) {
   return `${Math.floor(mins / 1440)} ngày`;
 }
 
-/**
- * Luồng xử lý đơn: các chặng nối với nhau bằng một đường tiến độ.
- * Ngang trên màn hình rộng, dọc trên màn hình hẹp.
- */
+/** Luồng xử lý đơn: dòng thời gian dọc, mỗi mốc có giờ, tên chặng và thời gian đã trôi qua. */
 export function TrackingFlow({ step, times }: { step: number; times?: string[] }) {
   const last = trackingSteps.length - 1;
-  const fill = (step / last) * 100;
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between text-xs">
+      <div className="mb-4 flex items-center justify-between text-xs">
         <span className="font-semibold text-muted-foreground">
           Chặng {step + 1}/{trackingSteps.length}
         </span>
@@ -42,44 +37,17 @@ export function TrackingFlow({ step, times }: { step: number; times?: string[] }
         </span>
       </div>
 
-      <ol className="relative grid gap-4 md:grid-cols-6 md:gap-0">
-        {/* Đường nền và đường tiến độ (chỉ hiện ngang từ md) */}
-        <div aria-hidden className="absolute top-6 right-[8.33%] left-[8.33%] hidden h-1 rounded-full bg-muted md:block">
-          <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${fill}%` }} />
-        </div>
-
+      <ol>
         {trackingSteps.map((label, i) => {
-          const Icon = stepIcons[i];
-          const done = i < step;
-          const current = i === step;
+          const state = i < step || step === last ? "done" : i === step ? "current" : "pending";
           const t = times?.[i];
           const prev = times?.[i - 1];
           const took = i > 0 && t && prev ? elapsed(minutesBetween(prev, t)) : null;
           return (
-            <li key={label} aria-current={current ? "step" : undefined} className="relative flex items-center gap-3 md:flex-col md:gap-2 md:text-center">
-              <span
-                className={cn(
-                  "relative z-10 grid size-12 shrink-0 place-items-center rounded-2xl transition-all",
-                  done && "bg-primary text-primary-foreground shadow-sm",
-                  current && "scale-110 bg-card text-primary shadow-sm ring-2 ring-primary",
-                  !done && !current && "bg-muted text-muted-foreground",
-                )}
-              >
-                {current && step < last && <span aria-hidden className="absolute inset-0 animate-ping rounded-2xl bg-primary/20" />}
-                {done ? <Check className="size-5" strokeWidth={3} /> : <Icon className="relative size-5" />}
-              </span>
-              <div className="min-w-0">
-                <p className={cn("text-sm leading-tight", current ? "font-bold text-primary" : done ? "font-semibold" : "font-medium text-muted-foreground")}>{label}</p>
-                {t ? (
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums md:justify-center">
-                    <Clock className="size-3" />
-                    {t}
-                  </p>
-                ) : (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground/70">Chưa tới</p>
-                )}
-                {took && <p className="text-[10px] text-muted-foreground/80">+{took}</p>}
-              </div>
+            <li key={label} aria-current={i === step ? "step" : undefined} className="relative min-h-10 pb-9 pl-14 last:pb-0">
+              <TimelineMarker state={state} icon={state === "current" ? stepIcons[i] : undefined} last={i === last} />
+              <p className="text-xs text-muted-foreground tabular-nums">{t ?? "Chưa tới"}{took && ` · sau ${took}`}</p>
+              <p className={cn("text-sm font-semibold", state === "current" && "text-primary", state === "pending" && "text-muted-foreground")}>{label}</p>
             </li>
           );
         })}

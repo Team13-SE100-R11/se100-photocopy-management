@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, KeyRound, Printer } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
@@ -80,8 +81,7 @@ export default function ResetPasswordPage() {
     <main className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm rounded-2xl bg-card p-6 shadow-sm ring-1 ring-foreground/8">
         <Link href="/" className="mb-5 flex items-center justify-center gap-2 text-primary">
-          <Printer className="size-7" />
-          <span className="text-xl font-bold tracking-tight">PrintFlow</span>
+          <BrandLogo />
         </Link>
         <h1 className="flex items-center gap-2 text-xl font-bold"><KeyRound className="size-5 text-primary" />Đặt mật khẩu mới</h1>
 

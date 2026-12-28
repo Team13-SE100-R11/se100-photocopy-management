@@ -8,6 +8,7 @@ import type { PortalFile } from "../../dto/portal";
 import { defaultPortalConfig } from "../../services";
 import { countFilePages, countRange } from "../../services/page-count";
 import { mergeImagesToPdf } from "../../services/pdf-merge";
+import type { StepState } from "@/components/layout/timeline";
 import { IntakeSection } from "../intake-section";
 
 const ACCEPT = ".pdf,.docx,.pptx,.jpg,.jpeg,.png";
@@ -40,7 +41,9 @@ export function UploadSection({
   files,
   onChange,
   onAdded,
+  state,
 }: {
+  state: StepState;
   files: PortalFile[];
   onChange: (files: PortalFile[]) => void;
   onAdded: (id: string) => void;
@@ -216,7 +219,7 @@ export function UploadSection({
 
   return (
     <IntakeSection
-      step="2"
+      step="2" state={state}
       title="Tải tệp"
       subtitle="PDF, DOCX, PPTX, JPG, PNG • tối đa 50 MB/tệp, 10 tệp/đơn"
       aside={

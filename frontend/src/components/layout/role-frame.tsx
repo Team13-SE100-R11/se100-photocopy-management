@@ -20,7 +20,7 @@ export async function RoleFrame({ role, children }: { role: StaffRole; children:
           authEnabled={AUTH_ENABLED}
           user={{ name: user.name, email: user.email, roleText: roleLabel[user.role] }}
         />
-        <main className="flex-1 space-y-5 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6">{children}</main>
+        <main className="sheet m-2 mb-24 flex-1 space-y-5 rounded-[2rem] p-3 sm:mx-4 sm:p-5 lg:mb-3 lg:ml-0">{children}</main>
       </div>
       <StaffBottomNav role={role} />
     </div>

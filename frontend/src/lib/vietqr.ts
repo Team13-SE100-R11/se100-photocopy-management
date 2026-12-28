@@ -20,7 +20,7 @@ export const VIETQR_BANK: VietQrBankConfig = {
   bin: process.env.NEXT_PUBLIC_VIETQR_BANK_BIN?.trim() || "970422",
   name: process.env.NEXT_PUBLIC_VIETQR_BANK_NAME?.trim() || "MB Bank (Quân Đội)",
   account: formatAccountDisplay(rawAccount),
-  holder: process.env.NEXT_PUBLIC_VIETQR_ACCOUNT_NAME?.trim() || "CTY TNHH IN AN PRINTFLOW",
+  holder: process.env.NEXT_PUBLIC_VIETQR_ACCOUNT_NAME?.trim() || "CTY TNHH IN AN PRINTORA",
   template: process.env.NEXT_PUBLIC_VIETQR_TEMPLATE?.trim() || "compact2",
 };
 

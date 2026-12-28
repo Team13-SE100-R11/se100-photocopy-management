@@ -4,7 +4,7 @@ import { OrderIntake } from "@/modules/orders/components";
 import { getCurrentPrices } from "@/modules/pricing/repositories/price-versions";
 
 export const metadata: Metadata = {
-  title: "Tiếp nhận & Lập đơn – PrintFlow",
+  title: "Tiếp nhận & Lập đơn – Printora",
 };
 
 async function Intake() {

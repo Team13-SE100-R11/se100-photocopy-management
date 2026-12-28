@@ -395,7 +395,7 @@ export function BillingWorkspace({ role }: { role: Role }) {
         ["Trạng thái", invoiceMeta[i.status].label],
       ],
       total: { label: "Tổng tiền hóa đơn", value: signedTotal },
-      footer: i.note || "Hóa đơn được quản lý và lưu vết trên hệ thống PrintFlow.",
+      footer: i.note || "Hóa đơn được quản lý và lưu vết trên hệ thống Printora.",
     });
     if (!ok) {
       setMessage({ text: "Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên rồi thử lại.", tone: "warn" });

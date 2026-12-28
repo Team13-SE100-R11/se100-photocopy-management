@@ -1,4 +1,4 @@
-# Hướng dẫn sử dụng PrintFlow
+# Hướng dẫn sử dụng Printora
 
 Bản web: https://se100-photocopy-management.vercel.app. Dùng được trên máy tính và điện thoại, nên dùng Chrome, Edge, Firefox hoặc Safari bản mới. Ảnh trong tài liệu chụp với dữ liệu mẫu.
 

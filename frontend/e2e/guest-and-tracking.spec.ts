@@ -43,12 +43,11 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
 
     const codeInput = page.locator('input[aria-label="Mã đơn hàng"]');
     const phoneInput = page.locator('input[aria-label="Số điện thoại đặt đơn"]');
-    const lookupBtn = page.getByRole("button", { name: "Tra cứu", exact: true });
 
     // Sai SĐT bị từ chối
     await codeInput.fill(orderCode);
     await phoneInput.fill("0911 000 999");
-    await lookupBtn.click();
+    await phoneInput.press("Enter");
     await expect(page.locator('p[role="alert"]')).toContainText(
       "Không tìm thấy đơn hàng với mã đơn và số điện thoại này",
     );
@@ -56,7 +55,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     // Đúng mã đơn (thêm # và chữ thường) + SĐT viết liền -> vẫn tìm thấy
     await codeInput.fill(`#${orderCode.toLowerCase()}`);
     await phoneInput.fill("0988777666");
-    await lookupBtn.click();
+    await phoneInput.press("Enter");
 
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText(`#${orderCode}`);
@@ -101,7 +100,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     await page.goto("/order/tracking");
     await page.locator('input[aria-label="Mã đơn hàng"]').fill(orderCode);
     await page.locator('input[aria-label="Số điện thoại đặt đơn"]').fill("0938445566");
-    await page.getByRole("button", { name: "Tra cứu", exact: true }).click();
+    await page.locator('input[aria-label="Số điện thoại đặt đơn"]').press("Enter");
 
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText("Đặt cọc 209.000đ");
@@ -143,7 +142,7 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     await page.goto("/order/tracking");
     await page.locator('input[aria-label="Mã đơn hàng"]').fill(orderCode);
     await page.locator('input[aria-label="Số điện thoại đặt đơn"]').fill("0938445566");
-    await page.getByRole("button", { name: "Tra cứu", exact: true }).click();
+    await page.locator('input[aria-label="Số điện thoại đặt đơn"]').press("Enter");
 
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText("Đặt cọc 20.000đ");
@@ -156,21 +155,39 @@ test.describe("Luồng khách vãng lai và tra cứu đơn (#132)", () => {
     await page.goto("/order/tracking");
     const codeInput = page.locator('input[aria-label="Mã đơn hàng"]');
     const phoneInput = page.locator('input[aria-label="Số điện thoại đặt đơn"]');
-    const lookupBtn = page.getByRole("button", { name: "Tra cứu", exact: true });
 
     await codeInput.fill("DH-250524-015");
     await phoneInput.fill("0977 888 999");
-    await lookupBtn.click();
+    await phoneInput.press("Enter");
 
     const detailPanel = page.locator("section[aria-live='polite']");
     await expect(detailPanel).toContainText("Hồ sơ xin việc (3 bộ)");
     await expect(detailPanel).toContainText("Hôm nay 16:00");
 
     await phoneInput.fill("0912 345 678");
-    await lookupBtn.click();
+    await phoneInput.press("Enter");
     await expect(page.locator('p[role="alert"]')).toContainText(
       "Không tìm thấy đơn hàng với mã đơn và số điện thoại này",
     );
+  });
+
+  test("tự tra cứu: nhận số +84, bỏ kết quả cũ khi đang sửa số", async ({ page }) => {
+    await page.goto("/order/tracking", { waitUntil: "networkidle" });
+    const phoneInput = page.locator('input[aria-label="Số điện thoại đặt đơn"]');
+    await page.locator('input[aria-label="Mã đơn hàng"]').fill("DH-250524-015");
+
+    await phoneInput.fill("0912 345 678");
+    const notFound = page.getByText("Không tìm thấy đơn hàng với mã đơn và số điện thoại này");
+    await expect(notFound).toBeVisible();
+
+    await phoneInput.fill("0977");
+    await expect(notFound).toHaveCount(0);
+
+    await phoneInput.fill("+84 977 888 999");
+    await expect(page.locator("section[aria-live='polite']")).toContainText("#DH-250524-015");
+
+    await phoneInput.fill("+84 977 888 9990");
+    await expect(notFound).toHaveCount(0);
   });
 
   test("chặn khách vãng lai truy cập khu vực nội bộ /staff và /admin", async ({ page }) => {

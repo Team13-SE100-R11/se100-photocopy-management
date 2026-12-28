@@ -1,29 +1,21 @@
 import type { Metadata } from "next";
-import { Printer } from "lucide-react";
 import Link from "next/link";
+import { AuthShell } from "@/components/layout/auth-shell";
 import { RegisterForm } from "./register-form";
 
 export const metadata: Metadata = {
-  title: "Đăng ký – PrintFlow",
+  title: "Đăng ký – Printora",
 };
 
 export default function RegisterPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="mb-6 flex items-center justify-center gap-2 text-primary">
-          <Printer className="size-7" />
-          <span className="text-xl font-bold tracking-tight">PrintFlow</span>
-        </Link>
-        <div className="rounded-[2rem] bg-card p-6 shadow-2xl ring-8 ring-white sm:p-8">
-          <h1 className="text-center text-xl font-bold">Tạo tài khoản</h1>
-          <RegisterForm />
-        </div>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          Đã có tài khoản?{" "}
-          <Link href="/login?role=customer" className="font-semibold text-primary hover:underline">Đăng nhập</Link>
-        </p>
-      </div>
-    </main>
+    <AuthShell lead="Đặt in nhanh hơn" accent="với tài khoản">
+      <h1 className="mb-5 text-3xl font-bold tracking-tight">Tạo tài khoản</h1>
+      <RegisterForm />
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        Đã có tài khoản?{" "}
+        <Link href="/login?role=customer" className="font-semibold text-primary hover:underline">Đăng nhập</Link>
+      </p>
+    </AuthShell>
   );
 }

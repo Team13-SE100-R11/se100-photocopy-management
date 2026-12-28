@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Landing } from "@/components/landing/landing";
 
 export const metadata: Metadata = {
-  title: "PrintFlow – Đặt in online, nhận tại quầy",
+  title: "Printora – Đặt in online, nhận tại quầy",
   description: "Tải tệp, chọn cách in, biết giá ngay và hẹn giờ nhận tại tiệm.",
 };
 

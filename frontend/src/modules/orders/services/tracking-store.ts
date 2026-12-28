@@ -76,7 +76,7 @@ export function saveOrder(order: TrackedOrder) {
     orderCode: saved.code,
     type: "order_status",
     title: "Đã tiếp nhận đơn",
-    content: `PrintFlow đã tiếp nhận đơn ${saved.code}.`,
+    content: `Printora đã tiếp nhận đơn ${saved.code}.`,
     step: saved.step,
   });
 }
