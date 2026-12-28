@@ -199,7 +199,7 @@ export function FileSection({
                 onClick={() => onSelect(f.id)}
                 aria-pressed={selected}
                 aria-label={`Cấu hình in cho ${f.name}`}
-                className="flex w-full min-w-0 items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-1"
+                className="flex w-full min-w-0 items-center gap-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-w-64 sm:flex-1"
               >
                 <span
                   className={cn(
