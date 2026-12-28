@@ -177,8 +177,10 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
     void choose(next, true);
   };
 
+  /** Trả tệp PDF của tệp đang mở, hoặc null nếu chưa tạo được */
   const exportPdf = async () => {
-    if (!file || !fixConsent) return;
+    // Có bản AI đã sửa nghĩa là khách đã đồng ý gửi tệp này
+    if (!file || !(fixConsent || fixed)) return null;
     const current = run.current;
     setExporting(true);
     setPdfError(null);
@@ -188,11 +190,26 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
     const res = await fetch("/api/format/pdf", { method: "POST", body: form }).catch(() => null);
     const data = res?.ok ? await res.blob().catch(() => null) : null;
     const message = res && !res.ok ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null;
-    if (current !== run.current) return;
+    if (current !== run.current) return null;
     setExporting(false);
-    if (!data) return setPdfError(message ?? "Lỗi kết nối. Vui lòng thử lại.");
+    if (!data) {
+      setPdfError(message ?? "Lỗi kết nối. Vui lòng thử lại.");
+      return null;
+    }
     const next = new File([data], file.name.replace(/\.docx$/i, ".pdf"), { type: "application/pdf" });
     setPdf({ file: next, url: URL.createObjectURL(next) });
+    return next;
+  };
+
+  const sendToOrder = (which: File) => {
+    handOffToOrder(which, fromDraft.current);
+    router.push("/order");
+  };
+
+  // Đơn in đếm số trang từ PDF nên khách khỏi xác nhận tay
+  const sendAsPdf = async () => {
+    const made = pdf?.file ?? (await exportPdf());
+    if (made) sendToOrder(made);
   };
 
   const items = doc ? buildReport(doc, rules, aiHeadings ?? guessHeadings(doc)) : [];
@@ -309,9 +326,16 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
               <ul className="list-disc pl-5">{fixed.changes.map((c, i) => <li key={i}>{c.before ? `“${c.before}” → “${c.after}”` : `Thêm: “${c.after}”`}</li>)}</ul>
             )}
             <a href={fixed.url} download={fixed.name} className={primary}><Download aria-hidden className="size-4" />Tải bản đã sửa</a>
-            <button type="button" onClick={() => { handOffToOrder(fixed.file, fromDraft.current); router.push("/order"); }} className={cn(primary, "ml-2")}>
-              <Printer aria-hidden className="size-4" />Đưa vào đơn in
+            <button type="button" onClick={() => void sendAsPdf()} disabled={exporting || fixing} className={cn(primary, "ml-2")}>
+              {exporting ? <Loader2 aria-hidden className="size-4 animate-spin" /> : <Printer aria-hidden className="size-4" />}
+              {exporting ? "Đang tạo PDF…" : "Đưa vào đơn in"}
             </button>
+            {pdfError && (
+              <p role="alert">
+                {pdfError}{" "}
+                <button type="button" onClick={() => sendToOrder(fixed.file)} className="font-semibold underline">Đưa tệp Word vào đơn</button>
+              </p>
+            )}
             <p>Hãy mở bằng Word và xem lại trước khi in.</p>
           </div>
         )}
@@ -346,7 +370,7 @@ export function FormatReport({ ai }: { ai: "ready" | "login" | "off" }) {
                 <p className="text-muted-foreground">Mở xem trước khi in: phông chữ có thể làm ngắt trang hơi khác Word.</p>
                 <a href={pdf.url} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Xem PDF</a>
                 <a href={pdf.url} download={pdf.file.name} className="ml-4 font-semibold text-primary underline">Tải PDF</a>
-                <button type="button" onClick={() => { handOffToOrder(pdf.file, fromDraft.current); router.push("/order"); }} className={cn(primary, "w-full")}>
+                <button type="button" onClick={() => sendToOrder(pdf.file)} className={cn(primary, "w-full")}>
                   <Printer aria-hidden className="size-4" />In bản PDF
                 </button>
               </div>
