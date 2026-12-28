@@ -47,6 +47,7 @@ Hàm chạy trên Vercel đặt ở Singapore (`sin1`, khai báo trong `frontend
 | `SUPABASE_SECRET_KEY` | Output `db:start` | Dự án dev | Dự án demo | **Chỉ server**; đặt ở Vercel, không commit |
 | `AUTH_ENABLED`, `AUTH_SECRET` | Tùy chọn | `true` | `true` | `AUTH_SECRET` ≥ 32 ký tự, mỗi môi trường một khóa |
 | `NEXT_PUBLIC_USE_MOCK`, `NEXT_PUBLIC_LIVE_MODULES` | Tùy chọn | Theo phân hệ đã sẵn sàng | Theo phân hệ đã sẵn sàng | Bật phân hệ sau khi migration đã áp dụng |
+| `AI_FORMAT_ENABLED`, `AI_API_KEY`, `AI_MODEL` | Tùy chọn | Tùy chọn | Cần để bật AI | **Chỉ server**. Cần migration `20261229000000_format_ai_usage.sql` để đếm lượt |
 | `CRON_SECRET` | Tùy chọn | Không cần | Bắt buộc | Bearer cho `/api/cron/*` |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | URL preview | URL production | Dùng cho callback Auth |
 
