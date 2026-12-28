@@ -175,5 +175,5 @@ export async function documentParts(zip: JSZip, root: Element) {
       save(zip, destination, footer);
     }
   }
-  return { ensureStyles, setDefaultFont, numberPages };
+  return { ensureStyles, numberedInHeader, setDefaultFont, numberPages };
 }

@@ -1,5 +1,6 @@
 import type { DocOutline } from "../types";
 import { all, attr, child, openDocx, W } from "./docx-xml";
+import { documentParts } from "./docx-parts";
 import { layoutOf, readStyles, type Layout } from "./docx-layout";
 import { PLAN_LIMITS } from "./plan-request";
 
@@ -57,12 +58,23 @@ function cm(el: Element | undefined, name: string, fallback: number) {
   return valid ? Math.round(cm * 100) / 100 : fallback;
 }
 
+export type DocLayout = {
+  paragraphs: Map<number, Layout>;
+  /** Đầu trang đã có số trang nên không đánh thêm */ numberedInHeader: boolean;
+  /** Trang đầu không in số trang */ coverUnnumbered: boolean;
+};
+
 /** Cách trình bày hiện có, chỉ dùng cho khung xem trước, không gửi đi đâu */
-export async function readLayout(file: Blob): Promise<Map<number, Layout>> {
-  const { zip, body } = await openDocx(file);
+export async function readLayout(file: Blob): Promise<DocLayout> {
+  const { zip, root, body, sections } = await openDocx(file);
   const rows = paragraphs(body);
   const layout = layoutOf(rows, await readStyles(zip));
-  return new Map(rows.map((r, i) => [r.id, layout[i]]));
+  const has = (tag: RegExp) => !!sections[0] && Array.from(sections[0].children).some(el => tag.test(el.localName));
+  return {
+    paragraphs: new Map(rows.map((r, i) => [r.id, layout[i]])),
+    numberedInHeader: sections.length > 0 && await (await documentParts(zip, root)).numberedInHeader(sections),
+    coverUnnumbered: has(/^titlePg$/) || (layout.some(l => l.front) && !has(/^(header|footer)Reference$/)),
+  };
 }
 
 export async function readDocx(file: Blob): Promise<DocOutline> {

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { expect, test } from "@playwright/test";
 
-async function docx(name: string) {
+async function docx(name: string, pages = 0) {
   const zip = new JSZip();
   zip.file("[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -14,6 +14,7 @@ async function docx(name: string) {
   zip.file("word/document.xml", `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
     <w:body><w:p><w:r><w:t>Chương 1</w:t></w:r></w:p><w:p><w:r><w:t>Nội dung gốc</w:t></w:r></w:p></w:body>
   </w:document>`);
+  if (pages) zip.file("docProps/app.xml", `<Properties><Pages>${pages}</Pages></Properties>`);
   return {
     name,
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -75,5 +76,31 @@ test.describe("Trợ lý định dạng (#256)", () => {
     await expect(page.getByRole("button", { name: "Xóa Bao_cao-dinh-dang.docx" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Xóa Phu_luc.docx" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Xóa Bao_cao.docx" })).toHaveCount(0);
+  });
+
+  test("số trang phải xác nhận lại, khoảng trang cũ được báo là đã bỏ", async ({ page }) => {
+    await page.goto("/order", { waitUntil: "networkidle" });
+    await page.getByLabel("Chọn tệp tài liệu").setInputFiles(await docx("Bao_cao.docx", 10));
+    await page.getByLabel("In trang").first().fill("2-5");
+    await page.getByRole("button", { name: "Định dạng Bao_cao.docx" }).click();
+    await page.getByLabel(/Tôi đồng ý gửi nội dung/).check();
+    await page.getByRole("button", { name: "Xem đề xuất" }).click();
+    await page.getByRole("button", { name: /^Áp dụng \d+ thay đổi$/ }).click();
+    await page.getByRole("button", { name: "Đưa vào đơn in" }).click();
+    await expect(page.getByText(/Số trang có thể đã đổi.*Khoảng trang 2-5 đã bỏ/)).toBeVisible();
+    await page.getByRole("button", { name: "Xác nhận 10 trang" }).click();
+    await expect(page.getByLabel("In trang").first()).toHaveValue("");
+    await expect(page.getByText(/Số trang có thể đã đổi/)).toHaveCount(0);
+  });
+
+  test("đổi sang tệp khác trong trợ lý thì thêm vào đơn, không thay tệp cũ", async ({ page }) => {
+    await page.goto("/order", { waitUntil: "networkidle" });
+    await page.getByLabel("Chọn tệp tài liệu").setInputFiles(await docx("A.docx", 3));
+    await page.getByRole("button", { name: "Định dạng A.docx" }).click();
+    await expect(page.locator("form").getByText("A.docx", { exact: true })).toBeVisible();
+    await page.getByLabel("Chọn tệp Word").setInputFiles(await docx("C.docx", 4));
+    await page.getByRole("button", { name: "Dùng tệp gốc" }).click();
+    await expect(page.getByRole("button", { name: "Xóa A.docx" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Xóa C.docx" })).toBeVisible();
   });
 });

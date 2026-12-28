@@ -11,8 +11,8 @@ export function describeOp(op: FormatOp): { title: string; detail: string } {
       return { title: "Khổ giấy và lề", detail: `${op.paper} ${op.orientation === "portrait" ? "đứng" : "ngang"}; lề ${margins(op.marginsCm)}` };
     case "setBody":
       return {
-        title: "Chữ phần nội dung",
-        detail: `${op.font} cỡ ${op.sizePt}, giãn dòng ${String(op.lineSpacing).replace(".", ",")}, ${op.align === "justify" ? "canh đều hai bên" : "canh trái"}, thụt đầu dòng ${cm(op.firstLineIndentCm)}`,
+        title: "Chữ và đoạn văn",
+        detail: `${op.font} cỡ ${op.sizePt}, giãn dòng ${String(op.lineSpacing).replace(".", ",")}, ${op.align === "justify" ? "canh đều hai bên" : "canh trái"}, thụt đầu dòng ${cm(op.firstLineIndentCm)}. Tiêu đề, chú thích, bảng và mục lục đổi cùng phông, tiêu đề và chú thích chuyển màu đen`,
       };
     case "setStyle":
       return { title: `Đặt kiểu ${styleNames[op.style]}`, detail: `Áp dụng cho ${op.paragraphIds.length} đoạn` };

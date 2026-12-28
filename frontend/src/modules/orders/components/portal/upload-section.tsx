@@ -93,6 +93,18 @@ export function UploadSection({
     };
   };
 
+  /** Thay tệp nhưng giữ cấu hình in. Khoảng trang chỉ giữ khi còn đúng với tệp mới. */
+  const swap = (old: PortalFile, made: PortalFile): PortalFile => {
+    const next = { ...made, id: old.id, config: old.config };
+    const range = old.range?.trim();
+    // Chưa đếm được thì gợi ý số cũ, khách vẫn phải xác nhận
+    if (!made.filePages) next.pages = old.filePages ?? old.pages;
+    if (!range) return next;
+    const count = made.filePages ? countRange(range, made.filePages) : null;
+    if (count) return { ...next, range, pages: count };
+    return { ...next, pageNote: [made.pageNote, `Khoảng trang ${range} đã bỏ, hãy chọn lại.`].filter(Boolean).join(" ") };
+  };
+
   const accept = async (list: FileList | File[] | null) => {
     if (!list?.length) return;
     const all = Array.from(list);
@@ -142,19 +154,19 @@ export function UploadSection({
 
   // Quay về từ trợ lý định dạng (#256): khôi phục đơn đang làm, thay tệp đã định dạng và giữ cấu hình in
   const comeBack = async () => {
-    const { file, draft } = takeOrderHandOff<PortalFile>();
+    const { file, replaces, draft } = takeOrderHandOff<PortalFile>();
     if (!draft) {
       if (file) await accept([file]);
       return;
     }
     let next = draft.files;
     const old = next.find((x) => x.id === draft.id);
-    if (file && old && file !== old.rawFile) {
+    if (file && old && replaces && file !== old.rawFile) {
       setBusy("Đang đọc số trang tài liệu...");
       try {
         const made = await withPages(file);
         if (old.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(old.previewUrl);
-        next = next.map((x) => (x.id === old.id ? { ...made, id: x.id, config: x.config } : x));
+        next = next.map((x) => (x.id === old.id ? swap(x, made) : x));
       } catch {
         setError("Không đọc được tệp đã định dạng. Đơn vẫn dùng tệp gốc.");
       } finally {
@@ -164,6 +176,8 @@ export function UploadSection({
     filesRef.current = next;
     onChange(next);
     onAdded(draft.id);
+    // Khách đã đổi sang tệp khác trong trợ lý: thêm vào đơn, không thay tệp cũ
+    if (file && !replaces) await accept([file]);
   };
   const comeBackRef = useRef(comeBack);
   useEffect(() => {
@@ -217,7 +231,7 @@ export function UploadSection({
       const nextFile = await withPages(f);
       const old = filesRef.current.find((x) => x.id === replacing);
       if (old?.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(old.previewUrl);
-      const next = filesRef.current.map((x) => (x.id === replacing ? { ...nextFile, id: x.id, config: x.config } : x));
+      const next = filesRef.current.map((x) => (x.id === replacing ? swap(x, nextFile) : x));
       filesRef.current = next;
       onChange(next);
       setError(null);
@@ -227,6 +241,12 @@ export function UploadSection({
       setBusy(null);
       setReplacing(null);
     }
+  };
+
+  /** Khách tự nhập số trang của cả tệp. Đổi số trang thì khoảng trang cũ không còn chắc đúng. */
+  const enterPages = (id: string, value: number) => {
+    const pages = Math.max(1, Math.trunc(value) || 1);
+    onChange(files.map((x) => (x.id === id ? { ...x, pages, pagesEntered: true, range: undefined, pageNote: undefined, ...(x.rawFile ? { filePages: pages } : {}) } : x)));
   };
 
   const remove = (id: string) => {
@@ -422,7 +442,7 @@ export function UploadSection({
               </div>
 
               <div className="grid grid-cols-2 gap-2 self-center rounded-xl bg-primary/5 p-2.5 sm:w-56 [&>*:only-child]:col-span-2">
-                {f.filePages ? (
+                {f.filePages && !f.pagesEntered ? (
                   <div className="flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                     Số trang
                     <span className="grid h-9 place-items-center rounded-lg bg-card text-sm font-semibold text-foreground tabular-nums shadow-sm normal-case" title="Đọc từ tệp">
@@ -435,13 +455,20 @@ export function UploadSection({
                     <input
                       type="number"
                       min={1}
-                      value={f.pages}
-                      onChange={(e) =>
-                        onChange(files.map((x) => (x.id === f.id ? { ...x, pages: Math.max(1, Math.trunc(Number(e.target.value)) || 1), pagesEntered: true } : x)))
-                      }
+                      value={f.filePages ?? f.pages}
+                      onChange={(e) => enterPages(f.id, Number(e.target.value))}
                       className="h-9 w-full rounded-lg bg-card px-2 text-center text-sm font-semibold text-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </label>
+                )}
+                {f.rawFile && !f.filePages && !f.pagesEntered && (
+                  <button
+                    type="button"
+                    onClick={() => enterPages(f.id, f.pages)}
+                    className="col-span-2 h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Xác nhận {f.pages} trang
+                  </button>
                 )}
                 {f.filePages && f.filePages > 1 && (
                   <label className="col-span-2 flex flex-col gap-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">

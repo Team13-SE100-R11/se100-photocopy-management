@@ -8,7 +8,7 @@ test("giữ đơn đang làm dở khi sang trợ lý rồi quay về, mỗi th�
   handOffToAssistant(a, files, "2");
   expect(takeAssistantFile()).toBe(a);
   expect(takeAssistantFile()).toBeNull();
-  handOffToOrder(b);
-  expect(takeOrderHandOff()).toEqual({ file: b, draft: { files, id: "2" } });
-  expect(takeOrderHandOff()).toEqual({ file: null, draft: null });
+  handOffToOrder(b, true);
+  expect(takeOrderHandOff()).toEqual({ file: b, replaces: true, draft: { files, id: "2" } });
+  expect(takeOrderHandOff()).toEqual({ file: null, replaces: false, draft: null });
 });

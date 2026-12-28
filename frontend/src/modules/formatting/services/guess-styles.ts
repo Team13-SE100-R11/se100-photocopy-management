@@ -27,9 +27,11 @@ export function guessStyleOps(outline: DocOutline): StyleOp[] {
   const hasChapter = outline.paragraphs.some((p) => CHAPTER.test(p.text.trim()));
   // "1. Giới thiệu" là tiêu đề khi có mục con "1.1"; nếu không thì có thể chỉ là danh sách
   const parents = new Set(rows.map((p) => /^(\d+)\.\d+\.?\s/.exec(p.text.trim())?.[1]).filter(Boolean));
-  // Danh mục hình liệt kê lại các chú thích: bỏ dòng dưới tên danh mục, chỉ lấy lần xuất hiện cuối
+  // Danh mục hình liệt kê lại các chú thích: bỏ dòng dưới tên danh mục, hoặc các dòng liền nhau còn lặp lại phía sau.
+  // Mỗi chương có thể đánh số lại từ "Hình 1" nên trùng nhãn chưa đủ để bỏ
   const label = (text: string) => /^\S+(?: \p{L}+)? \d+([.-]\d+)*/u.exec(text.trim())?.[0].toLowerCase();
   const lastCaption = new Map(outline.paragraphs.filter((p) => guessStyle(p.text) === "caption").map((p) => [label(p.text), p.id]));
+  const captionIds = new Set(lastCaption.size ? outline.paragraphs.filter((p) => guessStyle(p.text) === "caption").map((p) => p.id) : []);
   const groups: Record<Guess, number[]> = { heading1: [], heading2: [], heading3: [], caption: [] };
   let inList = false;
   const candidates = new Set(rows);
@@ -41,7 +43,7 @@ export function guessStyleOps(outline: DocOutline): StyleOp[] {
     if (!candidates.has(p)) continue;
     const top = !hasChapter && text.length < 120 && !/[.;,:]$/.test(text) ? /^(\d+)\.\s+\S/.exec(text)?.[1] : undefined;
     const style = guessStyle(text) ?? (top && parents.has(top) ? "heading1" : null);
-    if (style === "caption" && (inList || lastCaption.get(label(text)) !== p.id)) continue;
+    if (style === "caption" && (inList || (lastCaption.get(label(text)) !== p.id && (captionIds.has(p.id - 1) || captionIds.has(p.id + 1))))) continue;
     if (style) groups[style].push(p.id);
   }
   return (Object.keys(groups) as Guess[]).filter((s) => groups[s].length).map((style) => ({ type: "setStyle", style, paragraphIds: groups[style] }));

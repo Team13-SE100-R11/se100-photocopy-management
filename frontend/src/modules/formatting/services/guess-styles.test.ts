@@ -27,6 +27,12 @@ describe("tìm tiêu đề khi không có AI", () => {
     expect(guessStyleOps({ page, paragraphs }).find((o) => o.style === "caption")?.paragraphIds).toEqual([5]);
   });
 
+  it("mỗi chương đánh số hình lại từ 1 thì nhận hết", () => {
+    const page = { widthCm: 21, heightCm: 29.7, marginsCm: { top: 2, bottom: 2, left: 3, right: 2 } };
+    const paragraphs = ["Chương 1. Mở đầu", "Hình 1. Sơ đồ", "Nội dung", "Chương 2. Thiết kế", "Hình 1. Giao diện"].map((text, i) => ({ id: i + 1, text, style: "Normal", inTable: false }));
+    expect(guessStyleOps({ page, paragraphs }).find((o) => o.style === "caption")?.paragraphIds).toEqual([2, 5]);
+  });
+
   it.each(["van-ban-thuong", "co-bang", "co-hinh", "co-cong-thuc", "co-muc-luc", "dai-tren-100-trang"])("không gán nhầm đoạn nào trong %s", async (name) => {
     const file = `${name}.docx`;
     const truth = JSON.parse(await readFile(new URL("ground-truth.json", root), "utf8"));

@@ -2,8 +2,9 @@ import "./docx-test-dom";
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import type { FormatOp } from "../types";
+import { countFilePages } from "@/modules/orders/services/page-count";
 import { applyOps } from "./docx-apply";
-import { readDocx } from "./docx-read";
+import { readDocx, readLayout } from "./docx-read";
 import { parsePlanRequest } from "./plan-request";
 import { all, attr, CT, R, REL, W, xml } from "./docx-xml";
 
@@ -134,6 +135,7 @@ describe("DOCX", () => {
     zip.file("word/header1.xml", `<w:hdr xmlns:w="${W}"><w:p><w:fldSimple w:instr=" PAGE "/></w:p></w:hdr>`);
     const output = await applyOps(await zip.generateAsync({ type: "blob" }), [number]);
     expect(all(await documentOf(output), "footerReference")).toHaveLength(0);
+    expect((await readLayout(output)).numberedInHeader).toBe(true);
   });
 
   it("giữ chân trang có sẵn", async () => {
@@ -264,6 +266,14 @@ describe("DOCX", () => {
     const doc = await documentOf(await applyOps(file, [body, { ...heading, paragraphIds: [2] }]));
     expect(all(doc, "pStyle").map(el => attr(el))).toEqual(["u1", "u1"]);
     expect(all(doc, "sz").map(el => attr(el))).toEqual(["32", "32"]);
+  });
+
+  it("tệp đã định dạng không giữ số trang cũ để tính tiền", async () => {
+    const zip = await unpack(await fixture());
+    zip.file("docProps/app.xml", "<Properties><Pages>10</Pages></Properties>");
+    const input = await zip.generateAsync({ type: "blob" });
+    expect((await countFilePages(new File([input], "a.docx"))).pages).toBe(10);
+    expect((await countFilePages(new File([await applyOps(input, [body])], "a.docx"))).pages).toBeNull();
   });
 
   it("từ chối XML lỗi, tệp mã hóa và tệp lớn ở cả hai đầu vào", async () => {

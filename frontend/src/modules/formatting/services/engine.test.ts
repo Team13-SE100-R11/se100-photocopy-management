@@ -45,7 +45,7 @@ describe("trợ lý định dạng", () => {
   it("đặt tên tệp mới và chỉ giao tệp sang đơn in một lần", () => {
     expect(formattedName("Bao cao.docx")).toBe("Bao cao-dinh-dang.docx");
     const file = new File(["x"], "a.docx");
-    handOffToOrder(file);
+    handOffToOrder(file, false);
     expect(takeOrderHandOff().file).toBe(file);
     expect(takeOrderHandOff().file).toBeNull();
   });

@@ -57,6 +57,8 @@ export async function countFilePages(file: File): Promise<PageCountResult> {
         const m = /<(?:[a-z0-9_]+:)?Pages>\s*(\d+)\s*<\/(?:[a-z0-9_]+:)?Pages>/i.exec(appXml);
         const n = m ? Number(m[1]) : 0;
         if (n > 0) return { pages: n, source: "auto" };
+        // Trợ lý định dạng đặt 0 vì số trang cũ không còn đúng
+        if (m) return { pages: null, source: "manual", note: "Số trang có thể đã đổi sau khi định dạng. Mở tệp bằng Word để xem rồi xác nhận." };
       }
       const docXml = await zip.file("word/document.xml")?.async("string");
       if (docXml) {

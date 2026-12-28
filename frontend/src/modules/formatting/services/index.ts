@@ -4,3 +4,4 @@ export { handOffToAssistant, handOffToOrder, takeAssistantFile, takeOrderHandOff
 export { FORMAT_PRESETS, getPreset, type FormatPreset, type PresetId } from "./presets";
 export { AI_CONSENT } from "./consent";
 export type { Layout } from "./docx-layout";
+export type { DocLayout } from "./docx-read";

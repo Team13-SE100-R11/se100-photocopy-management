@@ -24,7 +24,7 @@ import {
   takeAssistantFile,
   readLayout,
   type FormatPreset,
-  type Layout,
+  type DocLayout,
   type PresetId,
 } from "../services";
 import type { DocOutline, FormatOp, FormatPlan } from "../types";
@@ -45,7 +45,7 @@ const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounde
 
 const SAMPLE_STYLES = new Map([[0, "heading1"], [2, "heading2"]]);
 
-type Proposal = { outline: DocOutline; plan: FormatPlan; layout: Map<number, Layout> };
+type Proposal = { outline: DocOutline; plan: FormatPlan; layout: DocLayout };
 
 function Notice({ icon: Icon, title, text, children }: { icon: typeof PowerOff; title: string; text: string; children: React.ReactNode }) {
   return (
@@ -90,6 +90,8 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
   const [output, setOutput] = useState<{ file: File; url: string } | null>(null);
   // Bỏ kết quả về muộn khi khách đã đổi tệp, mẫu hoặc yêu cầu
   const run = useRef(0);
+  // Tệp đơn đặt in gửi sang. Khách chọn tệp khác thì kết quả không được thay tệp này trong đơn
+  const sentFile = useRef<File | null>(null);
 
   // Next giữ trang này ở nền khi khách sang trang khác, nên chỉ hủy tệp kết quả khi có kết quả mới
   const showOutput = (next: { file: File; url: string } | null) => {
@@ -127,7 +129,9 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
   useEffect(() => {
     const t = setTimeout(() => {
       const sent = takeAssistantFile();
-      if (sent) chooseRef.current(sent);
+      if (!sent) return;
+      sentFile.current = sent;
+      chooseRef.current(sent);
     }, 0);
     return () => clearTimeout(t);
   }, []);
@@ -140,7 +144,8 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
     try {
       const [outline, layout] = await Promise.all([readDocx(file), readLayout(file)]);
       if (current !== run.current) return;
-      const plan = await requestPlan({ outline, presetId, note: note.trim() });
+      const suggested = await requestPlan({ outline, presetId, note: note.trim() });
+      const plan = { ...suggested, ops: suggested.ops.filter((o) => !(layout.numberedInHeader && o.op.type === "pageNumber")) };
       if (current !== run.current) return;
       setProposal({ outline, plan, layout });
       setPicked(new Set(plan.ops.map((_, i) => i)));
@@ -181,7 +186,9 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
   };
 
   const sendToOrder = (which: File) => {
-    handOffToOrder(which);
+    const sent = sentFile.current;
+    const same = !!sent && !!file && (file === sent || (file.name === sent.name && file.size === sent.size && file.lastModified === sent.lastModified));
+    handOffToOrder(which, same);
     router.push("/order");
   };
 
@@ -412,9 +419,9 @@ export function FormatAssistant({ access }: { access: "ready" | "login" | "off" 
             <>
               <Segment label="Trước hoặc sau" value={view} onChange={setView} options={[{ value: "before", label: "Trước" }, { value: "after", label: "Sau" }]} />
               {view === "before" ? (
-                <PagePreview page={proposal.outline.page} layout={proposal.layout} paragraphs={proposal.outline.paragraphs} />
+                <PagePreview page={proposal.outline.page} layout={proposal.layout.paragraphs} paragraphs={proposal.outline.paragraphs} />
               ) : (
-                <PagePreview page={after} body={bodyOp} styleOf={styleOf} layout={proposal.layout} pageNumber={numberOp?.position} paragraphs={proposal.outline.paragraphs} />
+                <PagePreview page={after} body={bodyOp} styleOf={styleOf} layout={proposal.layout.paragraphs} pageNumber={proposal.layout.coverUnnumbered ? undefined : numberOp?.position} paragraphs={proposal.outline.paragraphs} />
               )}
               <p className="text-xs text-muted-foreground">Lề {describeMargins((view === "before" ? proposal.outline.page : after).marginsCm)}</p>
               {output ? (
