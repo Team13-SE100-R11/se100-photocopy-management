@@ -14,12 +14,11 @@ import {
   FORMAT_PRESETS,
   FormatError,
   formattedName,
-  formattingEnabled,
   handOffToOrder,
   MAX_DOCX_MB,
   readDocx,
   requestPlan,
-  SAMPLE_ENGINE,
+  SAMPLE_PLAN,
   type PresetId,
 } from "../services";
 import type { DocOutline, FormatOp, FormatPlan } from "../types";
@@ -91,6 +90,7 @@ export function FormatAssistant() {
     setBusy("plan");
     try {
       const outline = await readDocx(file);
+      if (current !== run.current) return;
       const plan = await requestPlan({ outline, presetId, note: note.trim() });
       if (current !== run.current) return;
       setProposal({ outline, plan });
@@ -135,7 +135,7 @@ export function FormatAssistant() {
     router.push("/order");
   };
 
-  if (disabled || !formattingEnabled()) return <Disabled />;
+  if (disabled) return <Disabled />;
 
   const pageOp = chosen.find((o) => o.type === "setPage");
   const bodyOp = chosen.find((o) => o.type === "setBody");
@@ -152,10 +152,10 @@ export function FormatAssistant() {
 
   return (
     <div className="space-y-5">
-      {SAMPLE_ENGINE && (
+      {SAMPLE_PLAN && (
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-          Đang chạy bằng dữ liệu mẫu: đề xuất và hình xem trước chỉ để minh họa, ô yêu cầu thêm chưa được dùng, tệp tải về vẫn giống tệp gốc.
+          Đang dùng đề xuất theo mẫu. Yêu cầu thêm chưa được áp dụng.
         </p>
       )}
 

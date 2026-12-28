@@ -1,4 +1,4 @@
-export { applyOps, checkDocxFile, FormatError, formattedName, formattingEnabled, MAX_DOCX_MB, readDocx, requestPlan, SAMPLE_ENGINE } from "./engine";
+export { applyOps, checkDocxFile, FormatError, formattedName, MAX_DOCX_MB, readDocx, requestPlan, SAMPLE_PLAN } from "./engine";
 export { describeMargins, describeOp } from "./describe";
 export { handOffToOrder, takeHandedOffFile } from "./handoff";
 export { FORMAT_PRESETS, getPreset, type PresetId } from "./presets";
