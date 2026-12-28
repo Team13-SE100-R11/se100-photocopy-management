@@ -10,7 +10,7 @@ function fake(output: string) {
     messages: {
       create: vi.fn().mockResolvedValue({
         usage: { input_tokens: 1, output_tokens: 1 },
-        content: [{ type: "bash_code_execution_tool_result", content: { type: "bash_code_execution_result", content: [{ file_id: "out" }] } }],
+        content: [{ type: "bash_code_execution_tool_result", content: { type: "bash_code_execution_result", stdout: "OK 12", content: [{ file_id: "out" }] } }],
       }),
     },
   } as unknown as Anthropic;

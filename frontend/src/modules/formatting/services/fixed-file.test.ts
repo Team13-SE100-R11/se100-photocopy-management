@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { countFilePages } from "@/modules/orders/services/page-count";
-import { forgetPageCount, keepsObjects } from "./fixed-file";
+import { forgetPageCount, keepsObjects, alignLists } from "./fixed-file";
 
 const docx = async (body: string, app?: string) => {
   const zip = new JSZip();
@@ -29,4 +29,12 @@ describe("tệp AI trả về", () => {
       expect(await keepsObjects(before, await docx(full.replace(lost, "")))).toBe(false);
     }
   });
+});
+
+it("bỏ lề ghi đè của mục gạch đầu dòng, giữ lề của đoạn thường", async () => {
+  const zip = new JSZip();
+  const p = (pPr: string) => `<w:p><w:pPr>${pPr}<w:ind w:firstLine="0"/></w:pPr><w:r><w:t>a</w:t></w:r></w:p>`;
+  zip.file("word/document.xml", `<w:body>${p('<w:numPr><w:numId w:val="2"/></w:numPr>')}${p("")}</w:body>`);
+  const out = await JSZip.loadAsync(await alignLists(await zip.generateAsync({ type: "uint8array" })));
+  expect((await out.file("word/document.xml")!.async("string")).match(/<w:ind /g)).toHaveLength(1);
 });
